@@ -795,3 +795,101 @@ model("hand.left", side=-1)(_hand)
 for _pose in ("pinch", "grip"):
     model("hand.right." + _pose, side=1, pose=_pose)(_hand)
     model("hand.left." + _pose, side=-1, pose=_pose)(_hand)
+
+
+# ---------------------------------------------------------------- VR hands: rigged
+# A hand you can bend: a skeleton whose bones are named as OpenXR's hand joints ("RightHand" the wrist, then
+# "RightThumbMetacarpal" .. "RightThumbTip" and "RightIndexMetacarpal" .. "RightLittleTip"), so tracked fingers map onto
+# it bone for bone, and a skinned mesh (each finger segment on its own bone, the palm and the cuff on the wrist).
+# Built palm down, fingers along -Z, the back of the hand up (+Y): OpenXR's palm joint's own axes. The origin is
+# where a controller's handle sits in the closed fist (OpenXR's grip pose), so the game puts the model on a
+# controller's grip pose turned palm-in, or on a tracked palm (RIG_PALM below is the palm's centre in the model).
+RIG_GRIP = (0.0, -0.032, -0.038)        # the grip point in the hand's own measurements (palm centre at 0)
+RIG_FINGERS = [("Index", -0.031, (0.034, 0.022, 0.019), 0.0115), ("Middle", -0.0105, (0.037, 0.024, 0.02), 0.012),
+               ("Ring", 0.0105, (0.034, 0.022, 0.019), 0.0115), ("Little", 0.03, (0.027, 0.018, 0.016), 0.0102)]
+
+
+def _rig_hand(side):
+    """the rigged VR hand (side 1 = right)"""
+    s = side
+    pre = "Right" if s == 1 else "Left"
+    gx, gy, gz = RIG_GRIP
+
+    def P(x, y, z):                     # a point in the hand's measurements, moved so the grip point is the origin
+        return (x - gx, y - gy, z - gz)
+
+    skin = mat("skin", "#efbd96", rough=0.55)
+    nail = mat("nail", "#fbe3d6", rough=0.35)
+    cuff = mat("cuff", "#f4f1ea", rough=0.8)
+    parts = []
+
+    def weigh(ob, bone):
+        vg = ob.vertex_groups.new(name=bone)
+        vg.add(list(range(len(ob.data.vertices))), 1.0, "REPLACE")
+        parts.append(ob)
+
+    bones = []                          # (name, head, tail, parent)
+    # the wrist (the palm and the cuff move with it)
+    bones.append((pre + "Hand", P(0, 0, 0.06), P(0, 0, 0.0), None))
+    weigh(blobs([("ellipsoid", P(0.0, 0.0, -0.002), 0.046, (1.0, 0.36, 1.0)),
+                 ("ellipsoid", P(0.0, 0.003, -0.034), 0.044, (1.0, 0.33, 0.45)),
+                 ("ellipsoid", P(0.0, -0.002, 0.042), 0.038, (0.95, 0.5, 0.7))], skin, res=0.004, name="palm", tris=900), pre + "Hand")
+    weigh(cyl(0.038, 0.04, P(0, 0.0, 0.075), cuff, axis="z", seg=20, bevel=0.006, name="cuff"), pre + "Hand")
+    # four fingers: metacarpal (in the palm), proximal, intermediate, distal, and the tip
+    for fname, fx, lens, r in RIG_FINGERS:
+        x0 = fx * s
+        d = Vector((fx * 0.12 * s, -0.035, -1.0)).normalized()        # a little spread, a little droop
+        base = Vector(P(x0 * 0.55, 0.0, 0.035))
+        knuckle = Vector(P(x0, 0.003, -0.042))
+        bones.append((pre + fname + "Metacarpal", tuple(base), tuple(knuckle), pre + "Hand"))
+        joint = knuckle
+        names = ["Proximal", "Intermediate", "Distal"]
+        rr = [r * 1.06, r, r * 0.95]
+        for k, ln in enumerate(lens):
+            nxt = joint + d * ln
+            bn = pre + fname + names[k]
+            bones.append((bn, tuple(joint), tuple(nxt), pre + fname + ("Metacarpal" if k == 0 else names[k - 1])))
+            weigh(tube([tuple(joint), tuple(nxt)], rr[k], skin, seg=10, caps=False, name="seg"), bn)
+            weigh(sphere(rr[k] * 1.04, tuple(joint), skin, seg=10, rings=6, name="joint"), bn)
+            joint = nxt
+        tipb = pre + fname + "Distal"
+        weigh(sphere(rr[2] * 0.98, tuple(joint), skin, seg=10, rings=6, name="tip"), tipb)
+        weigh(sphere(r * 0.62, tuple(joint + Vector((0, r * 0.64, r * 0.4))), nail, seg=10, rings=5, scale=(1.0, 0.3, 1.2), name="nail"), tipb)
+        bones.append((pre + fname + "Tip", tuple(joint), tuple(joint + d * 0.01), tipb))
+    # the thumb, along the inside, forward and in
+    th = [Vector(P(-0.026 * s, -0.008, 0.03)), Vector(P(-0.05 * s, -0.014, 0.0)), Vector(P(-0.062 * s, -0.017, -0.026)),
+          Vector(P(-0.068 * s, -0.019, -0.046))]
+    tnames = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"]
+    trr = [0.0155, 0.0135, 0.0125]
+    for k in range(3):
+        bn = pre + tnames[k]
+        bones.append((bn, tuple(th[k]), tuple(th[k + 1]), pre + ("Hand" if k == 0 else tnames[k - 1])))
+        weigh(tube([tuple(th[k]), tuple(th[k + 1])], trr[k], skin, seg=10, caps=False, name="seg"), bn)
+        weigh(sphere(trr[k] * (1.25 if k == 0 else 1.04), tuple(th[k]), skin, seg=10, rings=6, name="joint"), bn)
+    weigh(sphere(trr[2] * 0.98, tuple(th[3]), skin, seg=10, rings=6, name="tip"), pre + "ThumbDistal")
+    weigh(sphere(0.0078, tuple(th[3] + Vector((0, 0.0078, 0.004))), nail, seg=10, rings=5, scale=(1.0, 0.3, 1.15), name="nail"), pre + "ThumbDistal")
+    td = (th[3] - th[2]).normalized()
+    bones.append((pre + "ThumbTip", tuple(th[3]), tuple(th[3] + td * 0.01), pre + "ThumbDistal"))
+
+    # the skeleton
+    ad = bpy.data.armatures.new(pre + "HandRig")
+    arm = link(bpy.data.objects.new("hand_rig", ad))
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, head, tail, parent in bones:
+        b = ad.edit_bones.new(name)
+        b.head = Vector(head)
+        b.tail = Vector(tail)
+        if parent: b.parent = ad.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # one skinned mesh on it
+    hand = join(parts, "hand")
+    hand.parent = arm
+    mod = hand.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+
+
+model("hand.rig.right", side=1)(_rig_hand)
+model("hand.rig.left", side=-1)(_rig_hand)

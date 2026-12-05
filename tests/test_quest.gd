@@ -33,6 +33,78 @@ func head(yaw: float, pitch: float, p: Vector3 = Vector3(0, 1.6, 0)) -> void:
 func set_hands(r: Dictionary, l: Dictionary) -> void:
 	XR.test.hands = [r, l]
 
+## a controller (no fingertip of its own: the game takes the hand model's) at the kitchen point `at`, its grip pose
+## facing `fwd` (OpenXR's: -Z where the index finger points, +Y up)
+func controller(at: Vector3, fwd: Vector3, trigger: float = 0.0, grip: float = 0.0) -> Dictionary:
+	var g: Transform3D = w.xr_origin().affine_inverse() * Transform3D(Basis.looking_at(fwd, Vector3.UP), at)
+	return {"tracked": true, "aim": g, "palm": g, "pinch": trigger, "grip": grip, "stick": Vector2.ZERO, "by": false, "ax": false, "menu": false}
+
+## a tracked hand's 26 joints (headset space) for a palm at `palm` (kitchen), its fingers curled by c (0 open, 1 a fist)
+func joints(palm: Transform3D, side: float, c: float) -> Array:
+	var o: Transform3D = w.xr_origin().affine_inverse()
+	var js := []
+	js.resize(26)
+	js[0] = o * palm
+	js[1] = o * (palm * Transform3D(Basis(), Vector3(0, 0, 0.05)))
+	var fx := [-0.03, -0.01, 0.01, 0.03]
+	var lens := [[0.04, 0.025, 0.022], [0.044, 0.028, 0.023], [0.041, 0.026, 0.022], [0.033, 0.02, 0.018]]
+	for f in 4:
+		var p := Vector3(fx[f] * side, 0.0, -0.04)
+		var j0 := 7 + f * 5
+		js[j0 - 1] = o * (palm * Transform3D(Basis(), Vector3(fx[f] * side * 0.5, 0, 0.0)))
+		js[j0] = o * (palm * Transform3D(Basis(), p))
+		var ang := 0.0
+		for k in 3:
+			ang += c * [1.4, 1.6, 1.0][k]
+			p += Vector3(0, -sin(ang), -cos(ang)) * lens[f][k]
+			js[j0 + k + 1] = o * (palm * Transform3D(Basis(), p))
+	var t := [Vector3(-0.025 * side, -0.01, 0.02), Vector3(-0.045 * side, -0.015, -0.005), Vector3(-0.055 * side, -0.018, -0.03), Vector3(-0.06 * side, -0.02, -0.05)]
+	for k in 4: js[2 + k] = o * (palm * Transform3D(Basis(), t[k]))
+	return js
+
+## the rigged hands: on a controller round its handle, the trigger curling the index finger and the grip making a fist;
+## with hand tracking, following your own fingers
+func hand_checks() -> void:
+	var hp: Vector3 = w.head.global_position + w.cam.global_transform.basis * Vector3(0.12, -0.3, -0.32)
+	var lp: Vector3 = w.head.global_position + w.cam.global_transform.basis * Vector3(-0.12, -0.3, -0.32)
+	var fwd: Vector3 = (w.cam.global_transform.basis * Vector3(0, -0.4, -1)).normalized()
+	set_hands(controller(hp, fwd), controller(lp, fwd))
+	await frames(3)
+	var rh = w.xr_hands[0]
+	var lh = w.xr_hands[1]
+	var g: Basis = Basis.looking_at(fwd, Vector3.UP)
+	var tip0: Vector3 = rh.tip("Index")
+	check((tip0 - hp).dot(fwd) > 0.05 and (rh.palm() - hp).dot(g.x) > 0.0 and (lh.palm() - lp).dot(g.x) < 0.0,
+		"on the controllers: the index fingers point forward, the palms face in round the handles", [snappedf((tip0 - hp).dot(fwd), 0.01)])
+	await shot("hands-controllers-open")
+	var spread: float = rh.tip("Index").distance_to(rh.palm())
+	set_hands(controller(hp, fwd, 1.0, 0.0), controller(lp, fwd))
+	await frames(3)
+	check(rh.tip("Index").distance_to(rh.palm()) < spread - 0.03 and rh.tip("Middle").distance_to(rh.palm()) > spread - 0.03, "the trigger curls the index finger", snappedf(rh.tip("Index").distance_to(rh.palm()), 0.01))
+	set_hands(controller(hp, fwd, 1.0, 1.0), controller(lp, fwd, 0.0, 1.0))
+	await frames(3)
+	check(rh.tip("Middle").distance_to(rh.palm()) < spread - 0.03 and lh.tip("Little").distance_to(lh.palm()) < 0.07, "the grip makes a fist", snappedf(rh.tip("Middle").distance_to(rh.palm()), 0.01))
+	await shot("hands-controllers-fist")
+	# tracked hands: open, then a fist
+	var palm_r := Transform3D(Basis.looking_at(fwd, Vector3.UP), hp)
+	var palm_l := Transform3D(Basis.looking_at(fwd, Vector3.UP), lp)
+	for c in [0.0, 1.0]:
+		var hr := {"tracked": true, "hand": true, "palm": w.xr_origin().affine_inverse() * palm_r, "aim": w.xr_origin().affine_inverse() * palm_r, "joints": joints(palm_r, 1.0, c), "pinch": 0.0, "grip": c,
+			"stick": Vector2.ZERO, "by": false, "ax": false, "menu": false}
+		var hl := {"tracked": true, "hand": true, "palm": w.xr_origin().affine_inverse() * palm_l, "aim": w.xr_origin().affine_inverse() * palm_l, "joints": joints(palm_l, -1.0, c), "pinch": 0.0, "grip": c,
+			"stick": Vector2.ZERO, "by": false, "ax": false, "menu": false}
+		hr.tip = (hr.joints[10] as Transform3D).origin
+		hl.tip = (hl.joints[10] as Transform3D).origin
+		set_hands(hr, hl)
+		await frames(3)
+		var real_tip: Vector3 = w.xr_origin() * (hr.joints[10] as Transform3D).origin
+		var real_d: float = real_tip.distance_to(palm_r.origin)
+		var model_d: float = rh.tip("Index").distance_to(rh.palm())
+		check(absf(model_d - real_d) < 0.035 and rh.palm().distance_to(palm_r.origin) < 0.01, "tracked hand %s: the model follows your fingers" % ("open" if c == 0.0 else "in a fist"), [snappedf(model_d, 0.01), snappedf(real_d, 0.01)])
+		await shot("hands-tracked-" + ("open" if c == 0.0 else "fist"))
+	set_hands(rest(1.0), rest(-1.0))
+	await frames(2)
+
 func run() -> void:
 	G.new_game()
 	XR = load("res://scripts/fp/xr_rig.gd")
@@ -55,7 +127,10 @@ func run() -> void:
 	await frames(2)
 	set_hands(rest(1.0), rest(-1.0))
 	await frames(2)
-	check(w.hands[0].node.global_position.distance_to(w.xr_origin() * (XR.test.hands[0].palm as Transform3D).origin) < 0.1, "your hand models are where your real hands are", w.hands[0].node.global_position)
+	var vh = w.xr_hands[0]
+	check(vh != null and vh.ok() and vh.visible and not w.hands[0].node.visible and vh.global_position.distance_to(w.xr_origin() * (XR.test.hands[0].palm as Transform3D).origin) < 0.01,
+		"your hands are the rigged hands, where your real hands are", vh.global_position if vh != null else null)
+	await hand_checks()
 	var r: Dictionary = rest(1.0)
 	r.stick = Vector2(1, 0)
 	set_hands(r, rest(-1.0))

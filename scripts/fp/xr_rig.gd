@@ -28,8 +28,12 @@ static func head() -> Transform3D:
 ## a hand (0 the right, 1 the left) in the headset's space:
 ##   tracked  the hand (or its controller) is being tracked
 ##   aim      where it points (-Z forward): the ray you pinch with
-##   tip      the index fingertip (or the tip of the controller): what touches the dough
-##   palm     the middle of the hand (-Z towards the fingers, +Y out of the back of the hand)
+##   tip      a tracked hand's index fingertip: what touches the dough (with a controller there is none: the game
+##            takes the fingertip of the hand model it puts on the controller, VRHand)
+##   palm     a controller's grip pose (OpenXR's: round the handle, palm in, -Z where the index finger points), or
+##            a tracked hand's palm (-Z towards the fingers, +Y out of the back of the hand)
+##   hand     true for a tracked hand (no controller)
+##   joints   a tracked hand's 26 joints (Transform3D, XRHandTracker's order: palm, wrist, thumb .., index .., ...)
 ##   pinch    0..1: pinching (or the trigger)
 ##   grip     0..1: making a fist (or the grip)
 ##   stick    the thumbstick
@@ -46,7 +50,6 @@ static func hand(i: int) -> Dictionary:
 		if aim != null and aim.has_tracking_data:
 			out.tracked = true
 			out.aim = aim.transform
-			out.tip = aim.transform.origin + aim.transform.basis * Vector3(0, 0, -0.03)
 			out.palm = aim.transform
 		var grip: XRPose = ct.get_pose("grip")
 		if grip != null and grip.has_tracking_data: out.palm = grip.transform
@@ -66,10 +69,22 @@ static func hand(i: int) -> Dictionary:
 		var thumb: Transform3D = ht.get_hand_joint_transform(XRHandTracker.HAND_JOINT_THUMB_TIP)
 		out.tip = tip.origin
 		out.palm = ht.get_hand_joint_transform(XRHandTracker.HAND_JOINT_PALM)
+		var js := []
+		for j in XRHandTracker.HAND_JOINT_MAX: js.append(ht.get_hand_joint_transform(j))
+		out.joints = js
 		if not out.has("aim"): out.aim = out.palm
 		var gap := tip.origin.distance_to(thumb.origin)
 		out.pinch = maxf(float(out.pinch), clampf((0.045 - gap) / 0.03, 0.0, 1.0))
+		out.grip = maxf(float(out.grip), fist(js))
 	return out
+
+## how much a tracked hand is a fist, 0..1: the middle, ring and little fingertips come in to the palm
+static func fist(js: Array) -> float:
+	if js.size() < 26: return 0.0
+	var palm: Vector3 = (js[0] as Transform3D).origin
+	var t := 0.0
+	for j in [15, 20, 25]: t += clampf((0.085 - (js[j] as Transform3D).origin.distance_to(palm)) / 0.045, 0.0, 1.0)
+	return t / 3.0
 
 static func _num(v) -> float:
 	if v is float or v is int: return float(v)

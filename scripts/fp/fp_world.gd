@@ -103,6 +103,7 @@ var xr_ui_at := [Vector2.ZERO, Vector2.ZERO]
 var xr_btn := {}                        # buttons and the stick last frame (each acts once)
 var xr_lasers: Array = []               # a thin beam from each hand to what it points at
 var xr_dough_prev = null                # while your real hands hold the lifted dough: {mid, ang, t} last frame
+var xr_hands: Array = [null, null]      # the rigged hands in a headset (VRHand; false: no model), 0 the right
 var xr_dough_v := Vector3.ZERO          # how fast your hands are moving it (metres a second)
 var xr_dough_up := false               # your hands have raised the lifted dough off the marble (lowering it again sets it down)
 var dough_shadow: MeshInstance3D = null  # a soft shadow on the marble under the dough while it is up (lifted or tossed)
@@ -2252,16 +2253,18 @@ static func next_xr_height() -> void:
 ## the menu button looks at your station again
 func _xr(_dt: float) -> void:
 	var o := xr_origin()
-	var holding := _xr_dough(o)
+	var hs := [XRRig.hand(0), XRRig.hand(1)]
 	for i in 2:
-		var h := XRRig.hand(i)
+		if hs[i].get("tracked", false): _xr_place_hand(i, o, hs[i])
+		elif xr_hands[i] is VRHand: xr_hands[i].visible = false
+	var holding := _xr_dough(o, hs)
+	for i in 2:
+		var h: Dictionary = hs[i]
 		if not h.get("tracked", false):
 			_xr_release(i)
 			continue
-		var tip: Vector3 = o * (h.tip as Vector3)
+		var tip := _xr_tip(i, h, o)
 		var aim: Transform3D = o * (h.aim as Transform3D)
-		var palm: Transform3D = o * (h.get("palm", h.aim) as Transform3D)
-		_xr_place_hand(i, palm, h)
 		var touching := false if holding else _xr_touch(i, tip)
 		_xr_point(i, aim, float(h.get("pinch", 0.0)), touching)
 		_xr_buttons(i, h)
@@ -2269,20 +2272,20 @@ func _xr(_dt: float) -> void:
 ## your real hands under the lifted dough (two fingertips held still on it lift it, as on the screen): turning them
 ## round each other turns it and its weight stretches it; throwing them up throws it, spinning as fast as you were
 ## turning it; bringing them down to the marble sets it down. True while they hold it.
-func _xr_dough(o: Transform3D) -> bool:
+func _xr_dough(o: Transform3D, hs: Array) -> bool:
 	if svc == null or svc.bench == null or svc.view != "bench" or not surfaces.has("bench"): return false
 	var b: PizzaBase = svc.bench.base
 	var bench: Bench = surfaces.bench.control
-	var h0 := XRRig.hand(0)
-	var h1 := XRRig.hand(1)
+	var h0: Dictionary = hs[0]
+	var h1: Dictionary = hs[1]
 	var both: bool = h0.get("tracked", false) and h1.get("tracked", false)
 	var s: FPSurface = surfaces.bench
 	if b.air > 0.0 and both and pizza3d.has("bench"):
 		# tossed: both hands under it as it comes down catch it (FPWorld tells the bench; it lands on them)
 		var c: Vector3 = pizza3d.bench.global_position
 		var ok := true
-		for hh in [h0, h1]:
-			var tp: Vector3 = o * (hh.tip as Vector3)
+		for k in 2:
+			var tp := _xr_tip(k, hs[k], o)
 			var lz := s.to_local(tp).z
 			ok = ok and Vector2(tp.x - c.x, tp.z - c.z).length() < 0.25 and lz > 0.03 and tp.y < c.y + 0.08
 		bench.xr_catch = ok
@@ -2298,8 +2301,8 @@ func _xr_dough(o: Transform3D) -> bool:
 			if xr_touch[i] != null:
 				_press(XRP + i, Vector2.ZERO, false, _xr_down(xr_touch[i], xr_tip[i]))
 				xr_touch[i] = null
-	var t0: Vector3 = o * (h0.tip as Vector3)
-	var t1: Vector3 = o * (h1.tip as Vector3)
+	var t0 := _xr_tip(0, h0, o)
+	var t1 := _xr_tip(1, h1, o)
 	var mid := (t0 + t1) * 0.5
 	if pizza3d.has("bench"): b.hold_h = clampf(mid.y + 0.01 - float(pizza3d.bench.get_meta("y0", 0.0)), 0.02, 0.7)   # (it is where your hands are)
 	var ang := atan2(t1.z - t0.z, t1.x - t0.x)
@@ -2325,14 +2328,63 @@ func _xr_dough(o: Transform3D) -> bool:
 	return true
 
 ## the hand model on your real hand, shaped by what it does
-func _xr_place_hand(i: int, palm: Transform3D, h: Dictionary) -> void:
+func _xr_place_hand(i: int, o: Transform3D, h: Dictionary) -> void:
 	var hn: Node3D = hands[i].node
+	var palm: Transform3D = o * (h.get("palm", h.aim) as Transform3D)
+	var vh := _vr_hand(i)
+	if vh != null:
+		# the rigged hand: on the controller round its handle, its fingers following the buttons; or on your tracked
+		# palm, its fingers following yours
+		hn.visible = false
+		vh.visible = true
+		if h.has("joints"):
+			vh.on_palm(palm)
+			var js := []
+			for t in h.joints: js.append(o * (t as Transform3D).origin)
+			vh.track(js)
+		else:
+			vh.on_grip(palm)
+			var c := _xr_curls(i, h)
+			vh.curl(c[0], c[1])
+		return
 	hn.global_transform = palm * Transform3D(Basis(), Vector3(0.0, 0.0, 0.05))     # (the model's wrist sits behind the palm)
 	var want := "open"
 	if svc != null and svc.tool != "" and svc.tool_hand == i: want = "grip" if Data.ING[svc.tool].kind == "sauce" else "pinch"
 	elif float(h.get("pinch", 0.0)) > 0.6: want = "pinch"
 	elif float(h.get("grip", 0.0)) > 0.6: want = "grip"
 	_pose(hands[i], want)
+
+## the rigged VR hand for hand i (0 the right), made the first time it is needed; null without its model
+func _vr_hand(i: int) -> VRHand:
+	if xr_hands[i] == null:
+		var vh := VRHand.new(i == 0)
+		add_child(vh)
+		if not vh.ok():
+			vh.queue_free()
+			xr_hands[i] = false
+			return null
+		_shade(vh.model)
+		xr_hands[i] = vh
+	return xr_hands[i] if xr_hands[i] is VRHand else null
+
+## how a controller hand's fingers curl: [[index, middle, ring, little], thumb]. The trigger curls the index finger,
+## the grip the other three; holding the ladle or the peel it is a fist, holding a topping a pinch.
+func _xr_curls(i: int, h: Dictionary) -> Array:
+	if svc != null and svc.tool != "" and svc.tool_hand == i:
+		if Data.ING[svc.tool].kind == "sauce": return [[1.0, 1.0, 1.0, 1.0], 0.8]
+		return [[0.62, 0.5, 0.55, 0.6], 0.75]
+	var tr := float(h.get("pinch", 0.0))
+	var gr := float(h.get("grip", 0.0))
+	var r0 := 0.15
+	return [[r0 + (1.0 - r0) * tr, r0 + (1.0 - r0) * gr, r0 + (1.0 - r0) * gr, r0 + (1.0 - r0) * gr], 0.1 + 0.6 * maxf(gr, tr * 0.7)]
+
+## where hand i's fingertip is in the kitchen: a tracked hand's own (or the stand-in's), else the index fingertip of the
+## hand model on the controller
+func _xr_tip(i: int, h: Dictionary, o: Transform3D) -> Vector3:
+	if h.has("tip"): return o * (h.tip as Vector3)
+	if xr_hands[i] is VRHand: return xr_hands[i].tip("Index")
+	var aim: Transform3D = o * (h.aim as Transform3D)
+	return aim.origin + aim.basis * Vector3(0, 0, -0.03)
 
 ## a fingertip on a working surface (the dough on the bench, the board, the oven's deck, the prep tablet): within a
 ## centimetre of it, inside it. True while it is touching.

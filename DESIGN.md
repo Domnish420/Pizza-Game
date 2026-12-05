@@ -202,7 +202,11 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   at their real heights for anyone's height; seated, your eyes are put at `SEAT_EYE`, the bench at a desk's height).
   The lifted dough sits where your real hands hold it (`PizzaBase.hold_h`); both hands under it as it lands catch it
   (`Bench.xr_catch`) and it is back in your hands to throw again.
-  The hands (`FPWorld._xr`): the hand models on the tracked palms; a fingertip within 1.2 cm of a working surface is
+  The hands (`FPWorld._xr`): rigged hands (`VRHand`, the model "hand.rig.*": bones named as OpenXR's hand joints,
+  its origin where a controller's handle sits in a closed fist). On a controller it goes on OpenXR's grip pose turned
+  palm-in (`on_grip`) and its fingers curl from the trigger (index) and the grip (the other three); with hand tracking
+  it goes on the palm joint (`on_palm`) and each finger bone turns toward your real joints (`track`). With a controller
+  your fingertip is the model's index fingertip (`_xr_tip`); a fingertip within 1.2 cm of a working surface is
   a press there (`_xr_touch`, a ray straight down onto it: the same per-finger bench code as thumbs, so two
   fingertips stretch); a pinch is a ray from the hand (`_xr_point`): the panel first (PadUI's mouse), then the
   kitchen (`_press` with a ray); buttons in `_xr_buttons`. Pointer ids XRP + hand. AR's camera mode on the headset is

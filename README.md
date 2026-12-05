@@ -145,7 +145,9 @@ finger on the screen for two seconds, leaves VR. With AR on (below), walking mov
 
 **The Quest** (`tools/android/build.sh debug Quest`, a separate app, "Delphinos Pizzeria VR"): the game is in VR from the
 start, through OpenXR. Your head is your head: turn, lean, walk round the van for real (the station you turn to is
-where you work). Standing (Settings > Headset), the counters are at their real heights whatever your height; seated,
+where you work). Your hands are rigged hands: on the Touch controllers they hold the handles the way your hands do
+(palms in, index finger forward), the trigger curls the index finger and the grip closes the hand; with hand tracking
+they follow your own fingers. Standing (Settings > Headset), the counters are at their real heights whatever your height; seated,
 the kitchen comes down so the bench is at a desk's height. Your hands are your hands, tracked or holding the Touch
 controllers:
 - touch the marble with a fingertip and that is a finger on the dough: press it out; two fingertips stretch it. The
