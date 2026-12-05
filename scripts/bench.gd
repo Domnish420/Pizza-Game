@@ -194,6 +194,7 @@ func _finger_move(index: int, prev: Vector2, p: Vector2) -> void:
 		if b.air > 0.0 or xr_hold or b.lifted: return         # (in the air, in a headset's real hands; lifted: see _process)
 		if _other_dough(index) == null and _slapped(index, b): return
 		var f = fs.get(index)
+		if f != null and f.pending and _edge_stroke(b, prev, p): f.pending = false      # (working round the edge: no press)
 		if f != null and f.pending:
 			# a slow stroke is pressing after all; a quick one may yet be a slap
 			if (f.v as Vector2).length() > SLAP_SPEED * 0.4 and clock - float(f.c0) < float(f.wait): return
@@ -378,7 +379,8 @@ func _move(prev: Vector2, p: Vector2) -> void:
 func _dough_move(pz, prev: Vector2, p: Vector2) -> void:
 	match pz.base.method:
 		"hand":
-			if pz.base.press(p, 16.0, (p - prev).length()): _pressed_through()
+			if _edge_stroke(pz.base, prev, p): pz.base.edge(p, p - prev)
+			elif pz.base.press(p, 16.0, (p - prev).length()): _pressed_through()
 			_sticking(pz.base)
 		"roll":
 			if _pin(): pz.base.roll(p, p - prev)
@@ -391,6 +393,30 @@ func _sticking(b: PizzaBase) -> void:
 	b.set_meta("stick_told", true)
 	Kit.main.toast("It is sticking to the marble: dust the bench with flour (tap the flour)", true)
 	svc.dirty = true
+
+## the crust as it is, round the edge: a band just outside it, green where the crust is right, amber where it has
+## been pressed thin, red where it is flat, blue where it is too thick; and a dotted line inside the edge where the
+## crust should start (press inside it, never beyond)
+const CRUST_COL := {"ok": Color(0.35, 0.8, 0.4, 0.5), "thin": Color(1.0, 0.72, 0.2, 0.85), "flat": Color(0.92, 0.25, 0.2, 0.95), "thick": Color(0.45, 0.65, 1.0, 0.65)}
+func _crust_guide(b: PizzaBase) -> void:
+	var n := 48
+	for s in n:
+		var a0 := s * TAU / n
+		var a1 := (s + 1) * TAU / n
+		var am := (a0 + a1) * 0.5
+		var rad: float = b.rad_at(am)
+		var i := int(round(fposmod((am - b.rot) / TAU, 1.0) * PizzaBase.NS)) % PizzaBase.NS
+		draw_arc(C, rad + 4.0, a0, a1, 3, CRUST_COL[b.crust_at(i)], 4.0)
+		if s % 2 == 0: draw_arc(C, maxf(rad - b.crust, 4.0), a0, a1, 3, Color(1, 1, 1, 0.6), 1.5)
+
+## a finger moving along the edge (round it, not in or out) in the crust: working the crust up, not pressing
+func _edge_stroke(b: PizzaBase, prev: Vector2, p: Vector2) -> bool:
+	var mv := p - prev
+	if mv.length() < 0.6 or b.crust < 1.0 or b.method != "hand": return false
+	var rad := b.rad_at(p.angle())
+	var dist := p.length()
+	if dist < rad - b.crust - 12.0 or dist > rad + 10.0: return false
+	return absf(mv.normalized().dot(p.normalized())) < 0.45
 
 ## a fingertip went right through, working one spot too long
 func _pressed_through() -> void:
@@ -479,12 +505,12 @@ func _draw() -> void:
 			draw_circle(C, pz.base.R + 3, Color("3d3d3d"))
 	elif shaping:
 		draw_arc(C, pz.base.R, 0, TAU, 64, Color(1, 1, 1, 0.85), 2.0)
-		if pz.base.crust >= 1.0: draw_arc(C, pz.base.R - pz.base.crust, 0, TAU, 64, Color(1, 1, 1, 0.3), 1.0)
 	if not draw3d:
 		var hgt: float = pz.base.height()                 # lifted or in the air: nearer you, its shadow on the marble
 		if hgt > 0.0: draw_circle(off + C * k, pz.base.mean_r() * k, Color(0, 0, 0, 0.18))
 		PizzaDraw.draw(self, pz, off + C * k, k * (1.0 + hgt * 1.5))
 	draw_set_transform(off, 0, Vector2(k, k))
+	if shaping and pz.base.method == "hand" and pz.base.crust >= 1.0 and pz.base.air <= 0.0 and not pz.base.lifted: _crust_guide(pz.base)
 	if on_board and cut_from != null and cut_to != null:
 		draw_dashed_line(C + cut_from, C + cut_to, Color(1, 1, 1, 0.75), 2.0, 6.0)
 	if shaping and pin_at != null:

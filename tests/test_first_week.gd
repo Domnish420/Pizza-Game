@@ -42,6 +42,7 @@ func run_day(n: int) -> void:
 		svc.set_view("oven")
 		await frames(10)
 		check(svc.bench == null and svc.oven.items.size() + svc.oven.shelf.size() > 0, "day 1: hand it over and Marco bakes it")
+		await until(func(): return T.i >= T.steps.size() - 1, 15.0)       # (the dough steps tick on once it has gone)
 		T._next()
 		await frames(5)
 		check(T.kind == "" and G.s.story.get("guided_1", false), "day 1: the guide is over")

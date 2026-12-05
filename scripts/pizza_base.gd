@@ -258,10 +258,43 @@ func press(p: Vector2, tip: float = 16.0, amt: float = 4.0) -> bool:
 		if da > span: continue
 		var w: float = 1.0 - 0.5 * da / span
 		var target: float = clamp(r[i] - (d + tip * 0.7), 0.0, rim[i])
-		var flat: float = (rim[i] - target) * w
+		var flat: float = (rim[i] - target) * w * 0.4             # (a press near the edge flattens it a little at a time)
 		rim[i] -= flat
 		r[i] = min(r[i] + flat * 0.3, R * max_r)
 	return tore
+
+## working round the edge: a finger run along the edge (not across it) works the dough up into the crust there, the
+## way a pizzaiolo shapes the cornicione; it takes a little of the base's reach to do it
+func edge(p: Vector2, mv: Vector2) -> void:
+	var amt := minf(mv.length(), 12.0)
+	if amt <= 0.0: return
+	used.edge = true
+	var want := maxf(crust * 1.15, 4.0)
+	var ang := p.angle()
+	for i in NS:
+		var da: float = absf(angle_difference(ang, _ang(i)))
+		if da > 0.45: continue
+		var w := 1.0 - da / 0.45
+		var add := minf(amt * 0.14 * w, maxf(want - rim[i], 0.0))
+		rim[i] += add
+		r[i] = maxf(r[i] - add * 0.2, rim[i] + 2.0)
+	_use_flour(amt * 0.0003)
+
+## the crust at sector i against what the recipe wants: "ok", "thin" (pressed down), "flat" (pressed flat), "thick"
+func crust_at(i: int) -> String:
+	var w: float = minf(rim[i], r[i])
+	if crust < 1.0: return "ok" if w <= 3.0 + R * 0.06 else "thick"
+	if w < crust * 0.3: return "flat"
+	if w < crust * 0.7: return "thin"
+	if w > crust * 1.3: return "thick"
+	return "ok"
+
+## how many sectors round the edge have a crust in this state
+func crust_count(state: String) -> int:
+	var n := 0
+	for i in NS:
+		if crust_at(i) == state: n += 1
+	return n
 
 ## one finger pulling the dough from p0 to p1 while it is held somewhere else
 func stretch(p0: Vector2, p1: Vector2) -> void:

@@ -352,6 +352,15 @@ thin patches", or "An even base"). `Pizza3D` raises or sinks the middle by it an
 alpha so the shader draws thin dough darker (it browns quicker) and thick dough paler; `PizzaDraw` draws thin and thick
 patches.
 
+The crust each pizza needs is `crust` (data/doughs.json `crust_cm`); `crust_at(i)` says how each part of the edge is
+doing ("ok" within 30%, "thin", "flat" under 30%, "thick"), the bench draws it round the edge (`Bench._crust_guide`,
+with a dotted line where the crust starts), and `score()` marks it. `press` flattens the crust 40% of the way at a time
+(a slip costs a little). `edge(p, mv)`, a finger run along the edge (`Bench._edge_stroke`: in the crust band, moving
+round not in or out), works the dough up into the crust. Marco's day-one guide is hands-on: press to the line, mend
+the crust where it is amber or red, stretch to the ring, check it, each step ticking on when the base is right, with a
+live line of what is still to fix (`Tutor._crust_line`, `_check_line`). The first base of each style brings his tip
+on how it should come out (`Service._style_tip`, `Tutor.tip`).
+
 Flour is `PizzaBase.flour`: the ball starts at 0.6, pressing, stretching, the slap and the knuckles use it up, and
 `dust()` (the tub of flour by the bench, `Service.dust`) adds `DUST`. Under `STICKY` it sticks to the marble: pressing
 and stretching thin it 1.7 times as fast and the slap barely moves it (the bench says so once a dusting). Over `BURNS`

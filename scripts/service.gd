@@ -1668,6 +1668,7 @@ func claim(tk: Dictionary) -> void:
 	ladle_g = 0.0
 	bench = Pizza.new(tk, dq)
 	if helps.has("stretch"): _marco_stretches(bench)
+	else: _style_tip(bench)
 	if bench.rec.sauce != "":
 		var lo := Game.ladle_for(bench.rec.spec[bench.rec.sauce])
 		if lo > 0: ladle_oz = lo
@@ -1675,6 +1676,23 @@ func claim(tk: Dictionary) -> void:
 	set_view("bench")
 	Art.sfx("ticket", true)
 	Art.buzz(12)
+
+## the first time you open a dough style, how its base should come out (the crust each one wants), once
+func _style_tip(pz: Pizza) -> void:
+	var seen: Dictionary = Game.s.get("styles_seen", {})
+	var key: String = pz.rec.base
+	if seen.has(key) or tk_training(pz): return
+	seen[key] = true
+	Game.s.styles_seen = seen
+	var d: Dictionary = pz.d
+	var how: String = {"hand": "Press the middle out to the dotted line, work round the edge where the crust is amber or red, then stretch it to the ring.",
+		"roll": "Roll it out thin and even, edge to edge: no crust to leave.",
+		"press": "Push it out to the wall of the pan."}.get(String(d.shape), "")
+	var crust: String = ("a %.1f cm crust all round" % float(d.crust_cm)) if float(d.crust_cm) >= 0.1 else "no crust: thin right to the edge"
+	Tutor.tip("%s: %d cm across, %s. %s %s" % [d.name, int(d.size_cm), crust, d.desc, how])
+
+func tk_training(pz: Pizza) -> bool:
+	return pz.tk.get("p", {}).get("training", false) and Story.stage() != "free"
 
 func _first_tool(pz: Pizza) -> String:
 	for id in [pz.rec.sauce, pz.rec.cheese] + pz.rec.tops:

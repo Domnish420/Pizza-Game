@@ -207,6 +207,10 @@ The stations (the same in both layouts):
 - **Bench**: the marble top of the pizza counter, with the rail of gastro pans above it. Tap a ticket and the dough ball
   is on the bench. There are no steps and no "base is ready" button: shape it, top it and take it to the oven in
   whatever order you like.
+  - While you shape a base, a band round its edge shows the crust as it is (green right, amber pressed thin, red pressed
+    flat, blue too thick) and a dotted line inside the edge shows where the crust starts: press inside it. Pressing on
+    the crust flattens it a little at a time; run a finger round the edge, along it, to work the dough back up into
+    the crust. The first time you open a new dough style, Marco says what its base should be like.
   - An empty hand works the dough, every technique there from the first base, however you like to do it:
     - one finger presses it out (leave a rim); two stretch and twist it. Work it evenly: pressing one spot over and
       over thins it there (it shows darker, the bench's line says how even it is) and in the end goes right through

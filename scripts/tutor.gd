@@ -14,7 +14,8 @@ extends CanvasLayer
 ##
 ## Each step: {say: what Marco says, at: the thing to point at ("job:<name>", "pan:<ingredient>", "ticket",
 ## "surface:<station>", "pass", "hud:phone", "hud:<station>"), setup: run when the step starts, done: true when it
-## is done, tap: true for a step you read and tap to go on, skip: true to leave the step out}.
+## is done, tap: true for a step you read and tap to go on, skip: true to leave the step out, live: a line under
+## what he says, worked out as you go (how your base is doing)}.
 
 var kind := ""                 # what is running: "" / "senior" (the training day) / "day1".."day4" (a guide)
 var guide := 0                 # the shift a guide is for (0: not a guide)
@@ -28,6 +29,9 @@ var text_l: Label
 var foot_l: Label
 var hl: Panel                  # the box drawn round a button you should press
 var game_ref = null            # the game this training day is running on
+var live_t := 0.0              # when to work out a step's live line again
+var tip_t := 0.0               # a tip on show (no guide running): seconds it stays
+var skip_b: Button
 
 func _ready() -> void:
 	layer = 40
@@ -44,8 +48,8 @@ func _ready() -> void:
 	name_l = Kit.label(Story.BOSS, 18, Kit.CHEESE)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(name_l)
-	var skip := Kit.button("Skip training", func(): Kit.main.confirm("Skip the training day?", "%s will let you get on with it. You can still read how everything works in the recipe card and on your phone." % Story.BOSS, "Skip it", finish), "ghost", 14)
-	h.add_child(skip)
+	skip_b = Kit.button("Skip training", func(): Kit.main.confirm("Skip the training day?", "%s will let you get on with it. You can still read how everything works in the recipe card and on your phone." % Story.BOSS, "Skip it", finish), "ghost", 14)
+	h.add_child(skip_b)
 	v.add_child(h)
 	text_l = Kit.label("", 18, Kit.INK, true)
 	text_l.custom_minimum_size.x = 520
@@ -93,7 +97,22 @@ func _world():
 	return null
 
 # ---------- running ----------
+## a word from Marco (or a tip, in free play) that does not stop anything: it goes after a while, and your hands (and
+## pointers) go straight through it to the kitchen
+func tip(text: String, secs: float = 12.0) -> void:
+	if kind != "": return                       # (a guide is talking)
+	name_l.text = Story.BOSS if Story.stage() != "free" else "Tip"
+	text_l.text = text
+	foot_l.text = ""
+	skip_b.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.visible = true
+	tip_t = secs
+
 func _process(dt: float) -> void:
+	if kind == "" and tip_t > 0.0:
+		tip_t -= dt
+		if tip_t <= 0.0: panel.visible = false
 	if kind == "":
 		var pending: String = Game.s.get("story", {}).get("training", "")
 		if _kitchen() == null or Kit.main.modal_root.visible: return
@@ -109,6 +128,12 @@ func _process(dt: float) -> void:
 		return
 	if Kit.main.modal_root.visible: return             # a hands-on job or a message is open: let them finish it
 	var st: Dictionary = steps[i]
+	if st.has("live"):
+		live_t -= dt
+		if live_t <= 0.0:
+			live_t = 0.25
+			var ln: String = st.live.call()
+			text_l.text = st.say + ("\n" + ln if ln != "" else "")
 	if st.has("done") and st.done.call(): _next()
 
 ## Marco guiding a real shift (it counts): the first pizza of day 1, a briefing on days 2 to 4
@@ -151,6 +176,10 @@ func _enter() -> void:
 		return
 	var st: Dictionary = steps[i]
 	mark = {}
+	name_l.text = Story.BOSS
+	skip_b.visible = true
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	tip_t = 0.0
 	if st.has("setup"): st.setup.call()
 	text_l.text = st.say
 	foot_l.text = ("Tap here to carry on" if st.get("tap", false) else "Step %d of %d" % [i + 1, steps.size()])
@@ -282,15 +311,48 @@ func _prep_rest() -> void:
 	for row in Day.prep_list():
 		if row.raw > 0 and row.get("block", "") == "": Stock.prep(row.id, row.raw, 0.7)
 
+## the middle pressed out: the base reaches well past its crust all round
+func _opened(b: PizzaBase) -> bool:
+	var t := 0.0
+	for j in PizzaBase.NS: t += b.r[j] - minf(b.rim[j], b.r[j])
+	return t / PizzaBase.NS > b.R * 0.3
+
 func _mean_r(pz) -> float:
 	var t := 0.0
 	for x in pz.base.r: t += x
 	return t / max(1, pz.base.r.size())
 
 # ---------- day 1: you stretch, Marco does the rest ----------
+## in a headset (or a viewer) or on the screen: the words for each
+func _vr() -> bool:
+	return XRRig.active or VRView.active
+
+## the base being shaped, as a line of where it stands: the crust round the edge, the size, the thickness
+func _crust_line() -> String:
+	var pz = _pizza()
+	if pz == null: return ""
+	var b: PizzaBase = pz.base
+	var bad := []
+	if b.crust_count("flat") > 0: bad.append("%d red (pressed flat)" % b.crust_count("flat"))
+	if b.crust_count("thin") > 0: bad.append("%d amber (pressed thin)" % b.crust_count("thin"))
+	if b.crust_count("thick") > 0: bad.append("%d blue (too thick)" % b.crust_count("thick"))
+	return "Crust: %d of %d round the edge right%s" % [b.crust_count("ok"), PizzaBase.NS, (" · " + ", ".join(bad)) if not bad.is_empty() else ""]
+
+func _check_line() -> String:
+	var pz = _pizza()
+	if pz == null: return ""
+	var b: PizzaBase = pz.base
+	var sc := b.score()
+	var todo := []
+	if sc.size < 0.8: todo.append("the size (%.0f of %d cm, and round)" % [b.diameter_cm(), pz.d.size_cm])
+	if sc.crust < 0.75: todo.append("the crust (work round the edge where it is red or amber)")
+	if sc.even < 0.6: todo.append("the thickness (lift it on your knuckles and turn it to even it out)")
+	if sc.tears > 0: todo.append("the hole (it is torn: it will still go, but a customer will see it)")
+	return "Still to get right: " + "; ".join(todo) if not todo.is_empty() else "That is right."
+
 func _day1() -> Array:
 	return [
-		{"say": "Morning! I'm %s, and this is %s. Drag your finger across the screen to look around the kitchen." % [Story.BOSS, Story.EMPLOYER],
+		{"say": ("Morning! I'm %s, and this is %s. Look around the kitchen." if _vr() else "Morning! I'm %s, and this is %s. Drag your finger across the screen to look around the kitchen.") % [Story.BOSS, Story.EMPLOYER],
 			"setup": func(): mark.yaw = _world().yaw,
 			"done": func(): return abs(angle_difference(deg_to_rad(_world().yaw), deg_to_rad(mark.yaw))) > deg_to_rad(30.0) or _view() != "front"},
 		{"say": "%s has done the prep and set up the counter. Today you do one job: you stretch the bases, and I do the rest. When you are ready, clock in: tap the clock above the pass and we open." % Story.JUNIOR, "at": "job:open",
@@ -298,12 +360,19 @@ func _day1() -> Array:
 		{"say": "Tickets hang on the rail above the counter. Here is your first: tap it to start it. The dough ball goes on the marble.", "at": "ticket",
 			"setup": func(): _svc().training_order("margherita"),
 			"done": func(): return _pizza() != null},
-		{"say": "With an empty hand, press the dough out from the middle with one finger, working outwards. Stop short of the edge to leave a rim for the crust.", "at": "surface:bench",
-			"setup": func(): mark.r = _mean_r(_pizza()) if _pizza() != null else 0.0,
-			"done": func(): return _pizza() != null and _mean_r(_pizza()) > mark.r * 1.3},
-		{"say": "Now two fingers on the dough: spread them apart to stretch it out to the ring, and twist them to turn it. Round, even, and out to the ring. Or your own way: hold two fingers still and it comes up onto your knuckles; turn them round and its weight stretches it, turn and flick them off and up it goes.", "at": "surface:bench",
-			"done": func(): return _pizza() != null and _pizza().base.diameter_cm() >= _pizza().d.size_cm * 0.85},
-		{"say": "That is a base. Turn to the Oven to hand it to me: I top it, bake it, cut it and send it.", "at": "hud:oven",
+		{"say": "This is a Neapolitan: 30 cm across, with a puffy 2 cm crust all the way round, the cornicione. The dotted line on the dough is where the crust starts. With an empty hand, press the middle out with your fingertips, working round, and stop at the line: everything outside it is the crust.", "at": "surface:bench",
+			"live": _crust_line,
+			"done": func(): return _pizza() == null or _opened(_pizza().base)},
+		{"say": "Now look at the edge. Green is a good crust; amber is pressed thin; red is pressed flat. Where it is amber or red, run a finger round the edge, along it, not across it: that works the dough up into the crust.", "at": "surface:bench",
+			"live": _crust_line,
+			"done": func(): return _pizza() == null or _pizza().base.crust_count("flat") + _pizza().base.crust_count("thin") == 0},
+		{"say": "Now stretch it out to the ring: two fingers spreading it apart (twist them to turn it), or your own way: hold two fingers still and it comes up onto your knuckles; turn them round and its weight stretches it, turn and flick them off and up it goes. Stretching leaves the crust alone.", "at": "surface:bench",
+			"live": func(): return "Size %.0f of %d cm · %s" % [_pizza().base.diameter_cm(), _pizza().d.size_cm, _crust_line()] if _pizza() != null else "",
+			"done": func(): return _pizza() == null or _pizza().base.diameter_cm() >= _pizza().d.size_cm * 0.85},
+		{"say": "Check it before it goes: the right size and round, an even thickness, and the crust all the way round. That is how a customer wants it.", "at": "surface:bench",
+			"live": _check_line,
+			"done": func(): return _pizza() == null or _check_line() == "That is right."},
+		{"say": "That is a base a customer wants. Turn to the Oven to hand it to me: I top it, bake it, cut it and send it.", "at": "hud:oven",
 			"done": func(): return _svc() != null and _pizza() == null},
 		{"say": "In it goes. That is your day: take each ticket as it comes in, stretch it, and bring it to me. I will keep up, and if a ticket waits too long I make it myself.", "tap": true},
 	]
