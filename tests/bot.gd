@@ -28,6 +28,12 @@ func _initialize() -> void:
 	T = root.get_node("Tutor")
 	await run()
 	print("%s: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
+	# leave VR first (its panel and stand-in headset), so quitting is clean
+	var xr = load("res://scripts/fp/xr_rig.gd")
+	xr.test = null
+	if m != null and is_instance_valid(m) and m.get("vr") != null:
+		m.set_vr(false)
+		for i in 3: await process_frame
 	quit(1 if fails > 0 else 0)
 
 ## override this

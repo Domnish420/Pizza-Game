@@ -1,0 +1,108 @@
+extends "res://tests/bot.gd"
+## Grabbing with the whole hand in a headset (a stand-in): the grip on a controller (or a fist with tracked hands)
+## takes hold of what is at your palm. At the cheese pan: a handful of cheese in your fist; opened over the pizza it
+## drops there, opened anywhere else it goes back in the pan. A log from the stack, let go at the oven's mouth, goes on
+## the fire. A handful of flour from the tub, let go over the bench, dusts it. A tracked hand's fist grabs too.
+
+var XR
+var w
+
+## a controller at the kitchen point `at` (its grip pose upright, facing forward), trigger and grip as given
+func controller(at: Vector3, grip: float = 0.0) -> Dictionary:
+	var g: Transform3D = w.xr_origin().affine_inverse() * Transform3D(Basis.looking_at(Vector3(0, -0.3, -1), Vector3.UP), at)
+	return {"tracked": true, "aim": g, "palm": g, "pinch": 0.0, "grip": grip, "stick": Vector2.ZERO, "by": false, "ax": false, "menu": false}
+
+## the right hand with its palm (the model's palm, not the grip point) at `at`
+func right_at(at: Vector3, grip: float) -> void:
+	var off: Vector3 = Vector3.ZERO
+	if w.xr_hands[0] is Node3D: off = w.xr_hands[0].palm() - w.xr_hands[0].global_position
+	var rest_l: Vector3 = w.head.global_position + Vector3(-0.3, -0.7, 0.1)
+	XR.test.hands = [controller(at - off, grip), controller(rest_l)]
+	await frames(2)
+
+func body_at(kind: String, i: int = -1):
+	for b in w.find_children("*", "StaticBody3D", true, false):
+		var a = b.get_meta("act", {})
+		if a is Dictionary and a.get("kind", "") == kind and (i < 0 or int(a.get("i", -1)) == i): return b
+	return null
+
+func run() -> void:
+	G.new_game()
+	G.s.upg.oven = 3
+	S.add("wood", 40, 2, 0.9)
+	G.s.oven_lit = {"day": G.s.day, "at": G.s.clock - 120, "g": 2}
+	XR = load("res://scripts/fp/xr_rig.gd")
+	XR.test = {"head": Transform3D(Basis(), Vector3(0, 1.6, 0)), "hands": [{"tracked": false}, {"tracked": false}]}
+	await open_game()
+	for row in Dy.prep_list(): Dy.do_prep(row.id, row.raw)
+	Dy.set_up_counter()
+	m.show_hub("home")
+	await frames(10)
+	m.screen()._go_open()
+	await frames(5)
+	m.close_modal()
+	await frames(5)
+	var svc = m.screen()
+	svc.speed = 0
+	w = svc.fp.world
+	svc.training_order("margherita")
+	svc.claim(svc.tickets[-1])
+	var bn: Vector2 = w.STATIONS.bench
+	XR.test.head = Transform3D(Basis.from_euler(Vector3(deg_to_rad(bn.y), deg_to_rad(bn.x - w.t_yaw), 0.0)), Vector3(0, 1.6, 0))
+	await until(func(): return svc.view == "bench", 3.0)
+	var pz = svc.bench
+	for a in 36:                                          # (the dough opened out, so the cheese goes on the base)
+		for rr in [12.0, 26.0, 38.0]: pz.base.press(Vector2.from_angle(a * TAU / 36.0) * rr)
+	var s = w.surfaces.bench
+	var over: Vector3 = s.global_transform * Vector3(0.0, 0.0, 0.12)      # a hand's width above the middle of the dough
+	await right_at(over, 0.0)
+
+	# the cheese pan: grip, carry, open over the pizza
+	var pan = body_at("pan", S.rail_slot("mozz"))
+	await right_at(pan.global_position, 0.0)
+	await right_at(pan.global_position, 1.0)
+	check(svc.tool == "mozz" and svc.tool_hand == 0 and w.xr_held[0] != null and w.xr_held[0].kind == "pan", "the grip at the cheese pan: a handful of cheese in your fist", [svc.tool, w.xr_held[0] != null])
+	check(w.xr_hands[0].curls[1] > 0.9, "and the hand is a fist round it", w.xr_hands[0].curls)
+	var c0: float = pz.grams.get("mozz", 0.0)
+	await right_at(over, 1.0)
+	await shot("handful")
+	await right_at(over, 0.0)
+	check(pz.grams.get("mozz", 0.0) > c0 and svc.tool == "" and w.xr_held[0] == null, "open your hand over the pizza: the cheese drops there", [snappedf(c0, 0.1), snappedf(pz.grams.get("mozz", 0.0), 0.1)])
+	# again, but let go away from the bench: it goes back in the pan
+	await right_at(pan.global_position, 0.0)
+	await right_at(pan.global_position, 1.0)
+	var c1: float = pz.grams.get("mozz", 0.0)
+	await right_at(w.head.global_position + Vector3(0.3, -0.3, 0.4), 1.0)
+	await right_at(w.head.global_position + Vector3(0.3, -0.3, 0.4), 0.0)
+	check(is_equal_approx(pz.grams.get("mozz", 0.0), c1) and svc.tool == "", "opened anywhere else, it goes back in the pan", [snappedf(pz.grams.get("mozz", 0.0), 0.1), svc.tool])
+
+	# the flour tub: a handful thrown on the bench
+	var f0: float = pz.base.flour
+	var tub = body_at("flour")
+	await right_at(tub.global_position + Vector3(0, 0.03, 0), 0.0)
+	await right_at(tub.global_position + Vector3(0, 0.03, 0), 1.0)
+	check(w.xr_held[0] != null and w.xr_held[0].kind == "flour", "the grip at the flour tub: a handful of flour", w.xr_held[0] != null)
+	await right_at(over, 1.0)
+	await right_at(over, 0.0)
+	check(pz.base.flour > f0 + 0.3, "opened over the bench, it dusts it", [snappedf(f0, 0.01), snappedf(pz.base.flour, 0.01)])
+
+	# a log from the stack, let go at the oven's mouth
+	var logs0: int = svc.oven.logs.size()
+	var stack = body_at("log")
+	await right_at(stack.global_position + Vector3(0, 0.15, 0), 0.0)
+	await right_at(stack.global_position + Vector3(0, 0.15, 0), 1.0)
+	check(w.xr_held[0] != null and w.xr_held[0].kind == "log", "the grip at the log stack: a log in your hand", w.xr_held[0] != null)
+	var fire: Vector3 = w._deck3d(svc.oven.fire_pos)
+	await right_at(fire + Vector3(0, 0.25, 0.3), 1.0)
+	await right_at(fire + Vector3(0, 0.25, 0.3), 0.0)
+	check(svc.oven.logs.size() > logs0, "let go at the oven's mouth: it goes on the fire", [logs0, svc.oven.logs.size()])
+
+	# a tracked hand's fist grabs too
+	var palm := Transform3D(Basis.looking_at(Vector3(0, -0.3, -1), Vector3.UP), pan.global_position)
+	var o: Transform3D = w.xr_origin().affine_inverse()
+	for g in [0.0, 1.0]:
+		var hd := {"tracked": true, "hand": true, "palm": o * palm, "aim": o * palm, "tip": o * (pan.global_position + Vector3(0, 0, -0.08)), "pinch": 0.0, "grip": g,
+			"stick": Vector2.ZERO, "by": false, "ax": false, "menu": false}
+		XR.test.hands = [hd, controller(w.head.global_position + Vector3(-0.3, -0.7, 0.1))]
+		await frames(2)
+	check(svc.tool == "mozz" and w.xr_held[0] != null, "a tracked hand making a fist at the pan takes a handful", [svc.tool, w.xr_held[0] != null])

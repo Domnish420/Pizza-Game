@@ -104,6 +104,9 @@ var xr_btn := {}                        # buttons and the stick last frame (each
 var xr_lasers: Array = []               # a thin beam from each hand to what it points at
 var xr_dough_prev = null                # while your real hands hold the lifted dough: {mid, ang, t} last frame
 var xr_hands: Array = [null, null]      # the rigged hands in a headset (VRHand; false: no model), 0 the right
+var xr_grip := [false, false]           # each hand's grip closed (a controller's grip, a tracked hand's fist)
+var xr_held: Array = [null, null]       # what each hand carries in its fist: {kind: "pan" (a handful) / "log" / "flour", node}
+const GRAB_REACH := 0.12                # how near the palm a thing has to be to grab it (metres)
 var xr_dough_v := Vector3.ZERO          # how fast your hands are moving it (metres a second)
 var xr_dough_up := false               # your hands have raised the lifted dough off the marble (lowering it again sets it down)
 var dough_shadow: MeshInstance3D = null  # a soft shadow on the marble under the dough while it is up (lifted or tossed)
@@ -2263,6 +2266,7 @@ func _xr(_dt: float) -> void:
 		if not h.get("tracked", false):
 			_xr_release(i)
 			continue
+		_xr_grab(i, h, o)
 		var tip := _xr_tip(i, h, o)
 		var aim: Transform3D = o * (h.aim as Transform3D)
 		var touching := false if holding else _xr_touch(i, tip)
@@ -2354,6 +2358,121 @@ func _xr_place_hand(i: int, o: Transform3D, h: Dictionary) -> void:
 	elif float(h.get("grip", 0.0)) > 0.6: want = "grip"
 	_pose(hands[i], want)
 
+## the grip (the full hand: a controller's grip, a tracked hand's fist) takes hold of what is at your palm, and opening
+## the hand lets go of it where the hand is. From a pan you take a handful: open your hand over the pizza and it
+## drops there (anywhere else it goes back). A log from the stack goes on the fire if you let go of it at the oven's
+## mouth; a handful of flour from the tub dusts the bench if you let go over it. Anything else you can tap (a
+## ticket, the pass, the bin, the clock, a ladle) does what a tap does as you take hold of it.
+func _xr_grab(i: int, h: Dictionary, o: Transform3D) -> void:
+	var g := float(h.get("grip", 0.0))
+	var on: bool = g > (0.4 if xr_grip[i] else 0.65)
+	if on == xr_grip[i]: return
+	xr_grip[i] = on
+	var vh := _vr_hand(i)
+	var palm: Vector3 = vh.palm() if vh != null else (o * (h.get("palm", h.aim) as Transform3D)).origin
+	if on: _xr_take(i, palm)
+	else: _xr_let_go(i, palm)
+
+## the thing you can take hold of nearest a point (within reach), as its act, or null
+func _act_near(at: Vector3, reach: float):
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = reach
+	q.shape = sp
+	q.transform = Transform3D(Basis(), at)
+	var best = null
+	var bd := INF
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 24):
+		var c = r.collider
+		if c == null or not c.has_meta("act"): continue
+		var d: float = (c as Node3D).global_position.distance_to(at)
+		if d < bd:
+			bd = d
+			best = c.get_meta("act")
+	return best
+
+func _xr_take(i: int, palm: Vector3) -> void:
+	var act = _act_near(palm, GRAB_REACH)
+	if act == null: return
+	tap_hand = i
+	XRRig.pulse(i, 0.5, 0.04)
+	match String(act.kind):
+		"pan":
+			if svc == null: return
+			_tap(act)
+			if svc.tool != "" and svc.tool_hand == i and Data.ING[svc.tool].kind != "sauce":
+				_xr_hold(i, "pan", Color(Data.ING[svc.tool].col))
+		"log":
+			if svc == null: return
+			_xr_hold(i, "log", Color("6b4a2b"))
+		"flour":
+			if svc == null or svc.bench == null or svc.bench.base.method != "hand": return
+			_xr_hold(i, "flour", Color("f6f1e6"))
+		_:
+			_tap(act)
+
+## something in your fist, shown there (at the model's grip point, where a handle sits in the fist)
+func _xr_hold(i: int, kind: String, col: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	mi.material_override = m
+	if kind == "log":
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.03
+		cm.bottom_radius = 0.032
+		cm.height = 0.26
+		mi.mesh = cm
+		mi.rotation_degrees.z = 90.0                       # (along the knuckles, across the fist)
+	else:
+		var sm := SphereMesh.new()
+		sm.radius = 0.028
+		sm.height = 0.045
+		mi.mesh = sm
+	var vh := _vr_hand(i)
+	if vh != null: vh.add_child(mi)
+	else: add_child(mi)
+	xr_held[i] = {"kind": kind, "node": mi}
+
+func _xr_let_go(i: int, palm: Vector3) -> void:
+	var held = xr_held[i]
+	xr_held[i] = null
+	if held == null: return
+	if is_instance_valid(held.node): held.node.queue_free()
+	XRRig.pulse(i, 0.3, 0.03)
+	match String(held.kind):
+		"pan":
+			if svc == null or svc.tool == "" or svc.tool_hand != i: return
+			var p = _bench_under(palm)
+			if p != null and svc.bench != null and (p as Vector2).length() < svc.bench.base.mean_r() * 1.05:
+				_drop_handful(p)
+			svc.put_down()                                  # (the rest goes back in the pan)
+		"log":
+			if svc != null and svc.oven.def.feeds and palm.distance_to(_deck3d(svc.oven.fire_pos)) < 0.6:
+				svc.add_log()
+				Art.sfx("log")
+		"flour":
+			if svc != null and _bench_under(palm) != null: svc.dust()
+
+## the point on the dough (bench units, its middle at 0,0) straight under a point in the kitchen, if it is over the bench
+func _bench_under(at: Vector3):
+	if not surfaces.has("bench"): return null
+	var s: FPSurface = surfaces.bench
+	if s.to_local(at).z < 0.0 or s.to_local(at).z > 0.45: return null
+	var px = s.to_px(at, -s.global_transform.basis.z.normalized())
+	if px == null: return null
+	if px.x < 0.0 or px.y < 0.0 or px.x > s.vp.size.x or px.y > s.vp.size.y: return null
+	return s.control._local(px)
+
+## a handful let go over the pizza at p: a few pieces of a topping, or cheese scattered round there
+func _drop_handful(p: Vector2) -> void:
+	var it: Dictionary = Data.ING[svc.tool]
+	var n := 3 if it.kind == "top" else 6
+	for k in n:
+		var q: Vector2 = p + Vector2.from_angle(k * TAU / n + randf() * 0.5) * (0.0 if k == 0 else randf_range(6.0, 16.0))
+		svc.apply_tool(q, null)
+	Art.sfx("sprinkle", true)
+
 ## the rigged VR hand for hand i (0 the right), made the first time it is needed; null without its model
 func _vr_hand(i: int) -> VRHand:
 	if xr_hands[i] == null:
@@ -2370,6 +2489,7 @@ func _vr_hand(i: int) -> VRHand:
 ## how a controller hand's fingers curl: [[index, middle, ring, little], thumb]. The trigger curls the index finger,
 ## the grip the other three; holding the ladle or the peel it is a fist, holding a topping a pinch.
 func _xr_curls(i: int, h: Dictionary) -> Array:
+	if xr_held[i] != null: return [[1.0, 1.0, 1.0, 1.0], 0.8]             # (something in your fist)
 	if svc != null and svc.tool != "" and svc.tool_hand == i:
 		if Data.ING[svc.tool].kind == "sauce": return [[1.0, 1.0, 1.0, 1.0], 0.8]
 		return [[0.62, 0.5, 0.55, 0.6], 0.75]
@@ -2505,6 +2625,10 @@ func _xr_buttons(i: int, h: Dictionary) -> void:
 
 ## a hand gone (out of sight, the controller put down): what it was doing ends
 func _xr_release(i: int) -> void:
+	if xr_held[i] != null:
+		if is_instance_valid(xr_held[i].node): xr_held[i].node.queue_free()
+		xr_held[i] = null
+	xr_grip[i] = false
 	if xr_touch[i] != null:
 		if is_instance_valid(xr_touch[i]): _press(XRP + i, Vector2.ZERO, false, _xr_down(xr_touch[i], xr_tip[i]))
 		xr_touch[i] = null
