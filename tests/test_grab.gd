@@ -20,6 +20,12 @@ func right_at(at: Vector3, grip: float) -> void:
 	XR.test.hands = [controller(at - off, grip), controller(rest_l)]
 	await frames(2)
 
+## the held ladle's bowl moved to `at` (the hand moved by as much), grip held
+func bowl_to(at: Vector3, grip: float, passes: int = 2) -> void:
+	for k in passes:
+		var d: Vector3 = at - w._ladle_bowl(0)
+		await right_at(w.xr_hands[0].palm() + d, grip)
+
 func body_at(kind: String, i: int = -1):
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		var a = b.get_meta("act", {})
@@ -51,11 +57,39 @@ func run() -> void:
 	XR.test.head = Transform3D(Basis.from_euler(Vector3(deg_to_rad(bn.y), deg_to_rad(bn.x - w.t_yaw), 0.0)), Vector3(0, 1.6, 0))
 	await until(func(): return svc.view == "bench", 3.0)
 	var pz = svc.bench
-	for a in 36:                                          # (the dough opened out, so the cheese goes on the base)
-		for rr in [12.0, 26.0, 38.0]: pz.base.press(Vector2.from_angle(a * TAU / 36.0) * rr)
+	for j in pz.base.NS:                                  # (a base opened out to the ring, its crust left)
+		pz.base.r[j] = pz.base.R
+		pz.base.rim[j] = pz.base.crust
+	pz.inside_n = -1
 	var s = w.surfaces.bench
 	var over: Vector3 = s.global_transform * Vector3(0.0, 0.0, 0.12)      # a hand's width above the middle of the dough
 	await right_at(over, 0.0)
+
+	# the ladle itself: taken from its hook, dipped in the sauce pan it scoops, touched to the pizza it pours, circled
+	# round it spreads the sauce; let go and it hangs back up
+	var hook = body_at("ladle")
+	await right_at(hook.global_position, 0.0)
+	await right_at(hook.global_position, 1.0)
+	await frames(2)
+	var empty: int = w.ladle_root.get_children().filter(func(c): return not c.visible).size()
+	check(svc.tool == "tomato" and w.xr_held[0] != null and w.xr_held[0].kind == "ladle" and empty == 1,
+		"the grip at a ladle's hook: the ladle in your fist", [svc.tool, w.xr_held[0] != null])
+	var span = body_at("pan", S.rail_slot("tomato"))
+	await bowl_to(span.global_position + Vector3(0, 0.01, 0), 1.0)
+	check(svc.ladle_g > 0.0, "dipped in the sauce pan, it scoops", snappedf(svc.ladle_g, 0.1))
+	await bowl_to(s.global_transform * Vector3(0.0, 0.0, 0.004), 1.0)
+	await frames(2)
+	check(pz.grams.get("tomato", 0.0) > 0.0 and svc.ladle_g <= 0.0, "touched to the pizza, it pours", snappedf(pz.grams.get("tomato", 0.0), 0.1))
+	var cov0: float = pz.cov(pz.sauce_amt)
+	for k in 24:
+		var a := k * TAU / 8.0
+		var rr := 0.03 + 0.08 * k / 24.0                    # (round and round, out toward the crust)
+		await bowl_to(s.global_transform * Vector3(rr * cos(a), rr * sin(a), 0.004), 1.0, 1)
+	check(pz.cov(pz.sauce_amt) > cov0, "circled round with the bowl, it spreads", [snappedf(cov0, 0.01), snappedf(pz.cov(pz.sauce_amt), 0.01)])
+	await shot("ladle")
+	await right_at(over, 0.0)
+	await frames(2)
+	check(svc.tool == "" and w.xr_held[0] == null, "let go and it hangs back on its hook", svc.tool)
 
 	# the cheese pan: grip, carry, open over the pizza
 	var pan = body_at("pan", S.rail_slot("mozz"))

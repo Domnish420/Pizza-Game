@@ -105,7 +105,8 @@ var xr_lasers: Array = []               # a thin beam from each hand to what it 
 var xr_dough_prev = null                # while your real hands hold the lifted dough: {mid, ang, t} last frame
 var xr_hands: Array = [null, null]      # the rigged hands in a headset (VRHand; false: no model), 0 the right
 var xr_grip := [false, false]           # each hand's grip closed (a controller's grip, a tracked hand's fist)
-var xr_held: Array = [null, null]       # what each hand carries in its fist: {kind: "pan" (a handful) / "log" / "flour", node}
+var xr_held: Array = [null, null]       # what each hand carries in its fist: {kind: "pan" (a handful) / "log" / "flour" /
+                                        #   "ladle" (the ladle itself: its bowl is that hand's touch), node, rack}
 const GRAB_REACH := 0.12                # how near the palm a thing has to be to grab it (metres)
 var xr_dough_v := Vector3.ZERO          # how fast your hands are moving it (metres a second)
 var xr_dough_up := false               # your hands have raised the lifted dough off the marble (lowering it again sets it down)
@@ -1609,7 +1610,10 @@ func _sync_ladles() -> void:
 		if is_instance_valid(l): l.visible = want
 	var sizes := Data.LADLES.filter(func(oz): return Game.ladles(oz) > 0)
 	var held: int = svc.ladle_oz if svc != null else 0
-	var sig := ",".join(sizes.map(func(x): return str(x))) + "/" + str(held)
+	var in_hand := 0                                  # a ladle in your real hand: its hook is empty
+	for hh in xr_held:
+		if hh != null and hh.kind == "ladle": in_hand = int(hh.oz)
+	var sig := ",".join(sizes.map(func(x): return str(x))) + "/" + str(held) + "/" + str(in_hand)
 	if sig == ladle_sig: return
 	ladle_sig = sig
 	for c in ladle_root.get_children(): c.queue_free()
@@ -1618,6 +1622,7 @@ func _sync_ladles() -> void:
 		var oz: int = sizes[i]
 		var on: bool = oz == held
 		var root := _prop("ladle.%d" % oz, Vector3(0.9 + i * 0.11, 1.3, -1.02), _mk_ladle.bind(oz), ladle_root)
+		root.visible = oz != in_hand
 		var ll := _label("%d oz" % oz, Vector3(0, 0.05, 0.01), 26, Color("f4c64f") if on else Color.WHITE, root, false, 0.0009)
 		ll.fixed_size = true
 		ll.outline_size = 6
@@ -2267,6 +2272,7 @@ func _xr(_dt: float) -> void:
 			_xr_release(i)
 			continue
 		_xr_grab(i, h, o)
+		_xr_ladle_dip(i)
 		var tip := _xr_tip(i, h, o)
 		var aim: Transform3D = o * (h.aim as Transform3D)
 		var touching := false if holding else _xr_touch(i, tip)
@@ -2375,6 +2381,11 @@ func _xr_grab(i: int, h: Dictionary, o: Transform3D) -> void:
 
 ## the thing you can take hold of nearest a point (within reach), as its act, or null
 func _act_near(at: Vector3, reach: float):
+	var b = _body_near(at, reach)
+	return b.get_meta("act") if b != null else null
+
+## the tappable body nearest a point (within reach), or null
+func _body_near(at: Vector3, reach: float):
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sp := SphereShape3D.new()
 	sp.radius = reach
@@ -2388,12 +2399,13 @@ func _act_near(at: Vector3, reach: float):
 		var d: float = (c as Node3D).global_position.distance_to(at)
 		if d < bd:
 			bd = d
-			best = c.get_meta("act")
+			best = c
 	return best
 
 func _xr_take(i: int, palm: Vector3) -> void:
-	var act = _act_near(palm, GRAB_REACH)
-	if act == null: return
+	var body = _body_near(palm, GRAB_REACH)
+	if body == null: return
+	var act: Dictionary = body.get_meta("act")
 	tap_hand = i
 	XRRig.pulse(i, 0.5, 0.04)
 	match String(act.kind):
@@ -2408,8 +2420,40 @@ func _xr_take(i: int, palm: Vector3) -> void:
 		"flour":
 			if svc == null or svc.bench == null or svc.bench.base.method != "hand": return
 			_xr_hold(i, "flour", Color("f6f1e6"))
+		"ladle":
+			if svc == null: return
+			_tap(act)
+			if svc.tool != "" and svc.tool_hand == i and Data.ING[svc.tool].kind == "sauce": _xr_hold_ladle(i, int(act.oz), body.get_parent())
 		_:
 			_tap(act)
+
+## the ladle itself in your fist: the handle up through it, the bowl below your little finger (where you scoop and
+## pour with it); its hook on the rail is empty while you have it
+func _xr_hold_ladle(i: int, oz: int, _rack: Node3D) -> void:
+	var vh := _vr_hand(i)
+	var s := 1.0 if i == 0 else -1.0
+	var lad := _prop("ladle.%d" % oz, Vector3.ZERO, _mk_ladle.bind(oz), vh)
+	if vh != null: lad.transform = Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(90.0 * s)), Vector3(-0.06 * s, 0.0, 0.0))
+	xr_held[i] = {"kind": "ladle", "node": lad, "oz": oz, "in_pan": false}
+
+## the bottom of the held ladle's bowl, in the kitchen
+func _ladle_bowl(i: int) -> Vector3:
+	var lad: Node3D = xr_held[i].node
+	return lad.global_transform * Vector3(0, -0.27 - (0.025 + 0.006 * int(xr_held[i].oz)) * 0.45, 0)
+
+## the held ladle dipped in the sauce pan scoops from it (once each time it goes in)
+func _xr_ladle_dip(i: int) -> void:
+	var held = xr_held[i]
+	if held == null or held.kind != "ladle" or svc == null or svc.bench == null: return
+	var sauce: String = svc.bench.rec.sauce
+	var body = _body_near(_ladle_bowl(i), 0.07) if sauce != "" else null
+	var a = body.get_meta("act") if body != null else {}
+	var inside: bool = a is Dictionary and a.get("kind", "") == "pan" and int(a.get("i", -1)) == Stock.rail_slot(sauce)
+	if inside and not held.in_pan and svc.ladle_g <= 0.0:
+		tap_hand = i
+		_tap(a)
+		XRRig.pulse(i, 0.4, 0.04)
+	held.in_pan = inside
 
 ## something in your fist, shown there (at the model's grip point, where a handle sits in the fist)
 func _xr_hold(i: int, kind: String, col: Color) -> void:
@@ -2441,6 +2485,11 @@ func _xr_let_go(i: int, palm: Vector3) -> void:
 	if is_instance_valid(held.node): held.node.queue_free()
 	XRRig.pulse(i, 0.3, 0.03)
 	match String(held.kind):
+		"ladle":
+			# back on its hook (what was in it goes back in the pan)
+			if svc != null and svc.tool != "" and svc.tool_hand == i and Data.ING[svc.tool].kind == "sauce":
+				svc.ladle_g = 0.0
+				svc.put_down()
 		"pan":
 			if svc == null or svc.tool == "" or svc.tool_hand != i: return
 			var p = _bench_under(palm)
@@ -2501,6 +2550,7 @@ func _xr_curls(i: int, h: Dictionary) -> Array:
 ## where hand i's fingertip is in the kitchen: a tracked hand's own (or the stand-in's), else the index fingertip of the
 ## hand model on the controller
 func _xr_tip(i: int, h: Dictionary, o: Transform3D) -> Vector3:
+	if xr_held[i] != null and xr_held[i].kind == "ladle": return _ladle_bowl(i)      # (the ladle's bowl is what touches)
 	if h.has("tip"): return o * (h.tip as Vector3)
 	if xr_hands[i] is VRHand: return xr_hands[i].tip("Index")
 	var aim: Transform3D = o * (h.aim as Transform3D)

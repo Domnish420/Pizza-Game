@@ -154,8 +154,10 @@ controllers:
   same on the cutting board, the oven's deck and the prep tablet
 - the grip (or a fist, with tracked hands) takes hold of what is at your palm: at a pan, a handful of that topping
   (open your hand over the pizza and it drops there; anywhere else it goes back); a log from the stack (let go of it
-  at the oven's mouth and it goes on the fire); a handful of flour from the tub (let go over the bench to dust it).
-  Anything else you can tap (a ticket, the pass, the bin, the clock, a ladle) answers to a grab as to a tap
+  at the oven's mouth and it goes on the fire); a handful of flour from the tub (let go over the bench to dust it); a
+  ladle from its hook, the ladle itself in your fist: dip its bowl in the sauce pan to scoop, touch it to the pizza to
+  pour, circle it round to spread, let go and it hangs back up. Anything else you can tap (a ticket, the pass, the bin,
+  the clock) answers to a grab as to a tap
 - pinch (or pull the trigger) at something out of reach: a pan on the rail (that hand takes what is in it), a
   ticket, a customer, the pass, the clock. A thin beam shows what the hand points at
 - the game's screens float on a panel in front of you; point at a button and pinch to press it (a ring shows where);

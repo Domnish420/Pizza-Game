@@ -208,7 +208,9 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   it goes on the palm joint (`on_palm`) and each finger bone turns toward your real joints (`track`). With a controller
   your fingertip is the model's index fingertip (`_xr_tip`); the grip (a tracked hand's fist, `XRRig.fist`) takes hold of
   what is within `GRAB_REACH` of the palm (`_xr_grab`, `_act_near`): a handful from a pan, a log, a handful of flour
-  carried in the fist (`xr_held`) and let go where the hand is (`_xr_let_go`), anything else tapped; a fingertip within 1.2 cm of a working surface is
+  carried in the fist (`xr_held`) and let go where the hand is (`_xr_let_go`); the ladle itself, held handle-up in the
+  fist with its bowl below (`_xr_hold_ladle`): its bowl is that hand's touch (`_ladle_bowl`), dipped in the sauce pan
+  it scoops (`_xr_ladle_dip`), its hook empty while held; anything else tapped; a fingertip within 1.2 cm of a working surface is
   a press there (`_xr_touch`, a ray straight down onto it: the same per-finger bench code as thumbs, so two
   fingertips stretch); a pinch is a ray from the hand (`_xr_point`): the panel first (PadUI's mouse), then the
   kitchen (`_press` with a ray); buttons in `_xr_buttons`. Pointer ids XRP + hand. AR's camera mode on the headset is
