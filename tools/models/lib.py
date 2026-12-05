@@ -1,4 +1,4 @@
-"""Shared helpers for building Crust Empire's 3D models in Blender, headless.
+"""Shared helpers for building Delphinos Pizzeria's 3D models in Blender, headless.
 
 Everything is modelled directly in the game's own space: metres, Y up, the player at the origin facing -Z
 (see ART_KEYS.md). The export keeps those axes (export_yup=False), so a model built here lands in the game

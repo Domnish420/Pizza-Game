@@ -1,4 +1,4 @@
-"""Make Crust Empire's music: a gentle waltz on plucked strings, a mandolin with tremolo on the long notes over a
+"""Make Delphinos Pizzeria's music: a gentle waltz on plucked strings, a mandolin with tremolo on the long notes over a
 guitar's oom-pah-pah, in G major. Like the sounds, it is generated (Karplus-Strong plucked strings, numpy only), so it
 can be rebuilt and changed.
 

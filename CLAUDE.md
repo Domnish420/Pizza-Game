@@ -1,4 +1,4 @@
-# Working on Crust Empire
+# Working on Delphinos Pizzeria
 
 The owner makes the art and the calls on how the game should feel; Claude writes the code, builds the models and
 keeps the tests green. `DESIGN.md` has the owner's vision and the art style: read it before changing how something
@@ -13,9 +13,9 @@ install it the same way: Godot 4.7.2 from the GitHub release into `/opt/godot` w
 ## Android
 
 `tools/android/setup.sh` installs the Android build (JDK 17, the SDK and NDKs, Godot's Android templates, a debug key;
-the setup script runs it) and `tools/android/build.sh` builds `build/CrustEmpire-debug.apk` (a Gradle build, with the
+the setup script runs it) and `tools/android/build.sh` builds `build/DelphinosPizzeria-debug.apk` (a Gradle build, with the
 ARCore plugin from `addons/ARCorePlugin`); `tools/android/build.sh debug Quest` builds the Quest's
-(`build/CrustEmpire-quest-debug.apk`, OpenXR with Meta's plugin from `addons/godotopenxrvendors`). Send the owner the
+(`build/DelphinosPizzeria-quest-debug.apk`, OpenXR with Meta's plugin from `addons/godotopenxrvendors`). Send the owner the
 APKs with the zip when a change is worth trying on the phone or the headset. `tools/android/build_arcore.sh` rebuilds the ARCore plugin itself (rarely needed: its libraries are committed).
 
 ## Tests

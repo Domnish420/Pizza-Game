@@ -1,4 +1,4 @@
-# Crust Empire (Godot 4)
+# Delphinos Pizzeria (Godot 4)
 
 A hands-on pizza-making and restaurant-management game for phones, played in landscape.
 You start alone in a pop-up pizza van and grow it into a flagship trattoria.
@@ -143,7 +143,7 @@ headset. Your hands are a game controller (see above); without one, the viewer's
 buttons, is your right hand at the middle of your view (a white dot shows where). Back on the controller, or holding a
 finger on the screen for two seconds, leaves VR. With AR on (below), walking moves you too.
 
-**The Quest** (`tools/android/build.sh debug Quest`, a separate app, "Crust Empire VR"): the game is in VR from the
+**The Quest** (`tools/android/build.sh debug Quest`, a separate app, "Delphinos Pizzeria VR"): the game is in VR from the
 start, through OpenXR. Your head is your head: turn, lean, walk round the van for real (the station you turn to is
 where you work). Standing (Settings > Headset), the counters are at their real heights whatever your height; seated,
 the kitchen comes down so the bench is at a desk's height. Your hands are your hands, tracked or holding the Touch

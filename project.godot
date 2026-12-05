@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="Crust Empire"
+config/name="Delphinos Pizzeria"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.11, 0.165, 0.133, 1)

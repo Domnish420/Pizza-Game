@@ -1,6 +1,7 @@
 class_name TitleScreen
 extends Control
-## The title screen. The owner's painting of the van (assets/ui/title.jpg) fills the screen and is brought to life:
+## The title screen. The owner's painting of the van (assets/ui/title.jpg) fills the screen and is brought to life
+## (its sign carries the pizzeria's name, Delphinos Pizzeria: see _sign_board):
 ## smoke and sparks rise from the oven's chimney, the fairy lights twinkle, the oven flickers and throws its glow on
 ## the cobbles, a shine runs across the sign now and then, and the whole picture drifts very slowly. Tap the sign for
 ## a puff from the chimney. The menu is a chalkboard: Continue, New game (the story or free play), Settings, and Quit
@@ -103,6 +104,7 @@ func _build_stage() -> void:
 	for i in BULBS.size():
 		var b := _sprite(soft, BULBS[i], Vector2(0.55, 0.55), Color(1.0, 0.84, 0.48, 0.6), add)
 		bulbs.append({"node": b, "ph": randf() * TAU, "sp": randf_range(1.2, 2.4), "tw": 0.0})
+	_sign_board()
 	# the shine that runs across the sign
 	var poly := Polygon2D.new()
 	poly.polygon = PackedVector2Array(SIGN)
@@ -124,6 +126,47 @@ void fragment() {
 	poly.material = shine_mat
 	stage.add_child(poly)
 	_layout()
+
+## the van's sign repainted with the pizzeria's name (the painting still carries the old name: this board covers it
+## until the painting is redone): a wooden board, a darker frame, cream letters outlined in brown
+const NAME := ["DELPHINOS", "PIZZERIA"]
+func _sign_board() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(460, 260)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vp)
+	var board := Panel.new()
+	board.size = Vector2(460, 260)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("c9b48b")
+	sb.border_color = Color("6b4a2e")
+	sb.set_border_width_all(14)
+	sb.set_corner_radius_all(18)
+	board.add_theme_stylebox_override("panel", sb)
+	vp.add_child(board)
+	for i in 6:                                                       # the grain of the boards
+		var ln := ColorRect.new()
+		ln.color = Color(0.45, 0.32, 0.2, 0.12)
+		ln.position = Vector2(16, 40 + i * 36)
+		ln.size = Vector2(428, 3)
+		vp.add_child(ln)
+	var lb := Label.new()
+	lb.text = "\n".join(NAME)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.size = Vector2(460, 260)
+	lb.add_theme_font_size_override("font_size", 76)
+	lb.add_theme_constant_override("line_spacing", -14)
+	lb.add_theme_color_override("font_color", Color("f6e6c2"))
+	lb.add_theme_color_override("font_outline_color", Color("5a3a22"))
+	lb.add_theme_constant_override("outline_size", 18)
+	vp.add_child(lb)
+	var poly := Polygon2D.new()
+	poly.polygon = PackedVector2Array(SIGN)
+	poly.uv = PackedVector2Array([Vector2(0, 0), Vector2(460, 0), Vector2(460, 260), Vector2(0, 260)])
+	poly.texture = vp.get_texture()
+	stage.add_child(poly)
 
 func _sprite(tex: Texture2D, at: Vector2, sc: Vector2, col: Color, m: Material) -> Sprite2D:
 	var s := Sprite2D.new()

@@ -1,4 +1,4 @@
-# Crust Empire: design notes
+# Delphinos Pizzeria: design notes
 
 ## What this is
 

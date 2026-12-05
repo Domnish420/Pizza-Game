@@ -10,8 +10,8 @@ KIND=${1:-debug}
 PRESET=${2:-Android}
 mkdir -p build
 godot --headless --path . --import > /dev/null 2>&1 || true
-OUT=build/CrustEmpire-$KIND.apk
-[ "$PRESET" = "Quest" ] && OUT=build/CrustEmpire-quest-$KIND.apk
+OUT=build/DelphinosPizzeria-$KIND.apk
+[ "$PRESET" = "Quest" ] && OUT=build/DelphinosPizzeria-quest-$KIND.apk
 # a Gradle build (the ARCore plugin is an Android library): Godot's Android project goes in android/ the first time
 INSTALL=""
 [ -d android/build ] || INSTALL="--install-android-build-template"

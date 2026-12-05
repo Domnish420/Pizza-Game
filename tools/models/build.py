@@ -1,4 +1,4 @@
-"""Build Crust Empire's 3D models.
+"""Build Delphinos Pizzeria's 3D models.
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/build.py -- all
     blender -b --factory-startup --python-exit-code 1 --python tools/models/build.py -- counter oven.wood

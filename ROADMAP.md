@@ -1,4 +1,4 @@
-# Crust Empire roadmap
+# Delphinos Pizzeria roadmap
 
 What is built, what is next, and the order we are doing it in. The owner's priorities come first. Everything is built
 in this repo; the vision and the art style are in `DESIGN.md`.

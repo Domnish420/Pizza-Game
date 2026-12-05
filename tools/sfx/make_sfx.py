@@ -1,4 +1,4 @@
-"""Make Crust Empire's sound effects: every sound is generated here from sine waves and shaped noise, so it can be
+"""Make Delphinos Pizzeria's sound effects: every sound is generated here from sine waves and shaped noise, so it can be
 rebuilt and tweaked like the models.
 
     python3 tools/sfx/make_sfx.py            # all of them
