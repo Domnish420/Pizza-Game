@@ -19,6 +19,7 @@ uniform float bake[12];
 uniform float spots[12];        // leopard spots per crust sector (Pizza.spots: 0 none, 1 a good spotting, more scorched)
 uniform vec3 holes[3];          // holes torn through the base (PizzaBase.holes: xy where, z how wide), n_holes of them
 uniform int n_holes = 0;
+uniform float flour = 0.0;      // raw dough dusted with flour (PizzaBase.flour): pale, matte specks (0 once it is baking)
 
 varying vec2 pp;
 
@@ -80,6 +81,9 @@ void fragment() {
 	float tk = COLOR.a * 2.0;
 	vec3 raw = COLOR.rgb * mix(vec3(0.8, 0.77, 0.74), vec3(1.0), smoothstep(0.3, 0.95, tk));
 	raw = mix(raw, min(raw * 1.05, vec3(1.0)), smoothstep(1.15, 1.7, tk) * inner);
+	float speck = 0.45 * smoothstep(0.5, 0.75, vnoise(pp * 0.9 + 21.0)) + 0.55 * smoothstep(0.25, 0.85, vnoise(pp * 0.22 + 5.0));
+	float dusted = clamp(flour * 0.4 * speck, 0.0, 0.65);
+	raw = mix(raw, vec3(0.97, 0.96, 0.93), dusted);
 	float mb = mid_b * mix(1.3, 0.85, smoothstep(0.4, 1.4, tk));
 	vec3 baked_col = mix(brown(raw, edge_b * (0.9 + 0.12 * top), vec3(0.812, 0.561, 0.247)), brown(raw, mb, vec3(0.886, 0.718, 0.4)), inner);
 	vec3 col = pow(baked_col, vec3(2.2));
@@ -123,6 +127,6 @@ void fragment() {
 	col = mix(col, vec3(0.04, 0.03, 0.02), (1.0 - inner) * smoothstep(1.8, 2.8, sp) * 0.75);
 	col = mix(col, col * vec3(0.8, 0.72, 0.62), lip * 0.7);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.86, 0.24, gloss);
+	ROUGHNESS = mix(mix(0.86, 0.98, dusted), 0.24, gloss);
 	SPECULAR = mix(0.25, 0.7, gloss);
 }

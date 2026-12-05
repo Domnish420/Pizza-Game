@@ -28,6 +28,9 @@ extends RefCounted
 const NS := 24
 const NR := 5            # rings across the middle, from the centre to the inside of the crust
 const THROUGH := 0.22    # thinner than this against the average and a fingertip goes right through
+const STICKY := 0.12     # less flour than this and it sticks to the marble: it thins and tears more readily
+const BURNS := 1.3       # more than this and the extra burns on the oven floor under it: bitter
+const DUST := 0.45       # a dusting of flour on the bench
 
 var r := []
 var rim := []
@@ -46,6 +49,7 @@ var air := 0.0          # seconds still in the air after a toss
 var air0 := 0.0         # how long that toss is in the air in all
 var spin := 0.0         # how fast it is turning, in turns a second (lifted or in the air)
 var last := ""          # the last toss's verdict: "stretched", "flop", "tore" ("" none yet)
+var flour := 0.6        # how floured it is: the ball comes dusted, working it uses it up, dusting the bench adds more
 var used := {}          # the techniques it has been opened with ("slap", "drape", "toss": true) (Skills)
 var catches := 0        # times it was caught on your knuckles after a toss
 var recorded := false   # Skills has counted it (once, as it goes to the oven)
@@ -118,6 +122,18 @@ func crust_cm() -> float:
 
 func target_thickness_mm() -> float:
 	return mass / (PI * R * R * cm * cm) * 10.0
+
+# ---------- flour ----------
+## the bench dusted with flour under it
+func dust() -> void:
+	flour = minf(flour + DUST, 2.2)
+
+## too little flour: it sticks to the marble
+func sticky() -> bool:
+	return flour < STICKY
+
+func _use_flour(k: float) -> void:
+	flour = maxf(flour - k, 0.0)
 
 # ---------- how thick it is across the middle ----------
 ## how much of the middle ring j is (rings further out are bigger)
@@ -234,7 +250,8 @@ func press(p: Vector2, tip: float = 16.0, amt: float = 4.0) -> bool:
 	var d := p.length()
 	var ang := p.angle()
 	if d > rad_at(ang) + tip * 0.5: return false
-	var tore := _thin(p, tip * 1.3, minf(amt, 20.0) * 0.005)
+	var tore := _thin(p, tip * 1.3, minf(amt, 20.0) * 0.005 * (1.7 if sticky() else 1.0))     # (stuck, it tears more readily)
+	_use_flour(minf(amt, 20.0) * 0.0004)
 	var span: float = PI * 1.1 if d < tip else atan(tip / d) * 1.7
 	for i in NS:
 		var da: float = abs(angle_difference(ang, _ang(i)))
@@ -258,8 +275,9 @@ func stretch(p0: Vector2, p1: Vector2) -> void:
 		# the pull thins it along its line through the middle (both ways), most near the centre
 		var dl: float = minf(da, PI - da)
 		for j in NR:
-			thk[i * NR + j] *= 1.0 - minf(gain, 10.0) * 0.006 * exp(-pow(dl / 0.5, 2)) * (1.0 - 0.15 * j)
+			thk[i * NR + j] *= 1.0 - minf(gain, 10.0) * 0.006 * exp(-pow(dl / 0.5, 2)) * (1.0 - 0.15 * j) * (1.7 if sticky() else 1.0)
 	_norm()
+	_use_flour(minf(gain, 10.0) * 0.0015)
 
 func rotate(by: float) -> void:
 	rot = fposmod(rot + by, TAU)
@@ -275,6 +293,7 @@ func drape(turn: float) -> void:
 	var t := absf(turn)
 	if t < 0.0005 or not lifted: return
 	used.drape = true
+	_use_flour(t * 0.004)
 	rotate(turn)
 	var mr := mean_r()
 	for i in NS:
@@ -287,6 +306,8 @@ func slap(dir: Vector2, strength: float) -> void:
 	var s := clampf(strength, 0.0, 1.0)
 	if s <= 0.0: return
 	used.slap = true
+	if sticky(): s *= 0.5                          # (stuck to the marble, it barely moves)
+	_use_flour(0.04)
 	var phi := dir.angle()
 	for i in NS:
 		var w: float = 0.35 + 0.65 * pow(cos(_ang(i) - phi), 2)

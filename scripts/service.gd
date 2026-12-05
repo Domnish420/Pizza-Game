@@ -87,6 +87,7 @@ var clock: ProgressBar
 var next_btn: Button
 var bin_btn: Button
 var auto_btn: Button
+var flour_btn: Button
 var pop: PanelContainer
 var tick_bars := {}
 var info_rows := []              # [[Label, Callable -> [text, colour]]] refreshed every frame
@@ -274,6 +275,8 @@ func _build_2d_body() -> void:
 	btn_row = Kit.hbox(8)
 	bin_btn = Kit.button("Bin", bin, "ghost", 22)
 	btn_row.add_child(bin_btn)
+	flour_btn = Kit.button("Flour", dust, "ghost", 22)
+	btn_row.add_child(flour_btn)
 	auto_btn = Kit.button("Use the sheeter", sheeter, "ghost", 22)
 	btn_row.add_child(auto_btn)
 	next_btn = Kit.button("", next, "primary", 24)
@@ -365,6 +368,8 @@ func _build_fp_body() -> void:
 	stack.add_child(put_btn)
 	bin_btn = Kit.button("Bin", bin, "ghost", 20)
 	btn_row.add_child(bin_btn)
+	flour_btn = Kit.button("Flour", dust, "ghost", 20)
+	btn_row.add_child(flour_btn)
 	auto_btn = Kit.button("Sheeter", sheeter, "ghost", 20)
 	btn_row.add_child(auto_btn)
 	next_btn = Kit.button("", next, "primary", 22)
@@ -1773,6 +1778,16 @@ func bin() -> void:
 func _forget_carried() -> void:
 	carried = null
 
+## a dusting of flour on the bench under the dough: it stops sticking (too much burns under it in the oven)
+func dust() -> void:
+	if bench == null or bench.stage != "shape" or bench.base.method != "hand": return
+	bench.base.dust()
+	bench.base.set_meta("stick_told", false)
+	Art.sfx("sprinkle", true, 0.3)
+	Art.buzz(6)
+	if bench.base.flour > PizzaBase.BURNS: Kit.main.toast("That is a lot of flour: the extra burns under it in the oven", true)
+	dirty = true
+
 func sheeter() -> void:
 	if bench == null or bench.stage != "shape" or bench.base.method != "roll" or c.roll_auto <= 0: return
 	bench.base.sheet(c.roll_auto)
@@ -2213,6 +2228,8 @@ func _build_side() -> void:
 		put_btn.offset_right = 10.0 + w if lefty else -10.0
 		if put_btn.visible: put_btn.text = "Put down the %s" % ("ladle" if Data.ING[tool].kind == "sauce" else Data.ING[tool].name.to_lower())
 	auto_btn.visible = pz != null and view == "bench" and pz.base.method == "roll" and c.roll_auto > 0
+	flour_btn.visible = pz != null and view == "bench" and pz.stage == "shape" and pz.base.method == "hand"
+	if flour_btn.visible: flour_btn.modulate = Kit.CHEESE if pz.base.sticky() else Color.WHITE
 	mini_panel.visible = view != "oven" and oven.mine().size() + oven.shelf.size() > 0
 	if not helps.is_empty(): info.add_child(Kit.label(Story.today_short(), 15, Kit.CHEESE, true))
 	if mini_panel.visible:

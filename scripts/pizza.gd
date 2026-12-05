@@ -405,6 +405,9 @@ func assess(c: Dictionary) -> Dictionary:
 	elif burnt:
 		a.taste = min(a.taste, 30.0)
 		a.look = min(a.look, 35.0)
+	if base.flour > PizzaBase.BURNS and not raw:
+		a.taste -= 10.0 * clampf((base.flour - PizzaBase.BURNS) / 0.6 + 0.5, 0.5, 1.5)     # floury: it burns on the floor
+		a.notes.append("Burnt flour underneath: bitter")
 	a.look = clamp(a.look, 0.0, 100.0)
 	a.taste = clamp(a.taste, 0.0, 100.0)
 

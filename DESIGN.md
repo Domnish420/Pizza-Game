@@ -344,7 +344,13 @@ roughens it. A toss tears at the thinnest place. `evenness()` (every part counts
 `middle_vs_out()` picks the review's note ("Thin in the middle, thick round the edge", "Thick in the middle", "Thick and
 thin patches", or "An even base"). `Pizza3D` raises or sinks the middle by it and passes it in the vertex colour's
 alpha so the shader draws thin dough darker (it browns quicker) and thick dough paler; `PizzaDraw` draws thin and thick
-patches. Still to come: flour, and the dough's look under the fingers as it is worked.
+patches.
+
+Flour is `PizzaBase.flour`: the ball starts at 0.6, pressing, stretching, the slap and the knuckles use it up, and
+`dust()` (the tub of flour by the bench, `Service.dust`) adds `DUST`. Under `STICKY` it sticks to the marble: pressing
+and stretching thin it 1.7 times as fast and the slap barely moves it (the bench says so once a dusting). Over `BURNS`
+at the oven the extra burns on the floor: a taste penalty and "Burnt flour underneath: bitter". The shader's `flour`
+dusts raw dough with pale, matte specks. Still to come: the dough's look under the fingers as it is worked.
 
 ### 2. The pizza and the bake
 

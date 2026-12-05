@@ -379,10 +379,18 @@ func _dough_move(pz, prev: Vector2, p: Vector2) -> void:
 	match pz.base.method:
 		"hand":
 			if pz.base.press(p, 16.0, (p - prev).length()): _pressed_through()
+			_sticking(pz.base)
 		"roll":
 			if _pin(): pz.base.roll(p, p - prev)
 			pin_at = p
 		_: pz.base.pan(p, p - prev)
+
+## out of flour, it starts sticking to the marble: said once (until the bench is dusted again)
+func _sticking(b: PizzaBase) -> void:
+	if not b.sticky() or b.get_meta("stick_told", false): return
+	b.set_meta("stick_told", true)
+	Kit.main.toast("It is sticking to the marble: dust the bench with flour (tap the flour)", true)
+	svc.dirty = true
 
 ## a fingertip went right through, working one spot too long
 func _pressed_through() -> void:

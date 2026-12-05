@@ -106,6 +106,7 @@ var xr_dough_prev = null                # while your real hands hold the lifted 
 var xr_dough_v := Vector3.ZERO          # how fast your hands are moving it (metres a second)
 var xr_dough_up := false               # your hands have raised the lifted dough off the marble (lowering it again sets it down)
 var dough_shadow: MeshInstance3D = null  # a soft shadow on the marble under the dough while it is up (lifted or tossed)
+var bench_flour: MeshInstance3D = null   # the flour dusted on the marble round the dough
 var stick := Vector2.ZERO               # the look stick (LookStick): -1..1 each way, held = turning
 var lean := Vector3.ZERO
 var t_lean := Vector3.ZERO
@@ -322,6 +323,11 @@ func _counter() -> void:
 	_tappable(bin_n, Vector3(0.18, 0.2, 0.18), Vector3(0, 0.08, 0), {"kind": "bin"})
 	job_labels.bin = _small_label("Bin", Vector3(0, 0.22, 0), bin_n)
 	job_labels.bin.no_depth_test = true          # shown only when it is what you need next, so always readable
+	var fl := _prop("flour_tub", Vector3(-0.38, 0.92, -0.4), _mk_flour_tub)
+	job_nodes.flour = fl
+	_tappable(fl, Vector3(0.16, 0.14, 0.16), Vector3(0, 0.05, 0), {"kind": "flour"})
+	job_labels.flour = _small_label("Flour", Vector3(0, 0.16, 0), fl)
+	job_labels.flour.no_depth_test = true
 	if float(Game.tier("roller").auto) > 0.0:
 		var sh := _prop("sheeter", Vector3(-0.62, 0.92, -0.45), _mk_sheeter)
 		_tappable(sh, Vector3(0.3, 0.3, 0.3), Vector3(0, 0.12, 0), {"kind": "sheeter"})
@@ -375,6 +381,13 @@ func _mk_pass(r: Node3D) -> void:
 func _mk_bin(r: Node3D) -> void:
 	_cyl(0.07, 0.14, Vector3(0, 0.07, 0), Color("4a4a4a"), r)
 	_cyl(0.075, 0.015, Vector3(0, 0.145, 0), Color("333333"), r)
+
+## a tub of bench flour, a scoop in it
+func _mk_flour_tub(r: Node3D) -> void:
+	_cyl(0.065, 0.09, Vector3(0, 0.045, 0), Color("c9ccce"), r, 0.5)
+	_cyl(0.058, 0.006, Vector3(0, 0.088, 0), Color("f6f1e6"), r)
+	var sc := _cyl(0.008, 0.11, Vector3(0.02, 0.11, 0.0), Color("b9b2a3"), r, 0.4)
+	sc.rotation_degrees.z = -25
 
 func _mk_sheeter(r: Node3D) -> void:
 	_box(Vector3(0.28, 0.16, 0.26), Vector3(0, 0.08, 0), Color("d9dcdc"), r, 0.3, 0.5)
@@ -1053,13 +1066,16 @@ func _sync_jobs() -> void:
 		L.pass.modulate = Kit.CHEESE if svc != null and svc.board.size() > 0 else Color.WHITE
 	var here: Array = JOBS_AT.get(cur_view(), [])
 	for j in L:
-		if j in ["open", "pass", "bin", "sheeter", "logs"]:
+		if j in ["open", "pass", "bin", "sheeter", "logs", "flour"]:
 			match j:
 				"open": L[j].visible = svc == null          # the clock's label; in service the clock just keeps time
 				"logs": L[j].visible = svc != null and cur_view() == "oven"
 				"pass": L[j].visible = svc != null and (svc.board.size() > 0 or svc.tickets.any(func(tk): return tk.state == "pass"))
 				"bin": L[j].visible = svc != null and cur_view() in ["bench", "board"] and (svc.bench != null or svc.board.size() > 0)
 				"sheeter": L[j].visible = svc != null and cur_view() == "bench" and svc.bench != null
+				"flour":
+					L[j].visible = svc != null and cur_view() == "bench" and svc.bench != null and svc.bench.stage == "shape" and svc.bench.base.method == "hand"
+					L[j].modulate = Kit.CHEESE if L[j].visible and svc.bench.base.sticky() else Color.WHITE
 			continue
 		if j == "oven":
 			L[j].visible = svc == null and cur_view() == "oven" and L[j].text != ""
@@ -2157,27 +2173,19 @@ func _sync_dough() -> void:
 	var y0 := float(p.get_meta("y0", p.position.y))
 	p.position.y = y0 + h
 	# a soft shadow on the marble under it while it is up, smaller and fainter the higher it goes
+	# the flour on the marble round it: more dusting, a whiter patch (it is used up as you work the dough)
+	var showf: bool = svc.bench != null and svc.bench.stage == "shape" and svc.bench.base.method == "hand"
+	if showf:
+		if bench_flour == null: bench_flour = _soft_disc(Color(1.0, 0.96, 0.86, 0.9))
+		bench_flour.visible = true
+		bench_flour.position = Vector3(p.position.x, y0 + 0.001, p.position.z)
+		var fr: float = svc.bench.base.mean_r() * p.unit * 1.35
+		bench_flour.scale = Vector3(fr, 1.0, fr)
+		(bench_flour.material_override as StandardMaterial3D).albedo_color.a = clampf(svc.bench.base.flour * 0.45, 0.0, 0.85)
+	elif bench_flour != null:
+		bench_flour.visible = false
 	if h > 0.005 and svc.bench != null:
-		if dough_shadow == null:
-			dough_shadow = MeshInstance3D.new()
-			var pm := PlaneMesh.new()
-			pm.size = Vector2(2, 2)
-			dough_shadow.mesh = pm
-			var gt := GradientTexture2D.new()
-			gt.fill = GradientTexture2D.FILL_RADIAL
-			gt.fill_from = Vector2(0.5, 0.5)
-			gt.fill_to = Vector2(1.0, 0.5)
-			var gr := Gradient.new()
-			gr.set_color(0, Color(0.1, 0.08, 0.06, 0.55))
-			gr.set_color(1, Color(0.1, 0.08, 0.06, 0.0))
-			gt.gradient = gr
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_texture = gt
-			dough_shadow.material_override = m
-			dough_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(dough_shadow)
+		if dough_shadow == null: dough_shadow = _soft_disc(Color(0.1, 0.08, 0.06, 0.55))
 		dough_shadow.visible = true
 		dough_shadow.position = Vector3(p.position.x, y0 + 0.002, p.position.z)
 		var rad: float = svc.bench.base.mean_r() * p.unit * (1.0 + h * 0.8)
@@ -2187,6 +2195,29 @@ func _sync_dough() -> void:
 		dough_shadow.visible = false
 
 # ---------- a VR headset: your real hands ----------
+## a soft round patch lying flat (a shadow, flour on the marble): 2 x 2 at scale 1, fading out to its edge
+func _soft_disc(col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	mi.mesh = pm
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	var gr := Gradient.new()
+	gr.set_color(0, col)
+	gr.set_color(1, Color(col, 0.0))
+	gt.gradient = gr
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = gt
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
 ## where the headset's space sits in the kitchen, so that its camera is exactly your head here (see the head's
 ## composition in _process: your station's turn, then the headset's own turn and position from where you started)
 func xr_origin() -> Transform3D:
@@ -2500,6 +2531,12 @@ func _tap(act: Dictionary) -> void:
 		"log":
 			svc.add_log()
 			Art.sfx("tap")
+		"flour":
+			if svc.bench == null or svc.bench.base.method != "hand":
+				Kit.main.toast("Bench flour: for opening a ball by hand")
+				return
+			svc.set_view("bench")
+			svc.dust()
 		"sheeter":
 			if svc.bench == null or svc.bench.base.method != "roll":
 				Kit.main.toast("The sheeter rolls thin bases: put a Roman ball on the bench first")

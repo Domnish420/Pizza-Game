@@ -238,3 +238,50 @@ func run() -> void:
 	check(b.tears.size() > 0 and m.toast_label.text.begins_with("Pressed right through"), "keep on at one spot and the fingertip goes right through", [b.tears.size(), m.toast_label.text, k])
 	await frames(3)
 	await shot("pressed-through")
+
+	# flour: the ball comes floured; working it uses it up until it sticks to the marble (thinning and tearing more
+	# readily: dust the bench); the tub of flour dusts it; too much burns under it in the oven
+	svc.training_order("margherita")
+	svc.claim(svc.tickets[-1])
+	await frames(5)
+	pz = svc.bench
+	b = pz.base
+	check(not b.sticky() and w.bench_flour != null and w.bench_flour.visible, "the ball comes floured, flour on the marble round it", snappedf(b.flour, 0.01))
+	var fa0: float = (w.bench_flour.material_override as StandardMaterial3D).albedo_color.a
+	p = Vector2(30, 0)
+	touch(0, p, true)
+	k = 0
+	while k < 400 and not b.sticky():
+		var p2 := Vector2(30, 0).rotated(0.3 * (k + 1))
+		drag(0, p, p2)
+		p = p2
+		k += 1
+		await process_frame
+	touch(0, p, false)
+	await frames(3)
+	check(b.sticky() and m.toast_label.text.begins_with("It is sticking") and w.job_labels.flour.modulate != Color.WHITE,
+		"worked a while, the flour is used up: it sticks to the marble, and the flour is pointed out", [snappedf(b.flour, 0.01), k, m.toast_label.text])
+	var dry = b.get_script().new(pz.d)
+	var floured = b.get_script().new(pz.d)
+	for q in [dry, floured]:
+		for j in q.NS:
+			q.r[j] = q.R * 0.7
+			q.rim[j] = 6.0
+	dry.flour = 0.0
+	for i in 10:
+		dry.press(Vector2(10, 0), 16.0, 4.0)
+		floured.press(Vector2(10, 0), 16.0, 4.0)
+	check(dry.thinnest().v < floured.thinnest().v - 0.03, "stuck to the marble it thins (and tears) more readily", [snappedf(dry.thinnest().v, 0.01), snappedf(floured.thinnest().v, 0.01)])
+	var tub = null
+	for sb in w.find_children("*", "StaticBody3D", true, false):
+		if sb.get_meta("act", {}).get("kind", "") == "flour": tub = sb
+	w._tap(tub.get_meta("act"))
+	await frames(3)
+	check(not b.sticky() and (w.bench_flour.material_override as StandardMaterial3D).albedo_color.a > 0.0, "tap the tub of flour: the bench is dusted, it works freely again", [snappedf(b.flour, 0.01), fa0])
+	await shot("floured")
+	for i in 3: w._tap(tub.get_meta("act"))
+	await frames(2)
+	check(b.flour > b.BURNS and m.toast_label.text.begins_with("That is a lot of flour"), "dust it again and again and you are told it is a lot", [snappedf(b.flour, 0.01), m.toast_label.text])
+	for j in pz.bake.size(): pz.bake[j] = 1.0
+	pz.floor = 1.0
+	check(pz.assess(svc.c).notes.has("Burnt flour underneath: bitter"), "and baked, the extra flour burns under it: the review says so", pz.assess(svc.c).notes)

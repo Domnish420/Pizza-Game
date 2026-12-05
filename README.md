@@ -205,6 +205,10 @@ The stations (the same in both layouts):
     - one finger presses it out (leave a rim); two stretch and twist it. Work it evenly: pressing one spot over and
       over thins it there (it shows darker, the bench's line says how even it is) and in the end goes right through
       (a hole); stretching along one line thins that line; on your knuckles, tossed, rolled or sheeted it evens out;
+    - flour: the ball comes floured (it looks dusty), and working it uses the flour up; with too little it sticks to
+      the marble, thins and tears more readily, and you are told. Tap the tub of flour by the bench (in the flat
+      layout, Flour) to dust it. Dust it too much and the extra burns under it in the oven: bitter, and the review
+      says so;
     - a quick flick outward from the crust slaps it: it stretches and turns a little, and the crust is kept;
     - hold two fingers still on it a moment and it comes up onto your knuckles (in 3D it rises off the marble); turn
       your fingers round each other and it turns, and its own weight stretches it evenly; let go gently and it goes back
