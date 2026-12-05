@@ -26,6 +26,17 @@ func bowl_to(at: Vector3, grip: float, passes: int = 2) -> void:
 		var d: Vector3 = at - w._ladle_bowl(0)
 		await right_at(w.xr_hands[0].palm() + d, grip)
 
+## the held peel's blade moved to `at` (the hand moved by as much), grip and trigger as given
+func blade_to(at: Vector3, grip: float, passes: int = 2, trigger: float = 0.0) -> void:
+	for k in passes:
+		var d: Vector3 = at - w._peel_blade(0)
+		var p: Vector3 = w.xr_hands[0].palm() + d
+		var off: Vector3 = w.xr_hands[0].palm() - w.xr_hands[0].global_position
+		var hd := controller(p - off, grip)
+		hd.pinch = trigger
+		XR.test.hands = [hd, controller(w.head.global_position + Vector3(-0.3, -0.7, 0.1))]
+		await frames(2)
+
 func body_at(kind: String, i: int = -1):
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		var a = b.get_meta("act", {})
@@ -130,6 +141,42 @@ func run() -> void:
 	await right_at(fire + Vector3(0, 0.25, 0.3), 1.0)
 	await right_at(fire + Vector3(0, 0.25, 0.3), 0.0)
 	check(svc.oven.logs.size() > logs0, "let go at the oven's mouth: it goes on the fire", [logs0, svc.oven.logs.size()])
+
+	# the peel: taken from its stand; its blade slid under the pizza waiting by the oven takes it on; over the deck, the
+	# trigger (or a sharp pull back) slides it off there; slid under it again, out it comes; over the cutting board it
+	# slides off onto it; let go and the peel stands back up
+	svc._carry_to_oven(false)
+	await frames(3)
+	check(svc.oven.shelf.size() == 1, "the pizza is on the landing by the oven", svc.oven.shelf.size())
+	var stand = body_at("peel")
+	check(stand != null, "in a headset a peel stands by the oven", stand != null)
+	await right_at(stand.global_position + Vector3(0, 0.2, 0), 0.0)
+	await right_at(stand.global_position + Vector3(0, 0.2, 0), 1.0)
+	check(w.xr_held[0] != null and w.xr_held[0].kind == "peel" and not w.peel_stand.visible, "the grip at its handle: the peel in your hand", w.xr_held[0] != null)
+	var shelf_at: Vector3 = w._deck3d(w.SHELF3D[0], 0.79)
+	await blade_to(shelf_at + Vector3(0, -0.005, 0), 1.0)
+	check(w.peel_carry != null and w.peel_carry.pz == pz, "its blade slid under the pizza on the landing: the pizza is on the peel", w.peel_carry != null)
+	var spot: Vector2 = svc.oven.pos[svc.oven.free_slot()]
+	await blade_to(w._deck3d(spot) + Vector3(0, 0.01, 0), 1.0)
+	var ovs: Vector2 = w.STATIONS.oven
+	XR.test.head = Transform3D(Basis.from_euler(Vector3(deg_to_rad(ovs.y), deg_to_rad(ovs.x - w.t_yaw), 0.0)), Vector3(0, 1.6, 0))
+	await frames(3)
+	await shot("peel-in")
+	await blade_to(w._deck3d(spot) + Vector3(0, 0.01, 0), 1.0, 1, 1.0)          # (the trigger: off it slides)
+	await blade_to(w._deck3d(spot) + Vector3(0, 0.06, 0), 1.0, 1, 0.0)
+	var in_oven = null
+	for it in svc.oven.mine():
+		if it.pz == pz: in_oven = it
+	check(in_oven != null and in_oven.at.distance_to(spot) < 25.0 and w.peel_carry == null, "over the deck it slides off, there", [in_oven != null, snappedf(in_oven.at.distance_to(spot), 0.1) if in_oven != null else -1])
+	await blade_to(w._deck3d(spot) + Vector3(0, 0.08, -0.2), 1.0, 1)              # (away, and back under it)
+	await blade_to(w._deck3d(in_oven.at) + Vector3(0, -0.005, 0), 1.0)
+	check(w.peel_carry != null and pz.stage == "board" and not svc.oven.items.has(in_oven), "slid under it again, out it comes on the peel", [w.peel_carry != null, pz.stage])
+	var bs = w.surfaces.board
+	await blade_to(bs.global_transform * Vector3(0, 0, 0.02), 1.0)
+	await blade_to(bs.global_transform * Vector3(0, 0, 0.02), 1.0, 1, 1.0)
+	check(w.peel_carry == null and svc.board.has(pz), "over the cutting board it slides off onto it", [w.peel_carry == null, svc.board.size()])
+	await right_at(w.head.global_position + Vector3(0.3, -0.3, 0.2), 0.0)
+	check(w.xr_held[0] == null and w.peel_stand.visible, "let go and the peel stands back up", w.peel_stand.visible)
 
 	# a tracked hand's fist grabs too
 	var palm := Transform3D(Basis.looking_at(Vector3(0, -0.3, -1), Vector3.UP), pan.global_position)
