@@ -128,7 +128,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] Quest: passthrough (AR's "the kitchen in your room": the room through the headset's cameras)
 - [x] Quest: the counters at their real height for your height (standing), or brought down to a desk (seated);
       the dough held, tossed and caught in your real hands
-- [ ] Quest: hand-made hand poses on the tracked joints, sounds placed in the room, picking things up with a fist
+- [x] Quest: a rigged hand on each controller's grip (the fingers follow the trigger and grip) or on your tracked
+      hand's joints; the grip or a fist picks things up: handfuls of toppings and flour, logs, the ladle itself, the
+      launching peel and the turning peel (turn and dome pizzas in the oven with it)
+- [ ] Quest: sounds placed in the room, the pizza wheel in your hand, the panel poked with a fingertip
 - [ ] VR (OpenXR, Quest): the same kitchen with tracked hands
 - [x] A clock on the wall in each scene to clock in and out on (open, close early, lock up), its hands keeping time
 - [x] Hands that change pose with what they hold (open, pinch, grip)

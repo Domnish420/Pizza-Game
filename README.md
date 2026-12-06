@@ -156,10 +156,14 @@ controllers:
   (open your hand over the pizza and it drops there; anywhere else it goes back); a log from the stack (let go of it
   at the oven's mouth and it goes on the fire); a handful of flour from the tub (let go over the bench to dust it); a
   ladle from its hook, the ladle itself in your fist: dip its bowl in the sauce pan to scoop, touch it to the pizza to
-  pour, circle it round to spread, let go and it hangs back up; the launching peel from its stand by the oven: slide
-  its blade under a pizza (waiting on the landing, or on the deck) and it is on the peel; over the deck, a sharp pull
-  back (or the trigger) slides it off right there; peeled out, it slides off onto the cutting board. Anything else you
-  can tap (a ticket, the pass, the bin, the clock) answers to a grab as to a tap
+  pour, circle it round to spread, let go and it hangs back up; the launching peel, leaning on the oven left of the
+  mouth (take it by the end of its handle): slide its blade under a pizza (waiting on the landing, or on the deck) and
+  it is on the peel; over the deck, a sharp pull back (or the trigger) slides it off right there; peeled out, it
+  slides off onto the cutting board. The turning peel (if you have one), leaning right of the mouth: slide its blade
+  under a pizza's edge on the deck and that side lifts; push it forward and the pizza turns away from that side, pull
+  it back and it turns the other way; lift it away to set it down. Slide it on in under the middle and raise it and
+  the pizza is up at the dome (the top finishes, the base stops) as high as you hold it; lower it to set it down.
+  Anything else you can tap (a ticket, the pass, the bin, the clock) answers to a grab as to a tap
 - pinch (or pull the trigger) at something out of reach: a pan on the rail (that hand takes what is in it), a
   ticket, a customer, the pass, the clock. A thin beam shows what the hand points at
 - the game's screens float on a panel in front of you; point at a button and pinch to press it (a ring shows where);

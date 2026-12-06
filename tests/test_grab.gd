@@ -2,7 +2,9 @@ extends "res://tests/bot.gd"
 ## Grabbing with the whole hand in a headset (a stand-in): the grip on a controller (or a fist with tracked hands)
 ## takes hold of what is at your palm. At the cheese pan: a handful of cheese in your fist; opened over the pizza it
 ## drops there, opened anywhere else it goes back in the pan. A log from the stack, let go at the oven's mouth, goes on
-## the fire. A handful of flour from the tub, let go over the bench, dusts it. A tracked hand's fist grabs too.
+## the fire. A handful of flour from the tub, let go over the bench, dusts it. The peel takes pizzas into the oven and
+## out onto the board; the turning peel lifts a side to turn a pizza and holds it up to the dome. A tracked hand's fist
+## grabs too.
 
 var XR
 var w
@@ -46,6 +48,7 @@ func body_at(kind: String, i: int = -1):
 func run() -> void:
 	G.new_game()
 	G.s.upg.oven = 3
+	E.add("turner", 1)
 	S.add("wood", 40, 2, 0.9)
 	G.s.oven_lit = {"day": G.s.day, "at": G.s.clock - 120, "g": 2}
 	XR = load("res://scripts/fp/xr_rig.gd")
@@ -150,8 +153,8 @@ func run() -> void:
 	check(svc.oven.shelf.size() == 1, "the pizza is on the landing by the oven", svc.oven.shelf.size())
 	var stand = body_at("peel")
 	check(stand != null, "in a headset a peel stands by the oven", stand != null)
-	await right_at(stand.global_position + Vector3(0, 0.2, 0), 0.0)
-	await right_at(stand.global_position + Vector3(0, 0.2, 0), 1.0)
+	await right_at(stand.global_position, 0.0)
+	await right_at(stand.global_position, 1.0)
 	check(w.xr_held[0] != null and w.xr_held[0].kind == "peel" and not w.peel_stand.visible, "the grip at its handle: the peel in your hand", w.xr_held[0] != null)
 	var shelf_at: Vector3 = w._deck3d(w.SHELF3D[0], 0.79)
 	await blade_to(shelf_at + Vector3(0, -0.005, 0), 1.0)
@@ -177,6 +180,47 @@ func run() -> void:
 	check(w.peel_carry == null and svc.board.has(pz), "over the cutting board it slides off onto it", [w.peel_carry == null, svc.board.size()])
 	await right_at(w.head.global_position + Vector3(0.3, -0.3, 0.2), 0.0)
 	check(w.xr_held[0] == null and w.peel_stand.visible, "let go and the peel stands back up", w.peel_stand.visible)
+
+	# the turning peel: it stands beside the peel; its blade slid under a pizza's edge on the deck lifts that side, and
+	# pushed forward the pizza turns to the right, pulled back to the left; lifted away it is set down. Slid on in under
+	# the middle and raised, the pizza goes up to the dome; lowered, it is set back down
+	svc.board.erase(pz)
+	svc.oven_load(pz, svc.oven.free_slot())
+	await frames(3)
+	var io = null
+	for it in svc.oven.mine():
+		if it.pz == pz: io = it
+	var tstand = body_at("turner")
+	check(tstand != null and io != null, "with a turning peel, it stands beside the peel", [tstand != null, io != null])
+	await shot("stands")
+	await right_at(tstand.global_position, 0.0)
+	await right_at(tstand.global_position, 1.0)
+	check(w.xr_held[0] != null and w.xr_held[0].kind == "turner" and not w.turner_stand.visible, "the grip at its handle: the turning peel in your hand", w.xr_held[0] != null)
+	var ovv = w.ctrls.oven
+	var pr: float = ovv._pizza_r(pz)
+	var edge: Vector2 = io.at + Vector2(-pr * 0.85, 0)                      # (its left side, from the mouth)
+	await blade_to(w._deck3d(edge, w.OV_Y + 0.08), 1.0)
+	await blade_to(w._deck3d(edge, w.OV_Y + 0.004), 1.0)
+	check(io.lifted and ovv.drag != null and ovv.drag.mode == "lift", "its blade under the left side: that side lifts", [io.lifted, ovv.drag != null])
+	var t0: float = pz.turn
+	for k in 6: await blade_to(w._deck3d(edge + Vector2(0, -6.0 * (k + 1)), w.OV_Y + 0.004), 1.0, 1)
+	check(pz.turn > t0 + 0.2, "pushed forward, it turns to the right", [snappedf(t0, 0.01), snappedf(pz.turn, 0.01)])
+	await shot("turner")
+	var t1: float = pz.turn
+	for k in 6: await blade_to(w._deck3d(edge + Vector2(0, -36.0 + 6.0 * (k + 1)), w.OV_Y + 0.004), 1.0, 1)
+	check(pz.turn < t1 - 0.2, "pulled back, it turns to the left", [snappedf(t1, 0.01), snappedf(pz.turn, 0.01)])
+	await blade_to(w._deck3d(edge, w.OV_Y + 0.1), 1.0)
+	check(not io.lifted and ovv.drag == null, "lifted away, it is set down", [io.lifted, ovv.drag != null])
+	var near: Vector2 = io.at + Vector2(0, pr * 0.9)                         # (its near side, toward the mouth)
+	await blade_to(w._deck3d(near, w.OV_Y + 0.004), 1.0)
+	for k in 4: await blade_to(w._deck3d(near.lerp(io.at, (k + 1) / 4.0), w.OV_Y + 0.004), 1.0, 1)
+	await blade_to(w._deck3d(io.at, w.OV_Y + 0.12), 1.0)
+	check(io.domed and ovv.drag != null and ovv.drag.mode == "dome", "slid on in under the middle and raised: up to the dome", [io.domed, ovv.drag.mode if ovv.drag != null else ""])
+	await shot("turner-dome")
+	await blade_to(w._deck3d(io.at, w.OV_Y + 0.01), 1.0)
+	check(not io.domed and ovv.drag == null, "lowered, it is set back down", io.domed)
+	await right_at(w.head.global_position + Vector3(0.3, -0.3, 0.2), 0.0)
+	check(w.xr_held[0] == null and w.turner_stand.visible, "let go and it stands back up", w.turner_stand.visible)
 
 	# a tracked hand's fist grabs too
 	var palm := Transform3D(Basis.looking_at(Vector3(0, -0.3, -1), Vector3.UP), pan.global_position)
