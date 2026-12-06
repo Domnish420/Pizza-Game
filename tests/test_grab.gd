@@ -3,8 +3,8 @@ extends "res://tests/bot.gd"
 ## takes hold of what is at your palm. At the cheese pan: a handful of cheese in your fist; opened over the pizza it
 ## drops there, opened anywhere else it goes back in the pan. A log from the stack, let go at the oven's mouth, goes on
 ## the fire. A handful of flour from the tub, let go over the bench, dusts it. The peel takes pizzas into the oven and
-## out onto the board; the turning peel lifts a side to turn a pizza and holds it up to the dome. A tracked hand's fist
-## grabs too.
+## out onto the board; the turning peel lifts a side to turn a pizza and holds it up to the dome; the pizza wheel rolled
+## across the pizza on the board cuts it. A tracked hand's fist grabs too.
 
 var XR
 var w
@@ -38,6 +38,12 @@ func blade_to(at: Vector3, grip: float, passes: int = 2, trigger: float = 0.0) -
 		hd.pinch = trigger
 		XR.test.hands = [hd, controller(w.head.global_position + Vector3(-0.3, -0.7, 0.1))]
 		await frames(2)
+
+## the held pizza wheel's rim (where it touches) moved to `at` (the hand moved by as much), grip held
+func wheel_to(at: Vector3, grip: float, passes: int = 2) -> void:
+	for k in passes:
+		var d: Vector3 = at - w._wheel_contact(0)
+		await right_at(w.xr_hands[0].palm() + d, grip)
 
 func body_at(kind: String, i: int = -1):
 	for b in w.find_children("*", "StaticBody3D", true, false):
@@ -221,6 +227,33 @@ func run() -> void:
 	check(not io.domed and ovv.drag == null, "lowered, it is set back down", io.domed)
 	await right_at(w.head.global_position + Vector3(0.3, -0.3, 0.2), 0.0)
 	check(w.xr_held[0] == null and w.turner_stand.visible, "let go and it stands back up", w.turner_stand.visible)
+
+	# the pizza wheel: it lies behind the board; the grip at its handle takes it; rolled across the pizza on the board
+	# (the wheel turning as it goes) and lifted, it has cut it; let go and it lies back down
+	svc.oven_pull(io)
+	var bds: Vector2 = w.STATIONS.board
+	XR.test.head = Transform3D(Basis.from_euler(Vector3(deg_to_rad(bds.y), deg_to_rad(bds.x - w.t_yaw), 0.0)), Vector3(0, 1.6, 0))
+	await until(func(): return svc.view == "board", 3.0)
+	await until(func(): return w.job_labels.has("wheel") and w.job_labels.wheel.visible, 3.0)
+	var rest = body_at("wheel")
+	check(rest != null and svc.board.has(pz) and w.job_labels.wheel.visible, "a pizza wheel lies by the board", [rest != null, svc.board.size(), svc.board.has(pz), w.job_labels.has("wheel") and w.job_labels.wheel.visible])
+	var grip_pt: Vector3 = w.wheel_rest.global_transform * Vector3(-0.13, 0.0, 0.09)
+	await right_at(grip_pt, 0.0)
+	await right_at(grip_pt, 1.0)
+	check(w.xr_held[0] != null and w.xr_held[0].kind == "wheel" and not w.wheel_rest.visible, "the grip at its handle: the wheel in your hand", w.xr_held[0] != null)
+	var bc: Vector3 = w.surfaces.board.global_transform * Vector3(0, 0, 0.002)
+	var fw: Vector3 = w.xr_held[0].node.global_transform.basis.x
+	fw = Vector3(fw.x, 0.0, fw.z).normalized()
+	await wheel_to(bc - fw * 0.17 + Vector3(0, 0.04, 0), 1.0)
+	var cuts0: int = pz.cuts.size()
+	for k in 10:
+		await wheel_to(bc - fw * 0.17 + fw * 0.034 * k, 1.0, 1)
+		if k == 6: await shot("wheel")
+	check(float(w.xr_held[0].get("rolled", 0.0)) > 3.0, "rolled along the board, the wheel turns", snappedf(float(w.xr_held[0].get("rolled", 0.0)), 0.1))
+	await wheel_to(bc + fw * 0.17 + Vector3(0, 0.06, 0), 1.0)
+	check(pz.cuts.size() == cuts0 + 1, "rolled across the pizza and lifted: a cut through it", [cuts0, pz.cuts.size()])
+	await right_at(w.head.global_position + Vector3(-0.2, -0.3, 0.2), 0.0)
+	check(w.xr_held[0] == null and w.wheel_rest.visible, "let go and it lies back down", w.wheel_rest.visible)
 
 	# a tracked hand's fist grabs too
 	var palm := Transform3D(Basis.looking_at(Vector3(0, -0.3, -1), Vector3.UP), pan.global_position)

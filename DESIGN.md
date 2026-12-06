@@ -492,7 +492,6 @@ music and vibration each have a switch in Settings. A composer's real score woul
 - Showing pizzas made by staff on the bench (they are simulated, not drawn).
 - Delivery drivers on the road, and the van driving to the cash & carry.
 - A freezer that needs defrosting, and frozen food that needs defrosting the day before.
-- Weather and events. Seasons only change prices and what is available.
 
 ## Balance
 

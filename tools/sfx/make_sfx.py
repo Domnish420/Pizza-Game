@@ -5,7 +5,7 @@ rebuilt and tweaked like the models.
     python3 tools/sfx/make_sfx.py ding cut   # just these
 
 Writes assets/sfx/<name>.wav (mono, 16-bit, 22.05 kHz). The game plays them with Art.sfx(name) (one-shots) and
-Art.loop(name, level) (the background loops: fire, murmur, room). The style is a toy kitchen: soft, warm, short,
+Art.loop(name, level) (the background loops: fire, murmur, room, rain). The style is a toy kitchen: soft, warm, short,
 never harsh; nothing louder than about -3 dB. See tools/sfx/README.md."""
 import os
 import sys
@@ -285,9 +285,24 @@ def room():
     return norm(0.25 * hum + air, -10)
 
 
+def rain():
+    """rain outside: a soft steady hiss, and drops pattering on the van's roof and the street"""
+    d = 6.0
+    n = int(d * SR)
+    hiss = shaped_noise(d, 300, 7000, tilt=-0.6, seamless=True) * periodic_am(n, 0.25, 0.25)
+    x = hiss * 0.55
+    for k in range(260):
+        at = rng.uniform(0, d - 0.03)
+        place(x, burst(0.02, 1500, rng.uniform(4000, 9000), rng.uniform(0.002, 0.005)), at, rng.uniform(0.05, 0.4))
+    # it is all periodic, so it can start anywhere: start it where two samples running are closest (a hiss this bright
+    # steps a lot from one sample to the next)
+    k = int(np.argmin(np.abs(x - np.roll(x, 1)) + np.abs(x)))
+    return norm(np.roll(x, -k), -9)
+
+
 SOUNDS = {f.__name__: f for f in (tap, ding, bell, cash, bad, up, punch, plop, scoop, sprinkle, slap, peel, cut, log, ring,
-                                  knock, app, ticket, fire, murmur, room)}
-LOOPS = ("fire", "murmur", "room")
+                                  knock, app, ticket, fire, murmur, room, rain)}
+LOOPS = ("fire", "murmur", "room", "rain")
 
 
 def write(name, x):

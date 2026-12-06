@@ -58,6 +58,7 @@ their own origin (base at y = 0). If no model exists for a key, the game builds 
 | `fp.sheeter` | A tabletop dough sheeter (only with the sheeter upgrade), at (-0.62, 0.92, -0.45) |
 | `fp.peel` | The launching peel: a perforated aluminium blade 0.33 m square with a rounded front, its centre at the origin and its top at y 0.004, the neck and a long oak handle running back toward you along -X to x -1.1. The game scales it to the pizza riding on it and puts your right hand on the handle as far back as is still in view |
 | `fp.peel.turning` | The turning peel: a round perforated blade 0.2 m across centred at the origin, a thin aluminium shaft back along -X to x -1.2 with an oak grip on its end. The game holds it at the edge of the pizza you are turning |
+| `fp.cutter.wheel` | The pizza wheel: a steel wheel 0.1 m across standing upright (its axle along Z), the bottom of its rim at the origin, in a fork running back to a red handle along -X, rising toward its end (to x -0.2). The wheel is its own part, `wheel_mesh` under the empty `wheel` at the axle, so the game can roll it. In a headset it lies behind the board and you cut with it in your hand |
 | `fp.logs` | Logs in a rack beside a wood oven's mouth, on its base, at (1.19, 0.6, 0.745); keep it within 0.22 m deep (z) |
 | `fp.fridge` | Upright fridge against the back wall, door facing -Z, door front at local z -0.35 (placed at -0.62, 0, 0.97) |
 | `fp.thermometer` | The fridge thermometer on the door, face toward -Z (placed at -0.45, 1.45, 0.62) |

@@ -76,7 +76,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 ## 4. Running a business
 
 - [ ] Staff rotas, hours, breaks, morale, sick days, people quitting; training that takes shifts
-- [ ] Weather, local events, holidays, competitors
+- [x] Weather, local events, holidays, competitors: each day's weather (sun, cloud, rain, storm, heatwave, cold snap, snow,
+  by season, in spells) and what is on in town (market day, the big match, a festival, roadworks, a bank holiday, a
+  rival's offer) change who walks in, who orders in and how many drinks sell; a forecast on the phone; rain and snow
+  outside the hatch
 - [ ] VAT and tax, loans, rent reviews, a weekly profit and loss
 
 ## 5. Look, sound and feel
@@ -132,7 +135,7 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       hand's joints; the grip or a fist picks things up: handfuls of toppings and flour, logs, the ladle itself, the
       launching peel and the turning peel (turn and dome pizzas in the oven with it)
 - [x] Quest: sounds placed in the room (the phone's VR viewer too); the panel within reach, poked with a fingertip
-- [ ] Quest: the pizza wheel in your hand
+- [x] Quest: the pizza wheel in your hand (rolled across the pizza on the board, it cuts)
 - [ ] VR (OpenXR, Quest): the same kitchen with tracked hands
 - [x] A clock on the wall in each scene to clock in and out on (open, close early, lock up), its hands keeping time
 - [x] Hands that change pose with what they hold (open, pinch, grip)

@@ -426,6 +426,32 @@ def peel():
         cyl(0.005, 0.004, (x, 0.012 + 0.016, 0), alu, seg=8, name="rivet")
 
 
+@model("cutter.wheel")
+def pizza_wheel():
+    """the pizza wheel: a steel wheel standing upright (its axle along Z, the bottom of its rim at the origin, where it
+    touches the board), in a fork running back to a red handle along -X, rising a little toward the end. The wheel is
+    its own part (wheel_mesh, round its pivot "wheel" at the axle) so the game can roll it"""
+    R = 0.05
+    blade = mat("wheel_blade", "#dfe4e7", rough=0.28, metal=0.35)
+    root = empty("wheel", (0, R, 0))
+    parts = [cyl(R, 0.0024, (0, R, 0), blade, axis="z", seg=36, name="disc"),
+             cyl(0.013, 0.012, (0, R, 0), chrome(), axis="z", seg=16, bevel=0.002, name="hub")]
+    j = join(parts, "wheel_mesh")
+    j.data.transform(Matrix.Translation(-root.location))
+    j.parent = root
+    # the fork: a cheek each side of the wheel, meeting in the ferrule
+    for z in (-0.009, 0.009):
+        tube([(0, R, z), (-0.03, R + 0.016, z * 0.8), (-0.055, R + 0.026, 0)], 0.0035, chrome(), seg=8, name="fork")
+    cyl(0.006, 0.026, (0, R, 0), chrome(), axis="z", seg=10, name="axle")
+    tube([(-0.05, R + 0.024, 0), (-0.07, R + 0.031, 0)], 0.009, chrome(), seg=12, name="ferrule")
+    tube([(-0.068, R + 0.03, 0), (-0.12, R + 0.046, 0), (-0.19, R + 0.064, 0)], 0.014, mat("wheel_handle", TOMATO, rough=0.45),
+         seg=14, radii=[0.012, 0.0145, 0.013], name="handle")
+    sphere(0.013, (-0.19, R + 0.064, 0), mat("wheel_handle", TOMATO, rough=0.45), seg=12, rings=8, name="handle_end")
+
+
+pizza_wheel.keep = ("wheel_mesh",)
+
+
 @model("peel.turning")
 def turning_peel():
     """the turning peel: a small round aluminium blade (its centre at the origin, top at y 0.003) on a long thin

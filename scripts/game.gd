@@ -57,7 +57,8 @@ func load_game() -> bool:
 ## a game read back from JSON has every number as a float: put back the ones the game counts with, and add fields
 ## that are newer than the save (also used when a training day puts back the game it saved)
 func normalise() -> void:
-	var added := {"view3d": true, "gyro": true, "folded": 0, "folded_c": 0.0, "extra_off": {}, "app": {"on": false, "paused": false, "rating": float(Data.APP.start_rating), "orders": 0}}
+	var added := {"view3d": true, "gyro": true, "folded": 0, "folded_c": 0.0, "extra_off": {}, "app": {"on": false, "paused": false, "rating": float(Data.APP.start_rating), "orders": 0},
+		"seed": randi() % 1000000}
 	for k in added:
 		if not s.has(k): s[k] = added[k]
 	for k in Data.UPG: s.upg[k] = int(s.upg.get(k, 0))
@@ -251,6 +252,7 @@ func extras_on(course: String = "") -> Array:
 func extra_rate(x: Dictionary) -> float:
 	var ch: Dictionary = Data.EXTRA_CHANCE[x.course]
 	var r: float = (0.65 * float(ch.dine) + 0.35 * float(ch.take)) if calc_tables() > 0 else float(ch.take)
+	if x.course == "drink": r *= Weather.drinks()            # (a hot day sells cold drinks)
 	return r / max(1, extras_on(x.course).size())
 
 func calc_tables() -> int:
@@ -279,18 +281,18 @@ func traffic_mult() -> float:
 	return buzz * (0.4 + s.rep * 0.22) * [1.2, 1.0, 0.82][s.price] * (1.0 + tier("sign").tr + tier("marketing").tr + tier("pos").tr + tier("comfort").tr + menu_now().buzz + host_bonus)
 
 func delivery_covers(day: int = -1) -> int:
-	return int(round(staff_of("driver").size() * tier("delivery").per * (0.4 + s.rep * 0.22) * Data.WEEK[weekday(day)]))
+	return int(round(staff_of("driver").size() * tier("delivery").per * (0.4 + s.rep * 0.22) * Data.WEEK[weekday(day)] * Weather.deliv(day)))
 
 ## orders the delivery app sends on a given day (pizzas)
 func app_covers(day: int = -1) -> int:
 	var A: Dictionary = s.get("app", {})
 	if not A.get("on", false) or A.get("paused", false) or Story.employed(): return 0
 	var A0: Dictionary = Data.APP
-	return int(round((float(A0.base) + float(A0.per_size) * float(venue().size)) * pow(float(A.rating) / 4.5, 2.0) * Data.WEEK[weekday(day)] * Hygiene.footfall()))
+	return int(round((float(A0.base) + float(A0.per_size) * float(venue().size)) * pow(float(A.rating) / 4.5, 2.0) * Data.WEEK[weekday(day)] * Hygiene.footfall() * Weather.deliv(day)))
 
 ## pizzas you can expect to sell on a given day
 func covers(day: int = -1) -> int:
-	return int(round(venue().traffic * traffic_mult() * day_factor(day) * Hygiene.footfall() * Story.traffic())) + delivery_covers(day) + app_covers(day)
+	return int(round(venue().traffic * traffic_mult() * day_factor(day) * Hygiene.footfall() * Story.traffic() * Weather.walk(day))) + delivery_covers(day) + app_covers(day)
 
 func calc() -> Dictionary:
 	var v := venue()
@@ -316,7 +318,7 @@ func calc() -> Dictionary:
 	c.rep_mult = 0.4 + s.rep * 0.22
 	c.day_factor = day_factor()
 	c.delivery = delivery_covers()
-	c.customers = int(round(v.traffic * traffic_mult() * c.day_factor * Hygiene.footfall() * Story.traffic()))
+	c.customers = int(round(v.traffic * traffic_mult() * c.day_factor * Hygiene.footfall() * Story.traffic() * Weather.walk()))
 	c.open = Day.open_time()
 	c.close = Day.close_time()
 	c.app = app_covers()

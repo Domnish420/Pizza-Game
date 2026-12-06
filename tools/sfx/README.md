@@ -38,6 +38,7 @@ The style is a toy kitchen: soft, warm, short, never harsh, nothing louder than 
 | `fire` (loop) | A lit wood oven: louder at the oven, and softly on the title screen |
 | `murmur` (loop) | The customers in the dining room or at the hatch: louder when you face them |
 | `room` (loop) | The kitchen's extractor hum, always there in the kitchen |
+| `rain` (loop) | Rain outside on a wet day (`Weather`): a hiss and drops on the van's roof; softer through a restaurant's windows |
 | `music` (loop, .ogg) | The title screen, and quietly between services: see below |
 
 ## The music

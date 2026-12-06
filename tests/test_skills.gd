@@ -75,7 +75,7 @@ func run() -> void:
 	# your own pizza served: the crust leopard-spotted all round, and a chef's look
 	SK.served(pz, {"notes": ["Leopard spots all round the crust"], "look": 95.0})
 	check(SK.has("leopard") and SK.has("chef") and SK.rank() == "Chef's hands", "a pizza leopard-spotted all round, looking 95: Chef's hands", [SK.count(), SK.rank()])
-	await wait(3.2)
+	await until(func(): return m.toast_label.text.begins_with("Your hands:"), 8.0)   # (said a moment later, by the game's clock)
 	check(m.toast_label.text.begins_with("Your hands:"), "a word when you reach one", m.toast_label.text)
 
 	# kept in the save, and on the phone

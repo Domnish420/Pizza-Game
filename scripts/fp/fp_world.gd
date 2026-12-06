@@ -110,6 +110,8 @@ var xr_held: Array = [null, null]       # what each hand carries in its fist: {k
 var peel_carry = null                   # the pizza riding on the peel in your real hand: {pz, from: "shelf" / "board"}
 var peel_stand: Node3D = null           # where the launching peel stands by the oven (in a headset)
 var turner_stand: Node3D = null         # and the turning peel beside it (if you have one)
+var wheel_rest: Node3D = null           # the pizza wheel lying on the board's counter (in a headset, if you have one)
+const WHEEL_R := 0.05                   # its wheel's radius (the model: tools/models/props.py, "cutter.wheel")
 const PEEL_REACH := 1.02                # from your fist to the middle of the peel's blade (metres)
 const GRAB_REACH := 0.12                # how near the palm a thing has to be to grab it (metres)
 var xr_dough_v := Vector3.ZERO          # how fast your hands are moving it (metres a second)
@@ -176,6 +178,7 @@ func _ready() -> void:
 	if dine: _dining_room()
 	else: _street()
 	_back_of_house()
+	_weather_outside()
 	_staff()
 	_camera()
 	ticket_root = Node3D.new()
@@ -194,7 +197,7 @@ const HAND_SOUNDS := ["tap", "slap", "sprinkle", "scoop", "plop", "cut"]
 func _sound_places() -> void:
 	var front := Vector3(0, 1.25, -2.6 if dine else -1.8)
 	var spots := {"oven": [Vector3(1.38, 0.95, 0.2), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
-		"front": [front, ["murmur", "ding", "cash"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
+		"front": [front, ["murmur", "ding", "cash", "rain"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
 		"clock": [CLOCK_AT, ["punch"]], "rail": [Vector3(0, 1.9, -1.0), ["ticket"]]}
 	for k in spots:
 		var n := Node3D.new()
@@ -294,7 +297,9 @@ func _prop(key: String, pos: Vector3, make: Callable, parent: Node = null) -> No
 	else: make.call(root)
 	return root
 
-## a model's materials lit per pixel, or per corner in the Retro look (they are shared, so this is quick after once)
+## a model's materials lit per pixel, or per corner in the Retro look (they are shared, so this is quick after once),
+## and coloured by the model's vertex colours (its plain colours are there: lib.flatten; a model imported fresh by this
+## Godot can come in with them switched off)
 func _shade(n: Node) -> void:
 	var want := BaseMaterial3D.SHADING_MODE_PER_VERTEX if retro else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	if n is MeshInstance3D and n.mesh != null:
@@ -302,6 +307,8 @@ func _shade(n: Node) -> void:
 			var mt = n.get_active_material(s)
 			if mt is BaseMaterial3D and mt.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and mt.shading_mode != want:
 				mt.shading_mode = want
+			if mt is BaseMaterial3D and not mt.vertex_color_use_as_albedo and n.mesh is ArrayMesh and n.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR:
+				mt.vertex_color_use_as_albedo = true
 	for c in n.get_children(): _shade(c)
 
 # ---------- the room ----------
@@ -841,6 +848,47 @@ func _mk_street(r: Node3D) -> void:
 		_box(Vector3(5.6, h, 3.0), Vector3(-17.0 + i * 5.7, ground_y + h / 2.0, -17.0), cols[i % cols.size()], r)
 	_cyl(0.06, 3.2, Vector3(2.6, ground_y + 1.6, -2.6), Color("333333"), r)
 
+## the day's weather outside the hatch (Weather): the sky grey in rain, dark in a storm, white with snow; rain or snow
+## falling over the street (a van or a kiosk; a restaurant hears it on the windows)
+var precip: CPUParticles3D = null
+var weather := "cloud"                                # (the day's, read once)
+func _weather_outside() -> void:
+	var k := Weather.kind()
+	weather = k
+	if dine: return
+	env.background_color = {"rain": Color("98a3ac"), "storm": Color("6f7880"), "snow": Color("cdd4da"), "cold": Color("b4c4d2"), "cloud": Color("aebfcc")}.get(k, Color("9cc6e8"))
+	if k in ["rain", "storm", "snow", "cloud", "cold"]:
+		for c in get_children():
+			if c is DirectionalLight3D: c.light_energy *= 0.6 if k == "storm" else 0.8
+	if not k in ["rain", "storm", "snow"]: return
+	var snow := k == "snow"
+	var p := CPUParticles3D.new()
+	p.name = "Precipitation"
+	p.amount = 260 if snow else (700 if k == "storm" else 450)
+	p.lifetime = 4.5 if snow else 0.6
+	p.preprocess = p.lifetime                         # (already falling when you get there)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(3.6, 0.1, 2.6)
+	p.position = Vector3(0, ground_y + 3.3, -4.0)
+	p.direction = Vector3(0.12 if k == "storm" else 0.04, -1, 0)
+	p.spread = 25.0 if snow else 2.0
+	p.initial_velocity_min = 0.5 if snow else 6.5
+	p.initial_velocity_max = 0.9 if snow else 8.0
+	p.gravity = Vector3(0.05, -0.35, 0) if snow else Vector3(0, -9.8, 0)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.035, 0.035) if snow else Vector2(0.01, 0.24)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 1, 1, 0.9) if snow else Color(0.86, 0.92, 1.0, 0.42)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if snow else BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material = m
+	p.mesh = q
+	add_child(p)
+	precip = p
+	shell.append(p)                                   # (hidden with the street in AR's camera mode)
+
 ## shops and restaurants look out over the dining room from the pass
 func _dining_room() -> void:
 	shell.append(_prop("dining", Vector3.ZERO, _mk_dining))
@@ -1120,7 +1168,7 @@ func _sync_jobs() -> void:
 		L.pass.modulate = Kit.CHEESE if svc != null and svc.board.size() > 0 else Color.WHITE
 	var here: Array = JOBS_AT.get(cur_view(), [])
 	for j in L:
-		if j in ["open", "pass", "bin", "sheeter", "logs", "flour", "peel", "turner"]:
+		if j in ["open", "pass", "bin", "sheeter", "logs", "flour", "peel", "turner", "wheel"]:
 			match j:
 				"open": L[j].visible = svc == null          # the clock's label; in service the clock just keeps time
 				"logs": L[j].visible = svc != null and cur_view() == "oven"
@@ -1129,6 +1177,7 @@ func _sync_jobs() -> void:
 				"sheeter": L[j].visible = svc != null and cur_view() == "bench" and svc.bench != null
 				"peel": L[j].visible = svc != null and peel_stand != null and peel_stand.visible and cur_view() in ["bench", "oven", "board"]
 				"turner": L[j].visible = svc != null and turner_stand != null and turner_stand.visible and cur_view() == "oven"
+				"wheel": L[j].visible = svc != null and wheel_rest != null and wheel_rest.visible and cur_view() == "board" and svc.board.size() > 0
 				"flour":
 					L[j].visible = svc != null and cur_view() == "bench" and svc.bench != null and svc.bench.stage == "shape" and svc.bench.base.method == "hand"
 					L[j].modulate = Kit.CHEESE if L[j].visible and svc.bench.base.sticky() else Color.WHITE
@@ -1937,6 +1986,7 @@ func _sound(dt: float) -> void:
 			if p.state != "leave" and p.get("pos", Vector2(-100, -100)).x > -50.0: n += int(p.n)
 		crowd = clamp(n / 14.0, 0.0, 1.0)
 	Art.loop("murmur", crowd * (0.6 if cur_view() == "front" else 0.3), dt)
+	Art.loop("rain", {"rain": 0.45, "storm": 0.75}.get(weather, 0.0) * (0.35 if dine else 1.0), dt)        # (on the van's roof; on a restaurant's windows)
 	Art.loop("music", 0.0 if svc != null else 0.28, dt)        # quietly between services; in service, the room
 ## how fast the stick and a drag turn your head (Settings > Controls: Look speed)
 func look_speed() -> float:
@@ -2317,6 +2367,7 @@ static func next_xr_height() -> void:
 func _xr(_dt: float) -> void:
 	var o := xr_origin()
 	if svc != null and peel_stand == null: _make_peel_stand()
+	if svc != null and wheel_rest == null: _make_wheel_rest()
 	var hs := [XRRig.hand(0), XRRig.hand(1)]
 	for i in 2:
 		if hs[i].get("tracked", false): _xr_place_hand(i, o, hs[i])
@@ -2332,6 +2383,7 @@ func _xr(_dt: float) -> void:
 		_xr_peel(i, h, _dt)
 		_xr_turner(i)
 		var tip := _xr_tip(i, h, o)
+		_xr_wheel(i)
 		var aim: Transform3D = o * (h.aim as Transform3D)
 		var touching := false if holding else _xr_touch(i, tip)
 		# a fingertip at the panel (within reach in front of you) pokes the game's screens on it
@@ -2493,6 +2545,9 @@ func _xr_take(i: int, palm: Vector3) -> void:
 		"turner":
 			if svc == null or (xr_held[1 - i] != null and xr_held[1 - i].kind == "turner"): return
 			_xr_hold_peel(i, "turner")
+		"wheel":
+			if svc == null or (xr_held[1 - i] != null and xr_held[1 - i].kind == "wheel"): return
+			_xr_hold_wheel(i)
 		_:
 			_tap(act)
 
@@ -2534,6 +2589,68 @@ func _peel_node(kind: String) -> Node3D:
 	var h := _cyl(0.014, 0.95, Vector3(-br - 0.475, 0.012, 0), Color("b98a55"), pl)   # the handle, back to your fist
 	h.rotation_degrees.z = 90
 	return pl
+
+## the pizza wheel in your fist: its handle through your hand, the wheel forward of it and tipped down, the way you
+## hold one to cut (worked out in the controller's grip frame, as the peel is)
+func _xr_hold_wheel(i: int) -> void:
+	var vh := _vr_hand(i)
+	var wh := _wheel_node()
+	(vh if vh != null else self).add_child(wh)
+	var grip_at := Vector3(-0.135, WHEEL_R + 0.048, 0.0)                  # the middle of the handle, in the model
+	var lift := atan2(0.034, 0.122)                                       # (the handle rises toward its end)
+	var in_grip := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-30.0)) * Basis(Vector3.UP, deg_to_rad(90.0)) * Basis(Vector3(0, 0, 1), lift), Vector3.ZERO) * Transform3D(Basis(), -grip_at)
+	wh.transform = Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(90.0 if i == 1 else -90.0)), Vector3.ZERO).affine_inverse() * in_grip
+	if wheel_rest != null: wheel_rest.visible = false
+	xr_held[i] = {"kind": "wheel", "node": wh, "prev": null}
+
+## the pizza wheel model (or a stand-in): the bottom of its wheel at the origin, the handle back along -X; its wheel
+## turns round the node named "wheel" (at the axle)
+func _wheel_node() -> Node3D:
+	var n := Node3D.new()
+	var m := Art.model("fp.cutter.wheel")
+	if m != null:
+		n.add_child(m)
+		_shade(m)
+		return n
+	var piv := Node3D.new()
+	piv.name = "wheel"
+	piv.position = Vector3(0, WHEEL_R, 0)
+	n.add_child(piv)
+	var d := _cyl(WHEEL_R, 0.003, Vector3.ZERO, Color("dfe4e7"), piv, 0.3)
+	d.rotation_degrees.x = 90
+	var h := _cyl(0.013, 0.13, Vector3(-0.12, WHEEL_R + 0.045, 0), TOMATO_COL, n)
+	h.rotation_degrees.z = 75
+	return n
+const TOMATO_COL := Color("e0533a")
+
+## where the held wheel touches what is under it: the lowest point of its rim
+func _wheel_contact(i: int) -> Vector3:
+	var piv := _wheel_pivot(i)
+	if piv == null: return (xr_held[i].node as Node3D).global_position
+	var n := piv.global_transform.basis.z.normalized()
+	var down := Vector3.DOWN - n * Vector3.DOWN.dot(n)
+	if down.length() < 0.01: return piv.global_position + Vector3.DOWN * WHEEL_R
+	return piv.global_position + down.normalized() * WHEEL_R
+
+func _wheel_pivot(i: int) -> Node3D:
+	if xr_held[i] == null or xr_held[i].kind != "wheel" or not is_instance_valid(xr_held[i].node): return null
+	return (xr_held[i].node as Node3D).find_child("wheel", true, false) as Node3D
+
+## each frame with the wheel in your hand: rolled along the board it turns (and you feel it); the cut itself is the
+## board's: the wheel's rim is your fingertip there (_xr_tip), so rolled across the pizza and lifted, it is a cut
+func _xr_wheel(i: int) -> void:
+	var piv := _wheel_pivot(i)
+	if piv == null: return
+	var held = xr_held[i]
+	var c := _wheel_contact(i)
+	if held.prev != null and xr_touch[i] != null:
+		var mv: Vector3 = c - (held.prev as Vector3)
+		var fwd := (held.node as Node3D).global_transform.basis.x       # (the handle's way, not the turning wheel's)
+		var roll := mv.dot(fwd) / WHEEL_R
+		piv.rotate_object_local(Vector3(0, 0, 1), -roll)
+		held.rolled = float(held.get("rolled", 0.0)) + absf(roll)
+		if absf(mv.dot(fwd)) > 0.004: XRRig.pulse(i, 0.15, 0.015)
+	held.prev = c
 
 ## which hand holds a thing of this kind, or -1
 func _xr_holding(kind: String) -> int:
@@ -2615,6 +2732,19 @@ func _make_peel_stand() -> void:
 
 ## a peel leaning on the front of the oven beside the mouth: its blade on the floor, its handle up at your hand (the
 ## stand's origin is the end of the handle, where you take hold)
+## in a headset, the pizza wheel lying on the counter behind the board (if the kitchen has one)
+func _make_wheel_rest() -> void:
+	if wheel_rest != null or svc == null or Equip.cutter() != "wheel": return
+	wheel_rest = Node3D.new()
+	add_child(wheel_rest)
+	wheel_rest.position = Vector3(1.1, 0.933, -1.09)
+	var wh := _wheel_node()
+	wh.rotation_degrees.x = 90.0                        # on its side, the handle toward you, clear of the board
+	wheel_rest.add_child(wh)
+	_tappable(wheel_rest, Vector3(0.14, 0.06, 0.08), Vector3(-0.13, 0.0, 0.09), {"kind": "wheel"})
+	job_labels.wheel = _small_label("Pizza wheel", Vector3(-0.06, 0.08, 0), wheel_rest)
+	job_labels.wheel.no_depth_test = true
+
 func _stand(kind: String, at: Vector3) -> Node3D:
 	var pl := _peel_node(kind)
 	var br := 0.165 if kind == "peel" else 0.1
@@ -2757,6 +2887,8 @@ func _xr_let_go(i: int, palm: Vector3) -> void:
 	if is_instance_valid(held.node): held.node.queue_free()
 	XRRig.pulse(i, 0.3, 0.03)
 	match String(held.kind):
+		"wheel":
+			if wheel_rest != null: wheel_rest.visible = true
 		"turner":
 			if turner_stand != null: turner_stand.visible = true
 			if held.on != null and ctrls.oven.drag != null: ctrls.oven._up(held.on.at)
@@ -2829,6 +2961,7 @@ func _xr_curls(i: int, h: Dictionary) -> Array:
 ## hand model on the controller
 func _xr_tip(i: int, h: Dictionary, o: Transform3D) -> Vector3:
 	if xr_held[i] != null and xr_held[i].kind == "ladle": return _ladle_bowl(i)      # (the ladle's bowl is what touches)
+	if xr_held[i] != null and xr_held[i].kind == "wheel": return _wheel_contact(i)   # (and the wheel's rim)
 	if h.has("tip"): return o * (h.tip as Vector3)
 	if xr_hands[i] is VRHand: return xr_hands[i].tip("Index")
 	var aim: Transform3D = o * (h.aim as Transform3D)
@@ -2963,6 +3096,7 @@ func _xr_release(i: int) -> void:
 	if xr_held[i] != null and xr_held[i].kind == "peel":
 		if peel_stand != null: peel_stand.visible = true
 		peel_carry = null
+	if xr_held[i] != null and xr_held[i].kind == "wheel" and wheel_rest != null: wheel_rest.visible = true
 	if xr_held[i] != null and xr_held[i].kind == "turner":
 		if turner_stand != null: turner_stand.visible = true
 		if xr_held[i].on != null and ctrls.oven.drag != null: ctrls.oven._up(xr_held[i].on.at)

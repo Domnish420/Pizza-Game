@@ -152,6 +152,9 @@ func _page_home() -> void:
 	page.add_child(g)
 	var hero = Kit.card(G.date_text())
 	hero[1].add_child(Kit.label(v.desc, 16, Kit.MUTED, true))
+	hero[1].add_child(Kit.label("Today: " + Weather.line(), 16, Kit.CHEESE, true))
+	var fc: Array = Weather.forecast(3)
+	hero[1].add_child(Kit.label("Forecast: " + "  ·  ".join(fc.map(func(f): return "%s %s" % [Data.DAY_NAME[G.weekday(f[0])].left(3), Weather.KINDS[Weather.kind(f[0])].name.to_lower()] + (" (%s)" % Weather.event(f[0]).name if not Weather.event(f[0]).is_empty() else ""))), 14, Kit.MUTED, true))
 	var st := ["About %d customers today" % c.total, G.tier("oven").n, "%d staff, %s a day" % [G.s.staff.size(), Kit.money(G.wages())],
 		"%s %s" % ["Pitch fee" if G.pitch() != null else v.rentName, Kit.money(G.rent())], "Gas & electric %s" % Kit.money(G.utilities())]
 	if c.tables > 0: st.append("%d tables" % c.tables)
@@ -189,6 +192,7 @@ func _page_home() -> void:
 			lines.append(["warn" if Stock.have("box") >= 1 else "bad", ("Only %d pizza boxes folded for about %d takeaways. Fold some before you open (Jobs)." % [Stock.folded(), Stock.boxes_needed()]) if Stock.have("box") >= 1 else "No pizza boxes left. Order some."])
 		if G.s.dock.size() > 0: lines.append(["bad", "%d deliver%s waiting at the back door to be put away." % [G.s.dock.size(), "y" if G.s.dock.size() == 1 else "ies"]])
 		for o in Day.pending(): lines.append(["info", "%s due at about %s%s." % [Data.SUP[o.sup].name, Data.hhmm(o.eta), " (during service)" if o.eta >= Day.open_time() else ""]])
+	if G.s.phase == "evening": lines.append(["info", "Tomorrow: %s." % Weather.line(G.s.day + 1)])
 	var plan := G.dough_plan()
 	for sty in plan:
 		if plan[sty] > 0:

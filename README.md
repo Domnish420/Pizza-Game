@@ -162,7 +162,9 @@ controllers:
   slides off onto the cutting board. The turning peel (if you have one), leaning right of the mouth: slide its blade
   under a pizza's edge on the deck and that side lifts; push it forward and the pizza turns away from that side, pull
   it back and it turns the other way; lift it away to set it down. Slide it on in under the middle and raise it and
-  the pizza is up at the dome (the top finishes, the base stops) as high as you hold it; lower it to set it down.
+  the pizza is up at the dome (the top finishes, the base stops) as high as you hold it; lower it to set it down. The
+  pizza wheel lies behind the cutting board: roll it across the pizza and lift it, and that is a cut (the wheel turns
+  as it rolls, and you feel it).
   Anything else you can tap (a ticket, the pass, the bin, the clock) answers to a grab as to a tap
 - pinch (or pull the trigger) at something out of reach: a pan on the rail (that hand takes what is in it), a
   ticket, a customer, the pass, the clock. A thin beam shows what the hand points at
@@ -344,6 +346,13 @@ and invoices are paid when they fall due.
   orders for you, but not when the kitchen is swamped. Pause it on the Front page or from the service screen.
 - **Menus.** 14 menus, each run for 14 days and booked in advance.
 - **The van** trades at a different pitch each day: high street, business park, farmers' market, taproom, seafront.
+- **Weather and what is on in town** (`scripts/weather.gd`). Each day has its weather (sunny, cloudy, rain, a storm, a
+  heatwave in summer, a cold snap or snow in winter; it comes in spells) and now and then something on: a market day,
+  the big match on TV, a street festival, roadworks outside, a bank holiday, a rival's half-price offer. Rain keeps
+  people off the street and has them order in, a heatwave sells cold drinks, a market day fills the street. It is
+  fixed by the game's seed, so the phone shows today's and a three-day forecast to make dough for (in the evening,
+  tomorrow's); the first week is always fair and quiet. In the 3D kitchen rain falls outside the hatch (and drums on
+  the van's roof) and snow drifts down.
 - **Staff.** Pizzaioli (portion more accurately as they train, and prep when there is no prep cook), prep cook (checks
   in deliveries, does the prep, preps mid-shift, makes the dough), oven tender, kitchen porter (puts deliveries away,
   keeps the kitchen clean, resets traps), head chef, counter staff, servers (and clean the dining room), drivers,
@@ -401,6 +410,7 @@ and invoices are paid when they fall due.
 | `scripts/story.gd` | The career: the employer, the crew, shift reviews, promotions, going solo (autoload `Story`) |
 | `tools/models/` | The Blender scripts that generate every 3D model into `assets/models/` (see `tools/models/README.md`) |
 | `scripts/tutor.gd` | The training days before the first pizzaiolo and first senior shift: Marco's steps, the marker, put the game back after (autoload `Tutor`) |
+| `scripts/weather.gd` | Each day's weather and what is on in town, from the game's seed: how many walk in, order in and buy drinks; the forecast (`Weather`) |
 | `scripts/equip.gd` | Utensils and small equipment: what you own, what each one does, what you need, KitBox orders and parcels (autoload `Equip`) |
 | `scripts/shop_page.gd` | The KitBox catering-supplies website |
 | `scripts/trap_task.gd`, `fold_task.gd` | Laying traps on the floor plan, folding boxes by hand |
