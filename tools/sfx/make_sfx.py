@@ -259,6 +259,76 @@ def fire():
     return norm(x, -6)
 
 
+def pickup():
+    """the handset lifted off the wall phone: a plastic clack and the hook switch clicking up"""
+    x = silence(0.22)
+    place(x, mix(tone(260, 0.1, 0.025, partials=((1, 1), (2.7, 0.4))), 0.8 * burst(0.04, 700, 5200, 0.008)), 0.0)
+    place(x, mix(tone(1900, 0.04, 0.008), 0.5 * burst(0.02, 2500, 7000, 0.003)), 0.07, 0.45)
+    return norm(fade(x), -9)
+
+
+def hangup():
+    """the handset put back in its cradle: a heavier clunk, the hook switch going down, and the bell inside just
+    touched"""
+    x = silence(0.5)
+    place(x, mix(tone(150, 0.16, 0.04, partials=((1, 1), (2.3, 0.5))), 0.9 * burst(0.05, 300, 4000, 0.012)), 0.0)
+    place(x, mix(tone(1700, 0.03, 0.006), 0.4 * burst(0.02, 2500, 7000, 0.003)), 0.03, 0.4)
+    place(x, tone(1480, 0.42, 0.14, partials=((1, 1), (2.76, 0.25))), 0.02, 0.07)
+    return norm(fade(x), -8)
+
+
+def _phone_band(x, lo=300.0, hi=3400.0):
+    """only what a telephone line carries (done round the whole sound, so a loop stays a loop)"""
+    spec = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    spec *= 1.0 / (1.0 + (lo / np.maximum(f, 1.0)) ** 4) / (1.0 + (f / hi) ** 6)
+    return np.fft.irfft(spec, len(x))
+
+
+def voice():
+    """the caller on the line, heard in the handset: a voice you cannot quite make out (syllables of a buzzing voice
+    through moving vowels), down a telephone line with its faint hiss; seamless"""
+    d = 6.0
+    n = int(d * SR)
+    x = np.zeros(n)
+    vowels = ((700, 1200), (400, 2000), (300, 2300), (550, 900), (500, 1600), (650, 1700))
+    at = 0.25
+    while at < d - 0.6:
+        for k in range(int(rng.integers(3, 8))):
+            dur = rng.uniform(0.1, 0.22)
+            if at + dur > d - 0.25: break
+            m = int(dur * SR)
+            t = np.arange(m) / SR
+            f0 = rng.uniform(175, 215) * (1.0 + 0.12 * np.sin(np.pi * t / dur) * rng.uniform(-1, 1))
+            ph = 2 * np.pi * np.cumsum(f0) / SR
+            a, b = vowels[int(rng.integers(len(vowels)))], vowels[int(rng.integers(len(vowels)))]
+            syl = np.zeros(m)
+            for h in range(1, 20):
+                fh = h * f0.mean()
+                if fh > 3600: break
+                f1 = a[0] + (b[0] - a[0]) * t / dur
+                f2 = a[1] + (b[1] - a[1]) * t / dur
+                g = np.exp(-((fh - f1) / 160.0) ** 2) + 0.6 * np.exp(-((fh - f2) / 220.0) ** 2) + 0.05
+                syl += g * np.sin(ph * h) / h ** 0.3
+            syl *= env(m, 0.02, dur * 0.35, dur * 0.4)
+            syl[-int(0.012 * SR):] *= np.linspace(1, 0, int(0.012 * SR))
+            place(x, syl, at, rng.uniform(0.6, 1.0))
+            at += dur + rng.uniform(0.01, 0.06)
+        at += rng.uniform(0.35, 0.7)                             # a breath between phrases
+    x /= np.abs(x).max() + 1e-9
+    x += 0.06 * shaped_noise(d, 300, 3400, seamless=True)        # the line
+    return norm(_phone_band(x), -9)
+
+
+def dialtone():
+    """the dial tone, when you lift the handset with nobody on the line (two steady tones: whole cycles, so seamless)"""
+    d = 4.0
+    t = np.arange(int(d * SR)) / SR
+    x = _phone_band(np.sin(2 * np.pi * 350 * t) + np.sin(2 * np.pi * 440 * t))
+    k = int(np.argmin(np.abs(x - np.roll(x, 1)) + np.abs(x)))   # (start where it steps least, as the rain does)
+    return norm(np.roll(x, -k), -15)
+
+
 def murmur():
     """the dining room: voices you cannot make out, and now and then a fork on a plate"""
     d = 8.0
@@ -301,8 +371,8 @@ def rain():
 
 
 SOUNDS = {f.__name__: f for f in (tap, ding, bell, cash, bad, up, punch, plop, scoop, sprinkle, slap, peel, cut, log, ring,
-                                  knock, app, ticket, fire, murmur, room, rain)}
-LOOPS = ("fire", "murmur", "room", "rain")
+                                  knock, app, ticket, pickup, hangup, fire, murmur, room, rain, voice, dialtone)}
+LOOPS = ("fire", "murmur", "room", "rain", "voice", "dialtone")
 
 
 def write(name, x):

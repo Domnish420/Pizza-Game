@@ -1020,6 +1020,7 @@ func _back_of_house() -> void:
 	wall_phone = _prop("wallphone", PHONE_AT, _mk_wallphone)
 	wall_phone.rotation_degrees.y = -90.0
 	_tappable(wall_phone, Vector3(0.2, 0.26, 0.12), Vector3(0, 0, 0.05), {"kind": "phone"})
+	_setup_handset()
 	app_tablet = _prop("apptablet", TABLET_AT, _mk_apptablet)
 	app_tablet.rotation_degrees.y = -90.0
 	_tappable(app_tablet, Vector3(0.27, 0.2, 0.06), Vector3(0, 0, 0.02), {"kind": "tablet"})
@@ -1107,7 +1108,244 @@ func _mk_pigeonholes(r: Node3D) -> void:
 
 func _mk_wallphone(r: Node3D) -> void:
 	_box(Vector3(0.17, 0.21, 0.05), Vector3(0, 0, 0.025), Color("f1e6cf"), r)
-	_box(Vector3(0.05, 0.2, 0.04), Vector3(-0.04, 0, 0.07), Color("e0533a"), r)
+	var hs := Node3D.new()
+	hs.name = "handset"
+	hs.position = Vector3(-0.04, 0, 0.078)
+	r.add_child(hs)
+	_box(Vector3(0.05, 0.2, 0.04), Vector3(0, 0, -0.008), Color("e0533a"), hs)
+
+# ---------- the wall telephone's handset ----------
+## The handset lifts off the wall phone. In a headset you take it in your fist (grip) and hold it to your ear; on a
+## screen a tap lifts it to your ear (and a tap on it, or the phone, puts it back). Lifted while the phone rings, you
+## have answered: the caller talks while it is at your ear (in a headset the call waits while it is not), and once
+## they have ordered you put it back (on a screen it goes back by itself). Put back before they have finished, they
+## are gone. Let go of it away from the phone and it drops, off the hook, onto the trays under the phone (the caller
+## waits). Nobody calling, it is the dial tone. Its
+## coiled cord is drawn from the socket under the phone to the jack under the mouthpiece.
+const HS_SOCKET := Vector3(-0.04, -0.112, 0.03)      # the cord's socket (the model's: in the phone's space)
+const HS_JACK := Vector3(0, -0.104, 0)                # and its jack (in the handset's)
+const HS_EAR := 0.3                                   # this near your head (metres), the handset is at your ear
+const HS_HOOK := 0.3                                  # let go this near its cradle, it goes back on the hook
+# dropped anywhere else, it lies on the dough trays under the phone (their top 1.11 m up), the earpiece toward you
+const HS_DOWN := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)), Vector3(0.02, -0.37, 0.15))
+var handset: Node3D = null
+var hs_rest := Transform3D()          # its place in the cradle (in its parent's space)
+var hs_state := "cradle"              # cradle / hand (a headset's) / ear (on a screen) / down (dropped, off the hook) / back (going back)
+var hs_hand := -1                     # the hand holding it (in a headset)
+var hs_t := 0.0                       # seconds since it went into this state
+var hs_from := Transform3D()          # where it was then
+var hs_call := false                  # lifting it answered a call
+var hs_cord: MeshInstance3D = null
+var hs_cord_at := []                  # the ends the cord was last drawn between (in the phone's space)
+
+func _setup_handset() -> void:
+	handset = wall_phone.find_child("handset", true, false) as Node3D
+	if handset == null: return
+	hs_rest = handset.transform
+	_tappable(handset, Vector3(0.07, 0.22, 0.07), Vector3.ZERO, {"kind": "phone"})
+	hs_cord = MeshInstance3D.new()
+	hs_cord.name = "Cord"
+	var cm := _mat(TOMATO_COL, 0.5)
+	cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hs_cord.material_override = cm
+	wall_phone.add_child(hs_cord)
+	Art.places["ring"] = wall_phone
+	for snd in ["pickup", "hangup", "voice", "dialtone"]: Art.places[snd] = handset
+
+## true while the handset is off the hook
+func hs_lifted() -> bool:
+	return hs_state in ["hand", "ear", "down"]
+
+## a tap on the phone (or the handset): on a screen it lifts the handset to your ear or puts it back; in a headset you
+## take the handset in your hand instead
+func _tap_phone() -> void:
+	if XRRig.active:
+		if not hs_lifted(): Kit.main.toast("Take the handset off the phone to answer (grip)")
+		return
+	if hs_state == "ear": _hs_hang_up()
+	else: _hs_lift(-1)
+
+## lift the handset: into hand i in a headset, to your ear on a screen (i -1). Ringing, you have answered; busy with
+## something else, you cannot (false)
+func _hs_lift(i: int) -> bool:
+	if svc != null and not svc.busy.is_empty() and not svc.on_call():
+		svc.is_free()                                  # (says what you are doing)
+		return false
+	hs_from = handset.global_transform
+	hs_t = 0.0
+	hs_state = "ear" if i < 0 else "hand"
+	hs_hand = i
+	Art.sfx("pickup")
+	if i >= 0: XRRig.pulse(i, 0.5, 0.05)
+	else: Art.buzz(30)
+	hs_call = false
+	if svc != null and svc.on_call(): hs_call = true
+	elif svc != null and svc.phones.size() > 0:
+		svc.answer_phone()
+		hs_call = svc.on_call()
+	if not hs_call and i < 0: Kit.main.toast("Just the dial tone: nobody is calling")
+	return true
+
+## in a headset: hand i takes the handset (off the hook, from your other hand, or where it was dropped)
+func _hs_take(i: int) -> void:
+	if hs_state == "hand" and hs_hand == i: return
+	if hs_state == "hand" and hs_hand >= 0: xr_held[hs_hand] = null
+	elif hs_state != "down" and not _hs_lift(i): return
+	XRRig.pulse(i, 0.4, 0.04)
+	hs_from = handset.global_transform
+	hs_t = 0.0
+	hs_state = "hand"
+	hs_hand = i
+	xr_held[i] = {"kind": "handset", "node": null}
+
+## let go of in a headset: by its cradle it goes back on the hook (hanging up); anywhere else it drops, off the hook
+func _hs_let_go() -> void:
+	var rest: Transform3D = (handset.get_parent() as Node3D).global_transform * hs_rest
+	if handset.global_position.distance_to(rest.origin) < HS_HOOK: _hs_hang_up()
+	else: _hs_drop()
+
+func _hs_drop() -> void:
+	hs_from = handset.global_transform
+	hs_t = 0.0
+	hs_state = "down"
+	hs_hand = -1
+
+## put the handset back on the hook: a call not finished is a caller lost
+func _hs_hang_up() -> void:
+	if svc != null and svc.on_call(): svc.hang_up()
+	hs_from = handset.global_transform
+	hs_t = 0.0
+	hs_state = "back"
+	hs_hand = -1
+	hs_call = false
+
+## the handset in hand i's fist (worked out in the controller's grip frame, as the peel is): the grip through your fist,
+## the earpiece up by your thumb, its holes toward your head
+func _hs_in_hand(i: int) -> Transform3D:
+	var vh := _vr_hand(i)
+	var grip: Transform3D
+	if vh != null:
+		grip = vh.global_transform * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(90.0 if i == 1 else -90.0)), Vector3.ZERO).affine_inverse()
+	else:
+		var h: Dictionary = XRRig.hand(i)
+		grip = xr_origin() * (h.get("palm", h.get("aim", Transform3D())) as Transform3D)
+	var b := Basis(Vector3(0, -1, 0), Vector3(0, 0, -1), Vector3(1, 0, 0)) if i == 0 else Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0))
+	return grip * Transform3D(b, Vector3.ZERO)
+
+## where your head is in the kitchen
+func _head_at() -> Vector3:
+	return (xr_origin() * XRRig.head()).origin if XRRig.active else cam.global_position
+
+## (on a screen) the handset at your ear: low in the corner of your view, the earpiece up and back toward your ear
+func _hs_at_ear() -> Transform3D:
+	var y := Vector3(0.25, 0.8, 0.55).normalized()
+	var z := (Vector3.RIGHT - y * y.x).normalized()
+	return cam.global_transform * Transform3D(Basis(y.cross(z), y, z), Vector3(0.23, -0.14, -0.27))
+
+## each frame: the handset where it is (in the cradle, in your hand, at your ear, dropped, going back), its cord,
+## the voice on the line (or the dial tone), and whether the caller is waiting for you to listen
+func _handset(dt: float) -> void:
+	if handset == null or not is_instance_valid(handset): return
+	hs_t += dt
+	var on_call: bool = svc != null and svc.on_call()
+	match hs_state:
+		"hand":
+			if not XRRig.active or hs_hand < 0 or xr_held[hs_hand] == null or xr_held[hs_hand].kind != "handset": _hs_drop()
+			else: handset.global_transform = hs_from.interpolate_with(_hs_in_hand(hs_hand), smoothstep(0.0, 0.12, hs_t))
+		"ear":
+			handset.global_transform = hs_from.interpolate_with(_hs_at_ear(), smoothstep(0.0, 0.3, hs_t))
+			# the call over (they have ordered, or it was the dial tone), it goes back by itself
+			if (hs_call and not on_call and hs_t > 0.4) or (not hs_call and hs_t > 2.0): _hs_hang_up()
+		"down":
+			# dropped: it falls onto the dough trays under the phone and lies there on its side, off the hook
+			handset.global_transform = hs_from.interpolate_with(wall_phone.global_transform * HS_DOWN, smoothstep(0.0, 0.3, hs_t))
+			if hs_t >= 0.3 and hs_t - dt < 0.3: Art.sfx("pickup")              # (it clatters down)
+		"back":
+			var k := smoothstep(0.0, 0.25, hs_t)
+			handset.global_transform = hs_from.interpolate_with(handset.get_parent().global_transform * hs_rest, k)
+			if hs_t >= 0.25:
+				handset.transform = hs_rest
+				hs_state = "cradle"
+				Art.sfx("hangup")
+				Art.buzz(40)
+	_hs_cord()
+	var off := hs_lifted()
+	var near := XRRig.active and hs_state == "hand" and handset.global_position.distance_to(_head_at()) < HS_EAR
+	if svc != null: svc.ear_away = on_call and XRRig.active and off and not near
+	Art.loop("voice", (0.0 if not (off and on_call) else (1.0 if near else 0.6 if XRRig.active else 0.7)), dt)
+	Art.loop("dialtone", 0.45 if off and not on_call else 0.0, dt)
+
+## the coiled cord from the socket to the handset's jack (drawn again only when the handset has moved): a curve that
+## hangs between them (less as it is pulled straight) with the coil wound round it, thinner as it stretches
+func _hs_cord() -> void:
+	var a := HS_SOCKET
+	var inv := wall_phone.global_transform.affine_inverse()
+	var b: Vector3 = inv * (handset.global_transform * HS_JACK)
+	var bd: Vector3 = (inv.basis * (handset.global_transform.basis * Vector3.DOWN)).normalized()
+	if hs_cord_at.size() == 2 and (hs_cord_at[0] as Vector3).distance_to(b) < 0.002 and (hs_cord_at[1] as Vector3).distance_to(bd) < 0.02: return
+	hs_cord_at = [b, bd]
+	var down: Vector3 = (inv.basis * Vector3.DOWN).normalized()
+	var d := a.distance_to(b)
+	var sag := clampf((1.1 - d) * 0.3, 0.03, 0.3)
+	var p1 := a + down * (0.05 + sag)
+	var p2 := b + bd * 0.05 + down * sag
+	# the curve, then the coil round it at even steps along it
+	var path := PackedVector3Array()
+	for k in 41:
+		var t := k / 40.0
+		var u := 1.0 - t
+		path.append(a * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + b * t * t * t)
+	var lens := [0.0]
+	for k in range(1, path.size()): lens.append(lens[k - 1] + path[k].distance_to(path[k - 1]))
+	var total: float = lens[-1]
+	var coils := 26
+	var rc := 0.0075 * clampf(0.8 / maxf(total, 0.01), 0.35, 1.0)
+	var n := coils * 8
+	var pts := PackedVector3Array()
+	var seg := 0
+	var nrm := Vector3.ZERO
+	for k in n + 1:
+		var s := total * k / n
+		while seg < path.size() - 2 and lens[seg + 1] < s: seg += 1
+		var f: float = (s - lens[seg]) / maxf(lens[seg + 1] - lens[seg], 1e-6)
+		var c: Vector3 = path[seg].lerp(path[seg + 1], f)
+		var tg: Vector3 = (path[seg + 1] - path[seg]).normalized()
+		if k == 0: nrm = tg.cross(Vector3.RIGHT if absf(tg.x) < 0.9 else Vector3.UP).normalized()
+		else: nrm = (nrm - tg * nrm.dot(tg)).normalized()          # (carried along the curve, so the coil does not twist)
+		var bn := tg.cross(nrm)
+		var ends := minf(smoothstep(0.0, 0.04, float(k) / n), smoothstep(0.0, 0.04, 1.0 - float(k) / n))
+		var th := TAU * coils * k / n
+		pts.append(c + (nrm * cos(th) + bn * sin(th)) * rc * ends)
+	hs_cord.mesh = _tube(pts, 0.0022)
+
+## a thin tube along points (4 sides, smooth)
+func _tube(pts: PackedVector3Array, r: float) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var nrm := Vector3.ZERO
+	for k in pts.size():
+		var tg: Vector3 = (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
+		if k == 0: nrm = tg.cross(Vector3.UP if absf(tg.y) < 0.9 else Vector3.RIGHT).normalized()
+		else: nrm = (nrm - tg * nrm.dot(tg)).normalized()
+		var bn := tg.cross(nrm)
+		for j in 4:
+			var o := nrm * cos(j * TAU / 4.0) + bn * sin(j * TAU / 4.0)
+			verts.append(pts[k] + o * r)
+			norms.append(o)
+		if k > 0:
+			for j in 4:
+				var a0 := (k - 1) * 4 + j
+				var a1 := (k - 1) * 4 + (j + 1) % 4
+				idx.append_array([a0, a0 + 4, a1, a1, a0 + 4, a1 + 4])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 func _mk_apptablet(r: Node3D) -> void:
 	_box(Vector3(0.26, 0.18, 0.012), Vector3(0, 0, 0.012), Color("33383b"), r)
@@ -1408,6 +1646,7 @@ func _process(dt: float) -> void:
 	_sync_dough()
 	_sync_hands(dt)
 	if XRRig.active: _xr(dt)
+	_handset(dt)
 	if not staff.is_empty(): _animate_staff(dt)
 	job_t -= dt
 	if job_t <= 0.0:
@@ -2606,6 +2845,9 @@ func _xr_take(i: int, palm: Vector3) -> void:
 		"wheel":
 			if svc == null or (xr_held[1 - i] != null and xr_held[1 - i].kind == "wheel"): return
 			_xr_hold_wheel(i)
+		"phone":
+			if handset != null: _hs_take(i)
+			else: _tap(act)
 		_:
 			_tap(act)
 			# paperwork taken out of the rack (or off its hook) comes out in the hand that took it
@@ -2972,6 +3214,8 @@ func _xr_let_go(i: int, palm: Vector3) -> void:
 				Art.sfx("log")
 		"flour":
 			if svc != null and _bench_under(palm) != null: svc.dust()
+		"handset":
+			_hs_let_go()
 
 ## the point on the dough (bench units, its middle at 0,0) straight under a point in the kitchen, if it is over the bench
 func _bench_under(at: Vector3):
@@ -3148,12 +3392,16 @@ func _xr_buttons(i: int, h: Dictionary) -> void:
 		var key := "%s%d" % [b, i]
 		if on and not xr_btn.get(key, false):
 			if b == "by" and svc != null and svc.tool != "" and svc.tool_hand == i: svc.put_down()
+			elif b == "by" and svc != null and svc.on_call(): Kit.main.toast("Put the handset back on the phone to hang up")
 			elif b == "by" and svc != null and not svc.busy.is_empty(): svc.stop_busy()        # (stop what you were doing)
 			elif b == "menu": face(cur_view())
 		xr_btn[key] = on
 
 ## a hand gone (out of sight, the controller put down): what it was doing ends
 func _xr_release(i: int) -> void:
+	if xr_held[i] != null and xr_held[i].kind == "handset":
+		xr_held[i] = null
+		if hs_hand == i: _hs_drop()                   # (it drops, off the hook)
 	if xr_held[i] != null and xr_held[i].kind == "peel":
 		if peel_stand != null: peel_stand.visible = true
 		peel_carry = null
@@ -3216,6 +3464,9 @@ func _hand(index: int, at) -> void:
 	hands[i].target = at
 
 func _tap(act: Dictionary) -> void:
+	if act.kind == "phone" and handset != null:
+		_tap_phone()
+		return
 	if act.get("job", "") == "open":
 		Art.sfx("punch")                  # the time card in the clock: ka-chunk
 		Art.buzz(40)

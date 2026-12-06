@@ -255,6 +255,81 @@ func run() -> void:
 	await right_at(w.head.global_position + Vector3(-0.2, -0.3, 0.2), 0.0)
 	check(w.xr_held[0] == null and w.wheel_rest.visible, "let go and it lies back down", w.wheel_rest.visible)
 
+	# the wall telephone: it rings; the grip at its handset takes it off the hook and you have answered; the caller talks
+	# only while it is at your ear (away from it, the call waits); let go away from the phone it drops onto the trays
+	# below, off the hook; put back on the hook before they have finished, they are gone; heard out, they have ordered
+	var hs: Node3D = w.handset
+	check(hs != null and w.hs_state == "cradle" and w.hs_cord.mesh != null, "the wall phone's handset sits in its cradle, its cord hanging", w.hs_state)
+	var cradle: Vector3 = hs.global_position
+	var ear: Vector3 = w._head_at() + w.cam.global_transform.basis.x * 0.1
+	var lost0: int = svc.r.lost
+	svc.phones.append({"n": 2, "until": svc.t + 60.0})
+	await right_at(cradle, 0.0)
+	await right_at(cradle, 1.0)
+	await frames(10)
+	check(w.hs_state == "hand" and w.xr_held[0] != null and w.xr_held[0].kind == "handset" and svc.on_call() and svc.phones.is_empty(),
+		"the grip at the ringing phone's handset: it is in your hand and you have answered", [w.hs_state, svc.on_call(), svc.phones.size()])
+	check(hs.global_position.distance_to(w._hs_in_hand(0).origin) < 0.01, "it is in your fist", hs.global_position.distance_to(w._hs_in_hand(0).origin))
+	check(svc.ear_away and svc.room_text().contains("to your ear"), "held away from your head, the caller waits for you to listen", svc.room_text())
+	var left0: float = svc.busy.left
+	svc.step(0.5)
+	check(is_equal_approx(svc.busy.left, left0), "and the call does not go on", [left0, svc.busy.left])
+	await right_at(ear, 1.0)
+	await frames(20)
+	check(not svc.ear_away and hs.global_position.distance_to(w._head_at()) < w.HS_EAR, "held to your ear, you are listening", hs.global_position.distance_to(w._head_at()))
+	svc.step(0.5)
+	check(svc.busy.left < left0, "and the call goes on", [left0, svc.busy.left])
+	var A = root.get_node("Art")
+	var vo = A._loops3.get("voice")
+	check(vo is AudioStreamPlayer3D and vo.playing and vo.global_position.distance_to(hs.global_position) < 0.05, "the caller's voice comes from the handset", vo)
+	var cab: AABB = w.hs_cord.mesh.get_aabb().grow(0.03)
+	check(cab.has_point(w.HS_SOCKET) and cab.has_point(w.wall_phone.global_transform.affine_inverse() * (hs.global_transform * w.HS_JACK)),
+		"its coiled cord runs from the phone to your hand", cab)
+	await right_at(ear, 0.0)
+	await frames(40)
+	check(w.hs_state == "down" and w.xr_held[0] == null and svc.on_call() and svc.ear_away and absf(hs.global_position.y - 1.13) < 0.02,
+		"let go away from the phone, it drops onto the trays below it, off the hook, the caller waiting", [w.hs_state, svc.on_call(), hs.global_position])
+	var head0: Transform3D = XR.test.head
+	await right_at(w.head.global_position + Vector3(-0.3, -0.7, 0.1), 0.0)
+	for k in 12:                                          # (stepped up to the phone, looking at it)
+		var eye: Vector3 = w.PHONE_AT + Vector3(-0.55, 0.05, 0.1)
+		var o_inv: Transform3D = w.xr_origin().affine_inverse()
+		XR.test.head = Transform3D(Basis.looking_at(o_inv.basis * (w.PHONE_AT + Vector3(0, -0.18, 0) - eye), Vector3.UP), o_inv * eye)
+		await process_frame
+	await shot("phone-dropped")
+	XR.test.head = head0
+	await frames(4)
+	var dg: Vector3 = hs.global_position
+	await right_at(dg, 0.0)
+	await right_at(dg, 1.0)
+	await frames(10)
+	check(w.hs_state == "hand" and svc.on_call(), "the grip at it where it lies: back in your hand, still on the call", w.hs_state)
+	await right_at(cradle, 1.0)
+	await frames(10)
+	await right_at(cradle, 0.0)
+	await frames(30)
+	check(w.hs_state == "cradle" and not svc.on_call() and svc.r.missed == 1 and svc.r.lost == lost0 + 2 and hs.transform.is_equal_approx(w.hs_rest),
+		"put back on the hook before they had finished: hung up on, they are gone", [w.hs_state, svc.r.missed, svc.r.lost - lost0])
+	svc.phones.append({"n": 1, "until": svc.t + 60.0})
+	var p0: int = svc.parties.filter(func(p): return p.get("phone", false)).size()
+	await right_at(cradle, 1.0)
+	await frames(4)
+	await right_at(ear, 1.0)
+	await frames(10)
+	for k in 200:
+		if not svc.on_call(): break
+		svc.step(0.1)
+		await process_frame
+	await frames(20)
+	var dtl = A._loops3.get("dialtone")
+	check(not svc.on_call() and svc.parties.filter(func(p): return p.get("phone", false)).size() == p0 + 1 and dtl is AudioStreamPlayer3D and dtl.playing,
+		"held to your ear until they have finished: they have ordered, and then it is the dial tone", [svc.on_call(), p0, dtl])
+	await right_at(cradle, 1.0)
+	await frames(10)
+	await right_at(cradle, 0.0)
+	await frames(30)
+	check(w.hs_state == "cradle" and svc.r.missed == 1, "put back after, it is just hung up", [w.hs_state, svc.r.missed])
+
 	# a tracked hand's fist grabs too
 	var palm := Transform3D(Basis.looking_at(Vector3(0, -0.3, -1), Vector3.UP), pan.global_position)
 	var o: Transform3D = w.xr_origin().affine_inverse()

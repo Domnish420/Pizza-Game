@@ -99,6 +99,8 @@ var busy_panel: PanelContainer
 var busy_wrap: CenterContainer
 var busy_lbl: Label
 var busy_bar: ProgressBar
+var busy_stop: Button
+var ear_away := false             # (3D, in a headset) on a call with the handset away from your ear: the caller waits
 var pal_btns := []               # [[Button, ingredient id]]
 
 func _ready() -> void:
@@ -270,7 +272,8 @@ func _build_2d_body() -> void:
 	bv.add_child(busy_lbl)
 	busy_bar = Kit.bar(0, Kit.CHEESE, 14)
 	bv.add_child(busy_bar)
-	bv.add_child(Kit.button("Stop and leave it", stop_busy, "ghost", 18))
+	busy_stop = Kit.button("Stop and leave it", stop_busy, "ghost", 18)
+	bv.add_child(busy_stop)
 	busy_panel.add_child(bv)
 	busy_wrap.add_child(busy_panel)
 	stack.add_child(busy_wrap)
@@ -424,7 +427,8 @@ func _build_fp_body() -> void:
 	bv.add_child(busy_lbl)
 	busy_bar = Kit.bar(0, Kit.CHEESE, 14)
 	bv.add_child(busy_bar)
-	bv.add_child(Kit.button("Stop and leave it", stop_busy, "ghost", 18))
+	busy_stop = Kit.button("Stop and leave it", stop_busy, "ghost", 18)
+	bv.add_child(busy_stop)
 	busy_panel.add_child(bv)
 	busy_wrap.add_child(busy_panel)
 	stack.add_child(busy_wrap)
@@ -452,7 +456,9 @@ func _no_screen(stack: Control) -> void:
 func room_text() -> String:
 	var out := []
 	if pop_t > 0.0 and pop_say != "": out.append(pop_say)
-	if not busy.is_empty(): out.append("%s (%d s left; B or Y stops)" % [busy.label, ceil(busy.left)])
+	if on_call() and ear_away: out.append("On the phone: hold the handset to your ear, the caller is talking")
+	elif on_call(): out.append("%s (%d s left; put the handset back to hang up)" % [busy.label, ceil(busy.left)])
+	elif not busy.is_empty(): out.append("%s (%d s left; B or Y stops)" % [busy.label, ceil(busy.left)])
 	return "\n\n".join(out)
 
 ## the clock, in minutes after midnight
@@ -1181,7 +1187,25 @@ func _app_rate(by: float) -> void:
 func answer_phone() -> void:
 	if phones.is_empty() or not is_free(): return
 	var ph: Dictionary = phones.pop_front()
-	start_busy("On the phone taking an order", 1.0, func(frac): _phone_order(ph))
+	start_busy("On the phone taking an order", 1.0, func(frac): _phone_done(ph, frac))
+	busy.phone = true
+
+## true while you are on the phone to a caller
+func on_call() -> bool:
+	return busy.get("phone", false)
+
+## put the phone down on a caller (the handset back on the hook, or the Hang up button)
+func hang_up() -> void:
+	if on_call(): stop_busy()
+
+## the call over: heard out, they have ordered; hung up on before they finished, they go elsewhere
+func _phone_done(ph: Dictionary, frac: float) -> void:
+	if frac >= 0.999:
+		_phone_order(ph)
+		return
+	r.lost += ph.n
+	r.missed += 1
+	if not done: Kit.main.toast("You hung up before they had finished ordering: they will go elsewhere", true)
 
 ## an order taken over the phone: they come to collect it in about 20 minutes
 func _phone_order(ph: Dictionary) -> void:
@@ -1319,7 +1343,7 @@ func step(dt: float) -> void:
 	var G := Game
 	t += dt
 	var now := minute()
-	if not busy.is_empty():
+	if not busy.is_empty() and not (ear_away and on_call()):         # (a caller talks only while you are listening)
 		busy.left -= dt
 		if busy.left <= 0:
 			var fn: Callable = busy.fn
@@ -2122,6 +2146,7 @@ func _refresh() -> void:
 	busy_wrap.visible = not busy.is_empty() and (view != "front" or fp_mode)
 	if not busy.is_empty():
 		busy_lbl.text = busy.label + "\n%d s left" % ceil(busy.left)
+		busy_stop.text = "Hang up" if on_call() else "Stop and leave it"
 		busy_bar.value = 1.0 - busy.left / max(busy.total, 0.001)
 	for row in info_rows:
 		if not is_instance_valid(row[0]): continue

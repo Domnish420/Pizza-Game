@@ -11,6 +11,8 @@ const PAPER_NAMES := {"home": "The diary", "jobs": "Checklist", "suppliers": "Or
 const TABS := [["home", "Today"], ["jobs", "Jobs"], ["suppliers", "Suppliers"], ["kit", "KitBox"], ["stores", "Stores"], ["dough", "Dough"], ["menu", "Menu"],
 	["boh", "Kitchen"], ["foh", "Front"], ["staff", "Staff"], ["property", "Property"]]
 var tab := "home"
+var phone := false                 # on the in-game phone (KitchenScreen): a home screen of apps ("apps") instead of the tabs
+var apps := {}                     # (the home screen) tab -> its PhoneApp
 var top: HBoxContainer
 var rail: VBoxContainer
 var scroll: ScrollContainer
@@ -49,7 +51,7 @@ func render() -> void:
 	Kit.clear(rail)
 	Kit.clear(page)
 	var v := G.venue()
-	rail.visible = not Kit.on_paper
+	rail.visible = not Kit.on_paper and not phone
 	if Kit.on_paper:
 		# paper: the page's name, the day and the money; no tabs (each page is its own paper in the room)
 		var pl := Kit.label(PAPER_NAMES.get(tab, tab.capitalize()), 26)
@@ -62,7 +64,13 @@ func render() -> void:
 		if close.is_valid(): top.add_child(Kit.button("Put it back", close, "ghost", 16))
 		call("_page_" + tab)
 		return
-	var name_l := Kit.label(Story.EMPLOYER if Story.employed() else v.name, 26)
+	if phone and tab != "apps":                       # (an app open: back to the home screen)
+		var back := Kit.button("‹", go.bind("apps"), "ghost", 26)
+		back.custom_minimum_size = Vector2(52, 0)
+		back.tooltip_text = "Home"
+		top.add_child(back)
+		top.add_child(Kit.label(_app_name(tab), 26, Kit.CHEESE))
+	var name_l := Kit.label(Story.EMPLOYER if Story.employed() else v.name, 26 if not phone or tab == "apps" else 20)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_l.clip_text = true
 	top.add_child(name_l)
@@ -99,6 +107,41 @@ func render() -> void:
 	call("_page_" + tab)
 	await get_tree().process_frame
 	if is_instance_valid(scroll): scroll.scroll_vertical = keep
+
+## the name of a page (as its app on the phone)
+static func _app_name(t: String) -> String:
+	for tb in TABS:
+		if tb[0] == t: return tb[1]
+	return t.capitalize()
+
+## (the phone) its home screen: an app for each page, a badge on the checklist with the jobs left, the boss's apps
+## locked (in the story, until the place is yours)
+func _page_apps() -> void:
+	var allowed := allowed_tabs()
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(center)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 22)
+	center.add_child(grid)
+	apps = {}
+	var morning: bool = Game.s.phase == "morning"
+	var left: int = Checks.items("open" if morning else "close").filter(func(x): return not x.done).size()
+	for t in TABS:
+		var locked: bool = allowed.size() > 0 and not allowed.has(t[0])
+		var a := PhoneApp.new(t[0], t[1], left if t[0] == "jobs" else 0, locked)
+		a.pressed.connect(_open_app.bind(t[0], locked))
+		grid.add_child(a)
+		apps[t[0]] = a
+
+func _open_app(t: String, locked: bool) -> void:
+	if locked:
+		Kit.main.toast("That is %s's: not yours to run yet" % Story.BOSS)
+		return
+	go(t)
 
 ## the pages your job lets you use (all of them when it is your own place)
 static func allowed_tabs() -> Array:

@@ -29,7 +29,7 @@ The game opens on the owner's painting of the van (`assets/ui/title.jpg`), broug
 flickers and lights the cobbles, a shine crosses the sign every few seconds, and the picture drifts slowly. Tap the
 sign for a puff from the chimney. The menu is a chalkboard: **Continue** (your saved day, with its day, place and
 cash), **New game** (the story or free play; it asks before replacing a save), **Settings** (the 3D kitchen, the retro
-look, sound, graphics, and Controls: how you look round, look speed, the stick's side) and **Quit** on a computer. The phone's home page has a Title screen button.
+look, sound, graphics, and Controls: how you look round, look speed, the stick's side) and **Quit** on a computer. The phone's Today app has a Title screen button.
 
 ## The crew
 
@@ -86,6 +86,19 @@ trays, the mop and the spray (clean), the box of traps (pest control on the floo
 (fold them), the fridge thermometer (the temperature log), the fridge and dry store (stores and vents), the clipboard
 (the checklist) and the clock above the hatch (clock in to open, clock out to lock up and go home). Labels over them
 say how each stands; the sign at the hatch tells the customers whether you are open. Ordering, KitBox, the menu, staff and premises are on your phone (the Phone button).
+
+**Your phone.** The Phone button takes your phone out of your pocket: it slides up into your hands, a phone with its
+frame, its camera, the time, the signal and the battery (which runs down through the day). Its home screen has an app
+for each page (Today, Jobs with a badge for the jobs left, Suppliers, KitBox, Stores, Dough, Menu, Kitchen, Front,
+Staff, Property; in the story, Marco's apps are locked until the place is yours). Tap an app to open it; the back
+arrow, or the bar along the bottom (tap it or swipe up), takes you home. Every press clicks and buzzes. Tap round the
+phone, or Put the phone away, to put it back.
+
+**The telephone on the wall.** Phone orders ring on the telephone on the right wall; it shakes while it rings. Tap it
+and you lift the handset to your ear (you see it in the corner, its coiled cord running back to the phone): you have
+answered, and you hear the caller. Once they have ordered it goes back on the hook by itself. Tap the handset while
+they are still talking and you have hung up on them: they go elsewhere. Lift it with nobody calling and it is just
+the dial tone.
 
 **You clock in and out on the clock.** Every scene has a clock on the wall above the hatch (above the pass in a
 restaurant), and its hands show the time. Tap it in the morning to clock in and open ("Clock in · open at 11:30"
@@ -170,7 +183,10 @@ controllers:
   ticket, a customer, the pass, the clock. A thin beam shows what the hand points at
 - nothing floats flat in front of you: no phone, no buttons, no top bar. The time is the clock above the pass; the
   recipe card stands in a holder on the counter right of the bench; the telephone on the right wall shakes when a
-  call comes in (take the handset); the delivery app's tablet beside it says how many orders wait (tap it to accept)
+  call comes in: take the handset off it (grip) and hold it to your ear. The caller only talks while it is at your
+  ear; once they have ordered you hear the dial tone, and you hang up by putting it back in its cradle (put it back
+  early and they are gone; let go of it elsewhere and it drops onto the trays, off the hook, the caller waiting).
+  The delivery app's tablet beside it says how many orders wait (tap it to accept)
 - the paperwork is a rack of pigeonholes on the left wall by the back door: the diary, the order book, the KitBox
   catalogue, the menu folder, the kitchen's manuals, front of house, the staff rota, the premises. The stock sheet is
   the fridge, the checklist the clipboard by the pass, the dough plan the trays. Close your hand on one and it comes

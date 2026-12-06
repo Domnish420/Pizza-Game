@@ -32,12 +32,15 @@ The style is a toy kitchen: soft, warm, short, never harsh, nothing louder than 
 | `peel` | The peel sliding a pizza in or out of the oven |
 | `cut` | The pizza wheel |
 | `log` | A log thrown on the fire |
-| `ring` | The phone (an order to take) |
+| `ring` | The phone (an order to take): from the telephone on the wall, in VR |
+| `pickup`, `hangup` | The wall telephone's handset lifted off (a plastic clack and the hook switch), and put back (a clunk, the bell inside just touched) |
 | `knock` | A delivery at the back door |
 | `app` | An order from the delivery app |
 | `fire` (loop) | A lit wood oven: louder at the oven, and softly on the title screen |
 | `murmur` (loop) | The customers in the dining room or at the hatch: louder when you face them |
 | `room` (loop) | The kitchen's extractor hum, always there in the kitchen |
+| `voice` (loop) | The caller on the line, in the handset: a voice you cannot quite make out, down a telephone line |
+| `dialtone` (loop) | The dial tone: the handset lifted with nobody on the line, or after the caller has rung off |
 | `rain` (loop) | Rain outside on a wet day (`Weather`): a hiss and drops on the van's roof; softer through a restaurant's windows |
 | `music` (loop, .ogg) | The title screen, and quietly between services: see below |
 

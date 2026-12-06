@@ -8,7 +8,8 @@
 		{
 			"name":"Scene",
 			"nodes":[
-				0
+				0,
+				2
 			]
 		}
 	],
@@ -16,6 +17,21 @@
 		{
 			"mesh":0,
 			"name":"model"
+		},
+		{
+			"mesh":1,
+			"name":"handset_mesh"
+		},
+		{
+			"children":[
+				1
+			],
+			"name":"handset",
+			"translation":[
+				-0.03999999910593033,
+				0,
+				0.07800000160932541
+			]
 		}
 	],
 	"materials":[
@@ -42,28 +58,43 @@
 					"material":0
 				}
 			]
+		},
+		{
+			"name":"handset_mesh",
+			"primitives":[
+				{
+					"attributes":{
+						"COLOR_0":5,
+						"POSITION":6,
+						"NORMAL":7,
+						"TEXCOORD_0":8
+					},
+					"indices":9,
+					"material":0
+				}
+			]
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5123,
-			"count":3380,
+			"count":2341,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":3380,
+			"count":2341,
 			"max":[
 				0.08500000089406967,
 				0.10499999672174454,
-				0.10300000011920929
+				0.07000000029802322
 			],
 			"min":[
 				-0.08500000089406967,
-				-0.2327149510383606,
+				-0.1119999960064888,
 				0
 			],
 			"type":"VEC3"
@@ -71,57 +102,128 @@
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":3380,
+			"count":2341,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":3380,
+			"count":2341,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":8904,
+			"count":6300,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"componentType":5123,
+			"count":579,
+			"normalized":true,
+			"type":"VEC4"
+		},
+		{
+			"bufferView":6,
+			"componentType":5126,
+			"count":579,
+			"max":[
+				0.02800000086426735,
+				0.10300000011920929,
+				0.02499999850988388
+			],
+			"min":[
+				-0.028000004589557648,
+				-0.10900000482797623,
+				-0.01900000125169754
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":7,
+			"componentType":5126,
+			"count":579,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":8,
+			"componentType":5126,
+			"count":579,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":9,
+			"componentType":5123,
+			"count":1800,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":27040,
+			"byteLength":18728,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":40560,
-			"byteOffset":27040,
+			"byteLength":28092,
+			"byteOffset":18728,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":40560,
-			"byteOffset":67600,
+			"byteLength":28092,
+			"byteOffset":46820,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":27040,
-			"byteOffset":108160,
+			"byteLength":18728,
+			"byteOffset":74912,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":17808,
-			"byteOffset":135200,
+			"byteLength":12600,
+			"byteOffset":93640,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":4632,
+			"byteOffset":106240,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":6948,
+			"byteOffset":110872,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":6948,
+			"byteOffset":117820,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":4632,
+			"byteOffset":124768,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":3600,
+			"byteOffset":129400,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":153008,
+			"byteLength":133000,
 			"uri":"fp-wallphone.bin"
 		}
 	]

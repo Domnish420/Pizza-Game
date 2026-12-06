@@ -239,7 +239,7 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   words in the room (`VRView._caption`, a `Label3D` a little below where you look, following lazily). Marco's
   lessons point at things in the room instead of buttons, and a line you read carries on by itself once you have had
   time to read it (`Tutor.read_secs`) or at once on A or X; his words name the rack, the fridge and the clipboard
-  instead of the phone. The phone build is unchanged.
+  instead of the phone. The phone build keeps its phone (below).
 - **AR** (`scripts/fp/ar_mode.gd`, setting `ar`: off / move / camera; the owner: "an AR mode ... still using the phone
   to control"). ARCore comes from the godot_arcore plugin (`addons/ARCorePlugin`, built by
   `tools/android/build_arcore.sh`). The game keeps drawing the kitchen itself: it reads only the phone's pose (the
@@ -325,8 +325,25 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   pans on the rail, mixer or bowl, proving trays, mop and bucket, spray, box of traps, pizza boxes on the shelf, the
   fridge with its thermometer, the freezer, the dry store shelves, the checklist clipboard and the OPEN / LOCK UP sign.
   Tapping one runs the job (`KitchenScreen.job`).
-- **The phone**: the management screens (`Hub`) open in a phone overlay. A modelled phone held in the left hand,
-  raised into view, would be the natural upgrade.
+- **The phone** (the owner: "make the in game phone more tactile"): the management screens (`Hub`) are a real phone
+  you hold (`KitchenScreen._build_phone`). The Phone button takes it out of your pocket and it slides up into your
+  hands (a click and a buzz); a dark frame round its screen, the camera in the frame, the buttons on its edge; the
+  status bar along the top (`PhoneStatus`: the game's time, the signal, the battery running down through the day);
+  a home screen of apps, one for each page (`Hub.phone`, tab "apps", `PhoneApp`: a drawn icon, a red badge with the
+  jobs left on the checklist, the boss's apps locked in the story); an open app has a back arrow, and the home bar
+  along the bottom (tapped, or swiped up) goes home. Every press on it clicks and buzzes. Tap round it, or Put the
+  phone away, and it goes back. Something in the kitchen that is a page (the stores, the checklist, the dough plan)
+  opens the phone at its app. In a headset there is no phone: the pages are paper (above).
+- **The wall telephone** (both builds): phone orders ring on the telephone on the right wall (`fp.wallphone`, it
+  shakes while it rings; the ring comes from it in VR). Its handset lifts off (`FPWorld._handset`): in a headset you
+  take it in your fist (grip) and hold it to your ear; on a screen a tap lifts it to your ear (it shows in the
+  corner of your view). Lifted while it rings, you have answered: the caller's voice is in the handset, and in a
+  headset the call only goes on while it is at your ear (`ServiceScreen.ear_away`). Heard out, they have ordered:
+  on a screen it goes back on the hook by itself, in a headset you hear the dial tone and put it back. Put back (a
+  tap on it, its cradle, or Hang up on the busy card) before they have finished, they are gone (a missed call).
+  Let go of it away from the phone and it drops onto the trays under it, off the hook, the caller waiting. Nobody
+  calling, it is the dial tone. Its coiled cord is drawn between the phone and the handset, thinning as it
+  stretches (`FPWorld._hs_cord`). Sounds: pickup, hangup, voice and dialtone.
 - **Still flat** (next to bring into 3D): the hands-on minigames open as 2D sheets over the world: prep (knife,
   grater, picking, pouring, stirring), cleaning, unpacking deliveries onto shelves, traps on the floor plan, folding
   boxes, and making dough. They work and are scored; each would be better done on the 3D prop it starts from (the knife

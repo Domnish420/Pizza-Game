@@ -39,6 +39,10 @@ var top_bar: HBoxContainer            # the strip along the top (the station but
 var clock_l: Label                # the time, and when you open (you clock in on the clock above the pass)
 var phone_btn: Button
 var paper_panel: Control           # the page itself (the phone's screen, or in a headset the paper)
+var phone_body: Control            # (on a screen) the phone itself: what slides up into your hands
+var phone_screen: PanelContainer   # its screen
+var home_bar: Button               # the bar along the bottom of its screen: the home screen
+var presses := 0                   # presses on its screen (each clicks and buzzes)
 const PAPER_PX := 1000             # in a headset the page is an open book or folder this wide (pixels of the game's screens)
 var list_box: VBoxContainer
 var list_panel: PanelContainer
@@ -80,7 +84,7 @@ func _build() -> void:
 	top.add_child(top_l)
 	cash_l = Kit.label("", 24, Kit.CHEESE)
 	top.add_child(cash_l)
-	phone_btn = Kit.button("Phone", func(): open_phone("home"), "primary", 20)
+	phone_btn = Kit.button("Phone", func(): open_phone("home" if Kit.on_paper else "apps"), "primary", 20)
 	top.add_child(phone_btn)
 	var stack := Control.new()
 	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -109,63 +113,182 @@ func _build() -> void:
 	list_box = Kit.vbox(2)
 	list_panel.add_child(list_box)
 	stack.add_child(list_panel)
-	# the phone: the management screens, held in front of you
+	# the phone: the management screens, held in front of you (in a headset, paper: VRView)
+	if Kit.on_paper: _build_paper(top, tabs)
+	else: _build_phone()
+	_refresh()
+
+## in a headset: no phone and nothing flat on a screen. The top bar, the station buttons and the checklist corner go
+## (you look round; the time is on the clock above the pass); the phone is only its page, which VRView puts on paper:
+## an open book or folder, PAPER_PX of the game's screens across (some 45 cm), its own "Put it back" at the top
+func _build_paper(top: Control, tabs: Control) -> void:
+	top.visible = false
+	tabs.visible = false
+	list_panel.visible = false
+	phone = Control.new()
+	phone.set_anchors_preset(Control.PRESET_FULL_RECT)
+	phone.visible = false
+	add_child(phone)
+	var sheet := Control.new()
+	sheet.anchor_left = 0.5
+	sheet.anchor_right = 0.5
+	sheet.anchor_bottom = 1.0
+	sheet.offset_left = -PAPER_PX / 2.0
+	sheet.offset_right = PAPER_PX / 2.0
+	phone.add_child(sheet)
+	var screen := Kit.panel(Kit.BG, 8, 16)
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.add_child(screen)
+	paper_panel = screen
+	hub = Hub.new()
+	hub.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	screen.add_child(hub)
+
+## on a screen: a real phone you hold. It slides up from the bottom of the screen; a dark frame round its screen, the
+## camera in the frame, the buttons on its edge; along the top of its screen the status bar (the time, the signal, the
+## battery); a home screen of apps (the Hub's pages); the home bar along the bottom (tap it, or swipe up, for the
+## home screen). Every press on it clicks and buzzes. Tap round it (or Put the phone away) and it goes back in your
+## pocket.
+func _build_phone() -> void:
 	phone = Control.new()
 	phone.set_anchors_preset(Control.PRESET_FULL_RECT)
 	phone.visible = false
 	add_child(phone)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0, 0, 0, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: close_phone())
 	phone.add_child(dim)
-	var bezel := Kit.panel(Color("111111"), 14, 28)
-	bezel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bezel.offset_left = 26
-	bezel.offset_right = -26
-	bezel.offset_top = 10
-	bezel.offset_bottom = -10
-	phone.add_child(bezel)
-	var pv := Kit.vbox(6)
-	bezel.add_child(pv)
-	var ph := Kit.hbox(8)
-	ph.add_child(Kit.label("Phone", 16, Kit.MUTED))
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ph.add_child(sp)
-	ph.add_child(Kit.button("Put the phone away", close_phone, "ghost", 16))
-	pv.add_child(ph)
-	var screen := Kit.panel(Kit.BG, 8, 16)
-	screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pv.add_child(screen)
-	paper_panel = screen
-	if Kit.on_paper:
-		# a headset: no phone and nothing flat on a screen. The top bar, the station buttons and the checklist corner
-		# go (you look round; the time is on the clock above the pass); the phone is only its page, which VRView puts
-		# on paper (its own "Put it back" at the top)
-		top.visible = false
-		tabs.visible = false
-		list_panel.visible = false
-		dim.color = Color(0, 0, 0, 0)
-		bezel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		# an open book or folder: PAPER_PX of the game's screens across (VRView makes it some 45 cm)
-		bezel.anchor_left = 0.5
-		bezel.anchor_right = 0.5
-		bezel.offset_left = -PAPER_PX / 2.0
-		bezel.offset_right = PAPER_PX / 2.0
-		bezel.offset_top = 0
-		bezel.offset_bottom = 0
-		ph.visible = false
+	var device := Control.new()
+	device.set_anchors_preset(Control.PRESET_FULL_RECT)
+	device.offset_left = 44
+	device.offset_right = -44
+	device.offset_top = 30
+	device.offset_bottom = -58
+	device.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone.add_child(device)
+	phone_body = Control.new()                         # (what slides up)
+	phone_body.set_anchors_preset(Control.PRESET_FULL_RECT)
+	phone_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	device.add_child(phone_body)
+	for b in [[0.12, 46.0], [0.12 + 0.06, 46.0], [0.86, 70.0]]:      # the volume buttons and the power button, on its edge
+		var sb := Panel.new()
+		sb.add_theme_stylebox_override("panel", Kit.box(Color("4a4a50"), 3, 0))
+		sb.anchor_left = b[0]
+		sb.anchor_right = b[0]
+		sb.offset_left = 0
+		sb.offset_right = b[1]
+		sb.offset_top = -5
+		sb.offset_bottom = 4
+		phone_body.add_child(sb)
+	var frame := Panel.new()
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color("141416")
+	fs.set_corner_radius_all(46)
+	fs.set_border_width_all(3)
+	fs.border_color = Color("3a3a3e")
+	fs.shadow_color = Color(0, 0, 0, 0.45)
+	fs.shadow_size = 18
+	frame.add_theme_stylebox_override("panel", fs)
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	phone_body.add_child(frame)
+	var cam_dot := Panel.new()                         # the camera, in the frame beside the screen
+	cam_dot.add_theme_stylebox_override("panel", Kit.box(Color("05070a"), 7, 0))
+	cam_dot.anchor_top = 0.5
+	cam_dot.anchor_bottom = 0.5
+	cam_dot.offset_left = 11
+	cam_dot.offset_right = 25
+	cam_dot.offset_top = -7
+	cam_dot.offset_bottom = 7
+	phone_body.add_child(cam_dot)
+	phone_screen = PanelContainer.new()
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Kit.BG
+	ss.set_corner_radius_all(32)
+	phone_screen.add_theme_stylebox_override("panel", ss)
+	phone_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	phone_screen.offset_left = 36
+	phone_screen.offset_right = -14
+	phone_screen.offset_top = 12
+	phone_screen.offset_bottom = -12
+	phone_screen.clip_contents = true
+	phone_body.add_child(phone_screen)
+	paper_panel = phone_screen
+	var sv := Kit.vbox(4)
+	phone_screen.add_child(sv)
+	sv.add_child(PhoneStatus.new())
+	var pad := MarginContainer.new()
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for m in ["margin_left", "margin_right"]: pad.add_theme_constant_override(m, 14)
+	sv.add_child(pad)
 	hub = Hub.new()
+	hub.phone = true
+	hub.tab = "apps"
 	hub.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	screen.add_child(hub)
-	_refresh()
+	pad.add_child(hub)
+	home_bar = Button.new()                            # the home bar: tap it (or swipe up on it) for the home screen
+	home_bar.flat = true
+	home_bar.focus_mode = Control.FOCUS_NONE
+	home_bar.custom_minimum_size = Vector2(0, 24)
+	home_bar.tooltip_text = "Home"
+	home_bar.pressed.connect(func(): hub.go("apps"))
+	home_bar.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseMotion and e.button_mask != 0 and e.relative.y < -4.0 and hub.tab != "apps": hub.go("apps"))
+	var pill := Panel.new()
+	pill.add_theme_stylebox_override("panel", Kit.box(Color(Kit.INK, 0.75), 3, 0))
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.anchor_left = 0.5
+	pill.anchor_right = 0.5
+	pill.anchor_top = 0.5
+	pill.anchor_bottom = 0.5
+	pill.offset_left = -70
+	pill.offset_right = 70
+	pill.offset_top = -3
+	pill.offset_bottom = 3
+	home_bar.add_child(pill)
+	sv.add_child(home_bar)
+	var away := Kit.button("Put the phone away", close_phone, "ghost", 15)
+	away.anchor_left = 0.5
+	away.anchor_right = 0.5
+	away.anchor_top = 1.0
+	away.anchor_bottom = 1.0
+	away.offset_left = -110
+	away.offset_right = 110
+	away.offset_top = -48
+	away.offset_bottom = -10
+	phone.add_child(away)
 
 func open_phone(tab: String) -> void:
+	var was := phone.visible
 	phone.visible = true
 	hub.go(tab)
+	if not was and phone_body != null:
+		# out of your pocket: it slides up into your hands, with a click and a buzz
+		_slide(size.y)
+		create_tween().tween_method(_slide, size.y, 0.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		Art.sfx("tap", true)
+		Art.buzz(20)
+
+## the phone this far below where you hold it (its offsets, so the layout keeps it there)
+func _slide(y: float) -> void:
+	phone_body.offset_top = y
+	phone_body.offset_bottom = y
 
 func close_phone() -> void:
+	if phone.visible and phone_body != null:
+		Art.sfx("tap", true)
+		Art.buzz(12)
 	phone.visible = false
+
+## every press on the phone (on a screen) clicks and buzzes, the way a real one does
+func _input(e: InputEvent) -> void:
+	if phone == null or not phone.visible or phone_screen == null: return
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
+	if not phone_screen.get_global_rect().has_point(e.position): return
+	Art.sfx("tap", true, 0.04)
+	Art.buzz(10)
+	presses += 1
 
 ## in a headset: the page out on paper, as the part of the game's screens it is (VRView), or null (none out)
 func paper_page():

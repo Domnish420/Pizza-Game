@@ -12,7 +12,7 @@ import wave
 import numpy as np
 from PIL import Image, ImageDraw
 
-LOOPS = ("fire", "murmur", "room", "rain")
+LOOPS = ("fire", "murmur", "room", "rain", "voice", "dialtone")
 HERE = os.path.dirname(os.path.abspath(__file__))
 files = sorted(glob.glob(os.path.join(HERE, "..", "..", "assets", "sfx", "*.wav")))
 out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/sfx_sheet.png"

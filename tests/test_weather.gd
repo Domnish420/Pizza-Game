@@ -18,6 +18,12 @@ func days(from: int, to: int) -> Array:
 	for d in range(from, to): out.append(W.kind(d) + "/" + String(W.event(d).get("id", "")))
 	return out
 
+## the phone at its Today app (in the 3D kitchen it opens at its home screen)
+func today() -> void:
+	var k = m.screen()
+	if k != null and k.has_method("open_phone"): k.open_phone("home")
+	await frames(4)
+
 func run() -> void:
 	W = load("res://scripts/weather.gd")
 	G.new_game()
@@ -97,6 +103,7 @@ func run() -> void:
 	await open_game()
 	m.show_hub("home")
 	await frames(4)
+	await today()
 	var t := texts(m)
 	check(t.contains("Today: Rain: fewer walking in") and t.contains("Market day"), "the phone says today's weather and what is on", t.substr(t.find("Today"), 120))
 	check(t.contains("Forecast: "), "and the forecast for the next days")
@@ -104,6 +111,7 @@ func run() -> void:
 	G.s.phase = "evening"
 	m.show_hub("home")
 	await frames(4)
+	await today()
 	t = texts(m)
 	check(t.contains("Tomorrow: Rain"), "in the evening, tomorrow's weather", t.substr(t.find("Tomorrow"), 80))
 	G.s.phase = "morning"

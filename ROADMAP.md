@@ -147,7 +147,11 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] The morning and evening in the same 3D kitchen: every job a prop you tap (deliveries, prep, wash-up, counter,
       dough, cleaning, traps, boxes, temperatures, stores, checklist, open / lock up); management on a phone
 - [ ] The hands-on minigames (prep, cleaning, unpacking, traps, folding, dough) done on the 3D props instead of 2D sheets
-- [ ] A modelled phone in the hand for the management screens
+- [x] A real phone in your hand for the management screens: it slides up, a frame and a status bar (time, signal,
+      battery), a home screen of apps (badges, the boss's apps locked in the story), the home bar, a click and a
+      buzz on every press
+- [x] The wall telephone: lift the handset to answer (grip in a headset, a tap on a phone), the caller's voice in it,
+      the call going on only at your ear, hang up by putting it back (early, the caller is lost), its coiled cord
 
 - [ ] Art for every screen, animated customers and staff in a visible kitchen
 - [x] Every way of opening a base by hand there from the first one, on a phone, a controller and a headset: pressing,

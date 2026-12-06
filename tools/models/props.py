@@ -300,25 +300,36 @@ def _paper_in(key, cx, y):
 @model("wallphone")
 def wallphone():
     """the shop's telephone on the wall, for phone orders: a chunky cream wall phone, its red handset in the cradle on
-    the left, the keypad on the right and a coiled cord. Facing +Z, its back on the wall at z 0, the origin at the
-    middle of its back. The game shakes it while it rings; you pick the handset up to answer"""
+    the left, the keypad on the right. Facing +Z, its back on the wall at z 0, the origin at the middle of its back.
+    The handset is its own part (handset_mesh, round its pivot "handset" in the middle of its grip) so you can lift it
+    off; the game draws its coiled cord, from the socket under the body (-0.04, -0.112, 0.03) to the jack under the
+    mouthpiece (0, -0.104, 0) in the handset's own space. The game shakes it while it rings"""
     body = mat("phone_body", "#f1e6cf", rough=0.45)
     box((0.17, 0.21, 0.05), (0, 0, 0.025), body, bevel=0.014, name="body")
-    box((0.05, 0.2, 0.012), (-0.04, 0, 0.054), mat("phone_cradle", "#ddcfb2", rough=0.5), bevel=0.004, name="cradle")
+    cradle = mat("phone_cradle", "#ddcfb2", rough=0.5)
+    box((0.05, 0.2, 0.012), (-0.04, 0, 0.054), cradle, bevel=0.004, name="cradle")
+    for y in (-0.035, 0.035):                                    # the hook switch the handset holds down
+        box((0.014, 0.012, 0.012), (-0.04, y, 0.064), mat("phone_hook", CHARCOAL, rough=0.5), bevel=0.003, name="hook")
+    box((0.022, 0.012, 0.016), (-0.04, -0.106, 0.03), cradle, bevel=0.004, name="socket")
     dial = mat("phone_key", CHARCOAL, rough=0.5)
     for i in range(12):                                          # the keypad
         x, y = 0.02 + (i % 3) * 0.022, 0.03 - (i // 3) * 0.022
         box((0.015, 0.014, 0.006), (x, y, 0.052), dial, bevel=0.002, name="key")
     box((0.06, 0.022, 0.004), (0.042, 0.075, 0.051), mat("phone_window", "#cfe0c8", rough=0.3), name="display")
     hs = mat("phone_handset", TOMATO, rough=0.4)
-    box((0.036, 0.17, 0.03), (-0.04, 0, 0.078), hs, bevel=0.012, name="handset_grip")
+    root = empty("handset", (-0.04, 0, 0.078))
+    parts = [box((0.036, 0.17, 0.03), (-0.04, 0, 0.078), hs, bevel=0.012, name="handset_grip")]
     for y in (-0.078, 0.078):
-        box((0.056, 0.05, 0.042), (-0.04, y, 0.082), hs, bevel=0.016, name="handset_cup")
-    pts = [(-0.04, -0.1, 0.07)]
-    for k in range(1, 40):
-        t = k / 39
-        pts.append((-0.04 + 0.011 * math.sin(t * math.pi * 16), -0.1 - t * 0.13, 0.06 + 0.011 * math.cos(t * math.pi * 16)))
-    tube(pts, 0.0028, mat("phone_cord", TOMATO, rough=0.5), name="cord")
+        parts.append(box((0.056, 0.05, 0.042), (-0.04, y, 0.082), hs, bevel=0.016, name="handset_cup"))
+        # the holes you speak into and listen at, on the side that faces the wall (and your face)
+        parts.append(cyl(0.014, 0.003, (-0.04, y, 0.0605), mat("phone_holes", "#7a2a1f", rough=0.6), axis="z", seg=12, name="handset_holes"))
+    parts.append(box((0.014, 0.01, 0.012), (-0.04, -0.104, 0.078), dial, bevel=0.003, name="handset_jack"))
+    j = join(parts, "handset_mesh")
+    j.data.transform(Matrix.Translation(-root.location))
+    j.parent = root
+
+
+wallphone.keep = ("handset_mesh",)
 
 
 @model("apptablet")

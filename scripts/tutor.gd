@@ -418,7 +418,7 @@ func _senior() -> Array:
 			"setup": func(): _prep_rest(),
 			"done": func(): return _pans_filled() >= 4},
 		{"say": "The paperwork is in the rack by the back door: the order book, the menu, the diary. The stock sheet hangs on the fridge: take it (tap the fridge) and have a look: what is in the fridge and the dry store, the vents, and anything stacked in front of older stock." if Kit.on_paper
-				else "Your phone has the stores, the ordering and the menu. Tap Phone and open the Stores page: what is in the fridge and the dry store, the vents, and anything stacked in front of older stock.",
+				else "Your phone has the stores, the ordering and the menu. Tap Phone and open the Stores app: what is in the fridge and the dry store, the vents, and anything stacked in front of older stock.",
 			"at": "job:stores" if Kit.on_paper else "hud:phone",
 			"done": func(): return _kitchen() != null and _kitchen().phone.visible and _kitchen().hub.tab == "stores"},
 		{"say": "Put it back when you have had a look: let go of it." if Kit.on_paper else "Put the phone away when you have had a look.",

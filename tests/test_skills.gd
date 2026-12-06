@@ -12,6 +12,14 @@ func label_starting(n: Node, text: String):
 		if l.text.begins_with(text): return l
 	return null
 
+## the Today page (in the 3D kitchen, the Today app on the phone, which opens at its home screen)
+func today(open: bool) -> void:
+	var k = m.screen()
+	if k != null and k.has_method("open_phone"):
+		if open: k.open_phone("home")
+		else: k.close_phone()
+	await frames(5)
+
 func run() -> void:
 	G.new_game()
 	await open_game()
@@ -20,7 +28,9 @@ func run() -> void:
 	Dy.set_up_counter()
 	m.show_hub("home")
 	await frames(10)
+	await today(true)
 	check(label_starting(m.content, "Your hands: Beginner") != null and SK.count() == 0, "a new game: Your hands on the phone, a beginner", SK.rank())
+	await today(false)
 	m.screen()._go_open()
 	await frames(5)
 	m.close_modal()
@@ -85,6 +95,7 @@ func run() -> void:
 	check(SK.count() == SK.MILESTONES.size(), "kept in the save", SK.count())
 	m.show_hub("home")
 	await frames(10)
+	await today(true)
 	check(label_starting(m.content, "Your hands: Chef's hands") != null, "the phone's home page shows it", label_starting(m.content, "Your hands") != null)
 	var k = m.screen()
 	if k.has_method("open_phone"):
