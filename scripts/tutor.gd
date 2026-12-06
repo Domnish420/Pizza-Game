@@ -16,6 +16,11 @@ extends CanvasLayer
 ## "surface:<station>", "pass", "hud:phone", "hud:<station>"), setup: run when the step starts, done: true when it
 ## is done, tap: true for a step you read and tap to go on, skip: true to leave the step out, live: a line under
 ## what he says, worked out as you go (how your base is doing)}.
+##
+## In a headset there is no panel and nothing to tap (the owner: the flat controls are "really jarring" there): what
+## he says is words in the room (VRView, from room_line), a step you read carries on by itself once you have had time
+## to read it (or at once on A or X), he points at things in the room, and the paperwork is the rack, the fridge
+## and the clipboard rather than the phone.
 
 var kind := ""                 # what is running: "" / "senior" (the training day) / "day1".."day4" (a guide)
 var guide := 0                 # the shift a guide is for (0: not a guide)
@@ -32,6 +37,7 @@ var game_ref = null            # the game this training day is running on
 var live_t := 0.0              # when to work out a step's live line again
 var tip_t := 0.0               # a tip on show (no guide running): seconds it stays
 var skip_b: Button
+var read_t := 0.0              # in a headset: how long a step you read has been up
 
 func _ready() -> void:
 	layer = 40
@@ -48,7 +54,7 @@ func _ready() -> void:
 	name_l = Kit.label(Story.BOSS, 18, Kit.CHEESE)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(name_l)
-	skip_b = Kit.button("Skip training", func(): Kit.main.confirm("Skip the training day?", "%s will let you get on with it. You can still read how everything works in the recipe card and on your phone." % Story.BOSS, "Skip it", finish), "ghost", 14)
+	skip_b = Kit.button("Skip training", func(): Kit.main.confirm("Skip the training day?", "%s will let you get on with it. You can still read how everything works in the recipe card and %s." % [Story.BOSS, "the paperwork" if Kit.on_paper else "on your phone"], "Skip it", finish), "ghost", 14)
 	h.add_child(skip_b)
 	v.add_child(h)
 	text_l = Kit.label("", 18, Kit.INK, true)
@@ -128,6 +134,11 @@ func _process(dt: float) -> void:
 		return
 	if Kit.main.modal_root.visible: return             # a hands-on job or a message is open: let them finish it
 	var st: Dictionary = steps[i]
+	if st.get("tap", false) and Kit.on_paper:
+		read_t += dt
+		if read_t > read_secs(st.say) or XRRig.hand(0).get("ax", false) or XRRig.hand(1).get("ax", false):
+			_next()
+			return
 	if st.has("live"):
 		live_t -= dt
 		if live_t <= 0.0:
@@ -184,6 +195,7 @@ func _enter() -> void:
 	text_l.text = st.say
 	foot_l.text = ("Tap here to carry on" if st.get("tap", false) else "Step %d of %d" % [i + 1, steps.size()])
 	wait = 0.6
+	read_t = 0.0
 	Art.sfx("tap")
 
 func _next() -> void:
@@ -194,6 +206,16 @@ func _next() -> void:
 func _panel_input(e: InputEvent) -> void:
 	var press: bool = (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed)
 	if press and kind != "" and i < steps.size() and steps[i].get("tap", false) and wait <= 0.0: _next()
+
+## in a headset, how long a step you read stays up before it carries on by itself: time to read it at an easy pace
+static func read_secs(text: String) -> float:
+	return 3.0 + text.length() / 15.0
+
+## in a headset: what he is saying, as words in the room (VRView), or ""
+func room_line() -> String:
+	if not panel.visible or text_l.text == "": return ""
+	var tap: bool = kind != "" and i < steps.size() and steps[i].get("tap", false)
+	return "%s: %s%s" % [name_l.text, text_l.text, "\n(A or X carries on)" if tap else ""]
 
 ## stop without touching the game (it was replaced: a new game, or a save loaded)
 func _stop() -> void:
@@ -236,7 +258,7 @@ func finish() -> void:
 	if k == "pizzaiolo":
 		Kit.main.message("Training done", "%s: \"That is the job. Tomorrow is today: your first real shift. The prep list is on the checklist, the tickets are on the rail. Shout if you need me.\"" % Story.BOSS, "Start the day")
 	else:
-		Kit.main.message("Training done", "%s: \"That is a senior's day. From now on the kitchen is yours: the checklist in the corner keeps you honest. I will be checking.\"" % Story.BOSS, "Start the day")
+		Kit.main.message("Training done", "%s: \"That is a senior's day. From now on the kitchen is yours: the checklist %s keeps you honest. I will be checking.\"" % [Story.BOSS, "by the pass" if Kit.on_paper else "in the corner"], "Start the day")
 
 ## the marker in the world, or the box round a button
 func _point() -> void:
@@ -244,6 +266,8 @@ func _point() -> void:
 	var at: String = steps[i].get("at", "") if i < steps.size() else ""
 	hl.visible = false
 	if w != null: w.set_highlight(null)
+	if Kit.on_paper and at.begins_with("hud:"):          # a headset has no buttons on a screen: the thing in the room
+		at = {"phone": "job:papers", "oven": "job:oven"}.get(at.substr(4), "surface:" + at.substr(4))
 	if at == "" or at.begins_with("hud:") or w == null: _keep_clear(null, null)
 	if at == "": return
 	if at.begins_with("hud:"):
@@ -372,7 +396,7 @@ func _day1() -> Array:
 		{"say": "Check it before it goes: the right size and round, an even thickness, and the crust all the way round. That is how a customer wants it.", "at": "surface:bench",
 			"live": _check_line,
 			"done": func(): return _pizza() == null or _check_line() == "That is right."},
-		{"say": "That is a base a customer wants. Turn to the Oven to hand it to me: I top it, bake it, cut it and send it.", "at": "hud:oven",
+		{"say": "That is a base a customer wants. %s to hand it to me: I top it, bake it, cut it and send it." % ("Turn round to the oven" if Kit.on_paper else "Turn to the Oven"), "at": "hud:oven",
 			"done": func(): return _svc() != null and _pizza() == null},
 		{"say": "In it goes. That is your day: take each ticket as it comes in, stretch it, and bring it to me. I will keep up, and if a ticket waits too long I make it myself.", "tap": true},
 	]
@@ -393,9 +417,11 @@ func _senior() -> Array:
 		{"say": "Luca preps to the list you leave him the night before, and the porter folds the boxes. Check the counter is set up: turn to the Counter and tap a pan.", "at": "hud:bench",
 			"setup": func(): _prep_rest(),
 			"done": func(): return _pans_filled() >= 4},
-		{"say": "Your phone has the stores, the ordering and the menu. Tap Phone and open the Stores page: what is in the fridge and the dry store, the vents, and anything stacked in front of older stock.", "at": "hud:phone",
+		{"say": "The paperwork is in the rack by the back door: the order book, the menu, the diary. The stock sheet hangs on the fridge: take it (tap the fridge) and have a look: what is in the fridge and the dry store, the vents, and anything stacked in front of older stock." if Kit.on_paper
+				else "Your phone has the stores, the ordering and the menu. Tap Phone and open the Stores page: what is in the fridge and the dry store, the vents, and anything stacked in front of older stock.",
+			"at": "job:stores" if Kit.on_paper else "hud:phone",
 			"done": func(): return _kitchen() != null and _kitchen().phone.visible and _kitchen().hub.tab == "stores"},
-		{"say": "Put the phone away when you have had a look.",
+		{"say": "Put it back when you have had a look: let go of it." if Kit.on_paper else "Put the phone away when you have had a look.",
 			"done": func(): return _kitchen() != null and not _kitchen().phone.visible},
 		{"say": "I am skipping service today: it is the evening now. Clean the kitchen down: turn to Prep and tap the mop.", "at": "job:clean_boh",
 			"setup": func(): _senior_evening(),
@@ -404,14 +430,15 @@ func _senior() -> Array:
 			"done": func(): return Stock.dirty_tubs() == 0},
 		{"say": "Make tomorrow's dough: tap the mixer. Weigh it out, knead it, ball it.", "at": "job:dough",
 			"done": func(): return Game.s.dough.any(func(l): return int(l.d) == Game.s.day)},
-		{"say": "Order for tomorrow on your phone: Suppliers. The par sheet shows what tomorrow needs. Fill the basket and place the order.", "at": "hud:phone",
+		{"say": ("Order for tomorrow in the order book, in the rack by the back door." if Kit.on_paper else "Order for tomorrow on your phone: Suppliers.") + " The par sheet shows what tomorrow needs. Fill the basket and place the order.", "at": "hud:phone",
 			"setup": func(): mark.orders = Game.s.orders.size(),
 			"done": func(): return Game.s.orders.size() > mark.orders},
-		{"say": "Leave Luca his prep list for the morning: on your phone, Jobs, the prep sheet for tomorrow. Set it and save it.", "at": "hud:phone",
+		{"say": "Leave Luca his prep list for the morning: %s, the prep sheet for tomorrow. Set it and save it." % ("on the checklist by the pass" if Kit.on_paper else "on your phone, Jobs"),
+			"at": "job:checklist" if Kit.on_paper else "hud:phone",
 			"done": func(): return int(Game.s.story.get("sheet_day", -1)) == Game.s.day + 1},
 		{"say": "Last thing: the evening temperatures. The fridge thermometer again.", "at": "job:temp_fridge",
 			"done": func(): return Checks.logged("fridge", -1, "pm")},
-		{"say": "That is a senior's day. The closing checklist in the corner tells you what is left. Tomorrow it is all yours.", "tap": true},
+		{"say": "That is a senior's day. The closing checklist %s tells you what is left. Tomorrow it is all yours." % ("by the pass" if Kit.on_paper else "in the corner"), "tap": true},
 	]
 
 ## a morning with something to do in it: a delivery at the back door, a sprung trap, dirty tubs, no temperatures yet

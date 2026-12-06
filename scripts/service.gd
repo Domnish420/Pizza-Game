@@ -40,7 +40,9 @@ var r := {}
 var dirty := true
 var done := false
 var pop_t := 0.0
+var pop_say := ""                # the last pizza's result in a line, for the words in the room (VRView)
 var busy := {}                   # what you are tied up doing: {label, left, total (seconds), fn}
+var recipe_card: Control         # the recipe card (over the kitchen; in a headset, in its holder at the bench)
 var eighty6 := {}                # pizza id -> true: taken off the menu for tonight
 var crew := []                   # prep cooks and kitchen porters: {s, role, job, left, fn}
 var prepping := {}               # ingredient id -> who is prepping it
@@ -377,7 +379,7 @@ func _build_fp_body() -> void:
 	btn_row.add_child(next_btn)
 	stack.add_child(btn_row)
 	# the recipe card and what is in your hand, top right, folded away on request
-	var card := Kit.panel(Color(0.1, 0.14, 0.11, 0.82), 10)
+	var card := Kit.panel(Kit.BG if Kit.on_paper else Color(0.1, 0.14, 0.11, 0.82), 10)
 	card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	card.offset_left = -330
 	card.offset_right = -8
@@ -392,12 +394,13 @@ func _build_fp_body() -> void:
 	sv.add_child(stats_row)
 	sv.add_child(info)
 	sv.add_child(palette)
-	mini_panel = Kit.panel(Color("3a2a22"), 8)
+	mini_panel = Kit.panel(Kit.PANEL if Kit.on_paper else Color("3a2a22"), 8)
 	mini_box = Kit.vbox(3)
 	mini_panel.add_child(mini_box)
 	sv.add_child(mini_panel)
 	card.add_child(sv)
 	stack.add_child(card)
+	recipe_card = card
 	# the card is short by default (the pizza, its size and grams, the one thing to do next); tap for the full card
 	var cb := Kit.button("More", func(): pass, "ghost", 15)
 	cb.pressed.connect(func():
@@ -425,6 +428,32 @@ func _build_fp_body() -> void:
 	busy_panel.add_child(bv)
 	busy_wrap.add_child(busy_panel)
 	stack.add_child(busy_wrap)
+	if Kit.on_paper: _no_screen.call_deferred(stack)
+
+## in a headset nothing is flat on a screen in front of you (the owner: the touch controls are "really jarring" on the
+## Quest). The top bar, the station buttons, the stick and the buttons over the kitchen go: you look round and use the
+## room (the telephone and the app's tablet on the wall, B or Y to put down or stop). The recipe card stands in a
+## holder at the back of the bench; what the game says comes as words in the room (VRView).
+func _no_screen(stack: Control) -> void:
+	if fp == null or not is_instance_valid(fp): return
+	top_bar.visible = false
+	fp.world.hang_card(recipe_card)
+	var hud := Control.new()
+	hud.name = "ScreenOnly"
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.visible = false
+	stack.add_child(hud)
+	for ch in stack.get_children():
+		if ch != fp and ch != hud: ch.reparent(hud, false)
+
+## what the screen would show over the kitchen, as words in the room (VRView): what you are tied up doing, and how the
+## pizza you just sent came out. "" when nothing
+func room_text() -> String:
+	var out := []
+	if pop_t > 0.0 and pop_say != "": out.append(pop_say)
+	if not busy.is_empty(): out.append("%s (%d s left; B or Y stops)" % [busy.label, ceil(busy.left)])
+	return "\n\n".join(out)
 
 ## the clock, in minutes after midnight
 func minute() -> float:
@@ -2024,6 +2053,8 @@ func _show_result(pz: Pizza, a: Dictionary) -> void:
 	var over: float = a.cost - a.spec_cost
 	v.add_child(Kit.label("Cost %s to make. The recipe card allows %s." % [Kit.cents(a.cost), Kit.cents(a.spec_cost)], 16, Color("a0331f") if over > a.spec_cost * 0.12 else Color("2d7a33")))
 	v.add_child(Kit.label("It is on the pass. Hand it over out front.", 16, Color("5b6a58")))
+	pop_say = "%s: look %d, taste %d.%s It is on the pass." % [pz.rec.name, a.look, a.taste,
+		"".join(a.notes.slice(0, 2).map(func(nt): return " " + String(nt) + ("" if String(nt).ends_with(".") else ".")))]
 	pop.add_child(v)
 	pop.visible = true
 	pop.reset_size()

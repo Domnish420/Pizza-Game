@@ -19,8 +19,13 @@ extends Control
 ##   the clock above the pass         clock in to open for service; clock out to lock up and go home
 ##   the oven                         the Kitchen page (ovens and equipment)
 ##
-## Everything else (ordering, KitBox, the menu, staff, premises) is on your phone: the Phone button opens the same
-## management screens as the classic layout (Hub), in a phone held in front of you.
+##   the paperwork rack            the diary, the order book, the KitBox catalogue, the menu folder, the kitchen's
+##   by the back door              manuals, the front's bookings, the staff rota, the post about the premises
+##
+## Everything else (ordering, KitBox, the menu, staff, premises) is also on your phone: the Phone button opens the same
+## management screens as the classic layout (Hub), in a phone held in front of you. In a headset there is no phone and
+## nothing flat on a screen: every page is paper you take out (VRView puts it in your hand); paper_page() says which
+## part of the screens is the page.
 
 const PHONE_TABS := ["suppliers", "kit", "stores", "menu", "boh", "foh", "staff", "property"]
 
@@ -33,6 +38,8 @@ var cash_l: Label
 var top_bar: HBoxContainer            # the strip along the top (the station buttons go here when the phone looks)
 var clock_l: Label                # the time, and when you open (you clock in on the clock above the pass)
 var phone_btn: Button
+var paper_panel: Control           # the page itself (the phone's screen, or in a headset the paper)
+const PAPER_PX := 1000             # in a headset the page is an open book or folder this wide (pixels of the game's screens)
 var list_box: VBoxContainer
 var list_panel: PanelContainer
 var tab_btns := {}
@@ -130,6 +137,24 @@ func _build() -> void:
 	var screen := Kit.panel(Kit.BG, 8, 16)
 	screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pv.add_child(screen)
+	paper_panel = screen
+	if Kit.on_paper:
+		# a headset: no phone and nothing flat on a screen. The top bar, the station buttons and the checklist corner
+		# go (you look round; the time is on the clock above the pass); the phone is only its page, which VRView puts
+		# on paper (its own "Put it back" at the top)
+		top.visible = false
+		tabs.visible = false
+		list_panel.visible = false
+		dim.color = Color(0, 0, 0, 0)
+		bezel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		# an open book or folder: PAPER_PX of the game's screens across (VRView makes it some 45 cm)
+		bezel.anchor_left = 0.5
+		bezel.anchor_right = 0.5
+		bezel.offset_left = -PAPER_PX / 2.0
+		bezel.offset_right = PAPER_PX / 2.0
+		bezel.offset_top = 0
+		bezel.offset_bottom = 0
+		ph.visible = false
 	hub = Hub.new()
 	hub.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	screen.add_child(hub)
@@ -141,6 +166,14 @@ func open_phone(tab: String) -> void:
 
 func close_phone() -> void:
 	phone.visible = false
+
+## in a headset: the page out on paper, as the part of the game's screens it is (VRView), or null (none out)
+func paper_page():
+	return paper_panel.get_global_rect() if phone.visible and Kit.on_paper else null
+
+## the paper put back (let go of, or its "Put it back")
+func close_paper() -> void:
+	close_phone()
 
 func _process(dt: float) -> void:
 	t_ui -= dt
@@ -178,10 +211,22 @@ func _refresh() -> void:
 
 ## something in the kitchen was tapped
 func job(name: String, act: Dictionary) -> void:
-	if phone.visible: return
+	if phone.visible:
+		if not Kit.on_paper: return
+		close_phone()                    # (in a headset: you put one paper back as you take the next)
 	var G := Game
 	var morning: bool = G.s.phase == "morning"
+	if name.begins_with("paper_"):
+		var tab := name.substr(6)
+		var allowed := Hub.allowed_tabs()
+		if allowed.size() > 0 and not allowed.has(tab):
+			Kit.main.toast("That is %s's paperwork" % Story.BOSS)
+			return
+		open_phone(tab)
+		return
 	match name:
+		"phone": Kit.main.toast("The phone rings with orders once you are open")
+		"tablet": Kit.main.toast(("%s sends orders here once you are open" % Data.APP.name) if G.s.app.on else "The delivery app's tablet: join on the Front of house page")
 		"open" when not Tutor.may_open():
 			Kit.main.toast("Not yet: %s has more to show you" % Story.BOSS)
 		"open":

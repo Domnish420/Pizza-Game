@@ -227,6 +227,111 @@ def clipboard():
     cyl(0.006, 0.02, (0, 0.17, -0.005), chrome(), axis="z", seg=8, name="nail")
 
 
+## the paperwork rack's cells: (the game's page, the label), left to right, top row first (FPWorld.PAPERS and PH match)
+PAPERS = [("home", "DIARY"), ("suppliers", "ORDERS"), ("kit", "KITBOX"), ("menu", "MENU"),
+          ("boh", "KITCHEN"), ("foh", "FRONT"), ("staff", "STAFF"), ("property", "PREMISES")]
+PH_CW, PH_CH, PH_D, PH_T = 0.115, 0.15, 0.13, 0.01       # a cell's width and height, the depth, the wood
+PH_COLS = 2                                                 # two cells across, four down (the strip of wall by the back door)
+
+
+@model("pigeonholes")
+def pigeonholes():
+    """the paperwork on the wall: a wooden rack of eight cells, each with what you run the place with in it (the
+    diary, the order book, the KitBox catalogue, the menu folder, the kitchen's manuals, the front's bookings, the
+    staff rota, the post about the premises) and a brass label under it, two across and four down. Facing +Z, its back
+    on the wall at z 0, the origin at the middle of its back. You take the papers out to read and fill them in (the
+    game's pages on paper)"""
+    rows = (len(PAPERS) + PH_COLS - 1) // PH_COLS
+    W = PH_COLS * PH_CW + (PH_COLS + 1) * PH_T
+    H = rows * PH_CH + (rows + 1) * PH_T
+    wood = oak()
+    box((W, H, 0.008), (0, 0, 0.004), wood, name="back")
+    for k in range(rows + 1):                                   # the top, the shelves and the bottom
+        y = -H / 2 + PH_T / 2 + k * (PH_CH + PH_T)
+        box((W, PH_T, PH_D), (0, y, PH_D / 2), wood, bevel=0.003, name="shelf")
+    for k in range(PH_COLS + 1):                                # the sides and the divider
+        x = -W / 2 + PH_T / 2 + k * (PH_CW + PH_T)
+        box((PH_T, H, PH_D), (x, 0, PH_D / 2), wood, bevel=0.003, name="side")
+    brass = mat("brass", "#c9a24a", rough=0.35, metal=0.4)
+    ink = mat("label_ink", "#2a2219", rough=0.7)
+    for i, (key, word) in enumerate(PAPERS):
+        col, row = i % PH_COLS, i // PH_COLS
+        cx = -W / 2 + PH_T + PH_CW / 2 + col * (PH_CW + PH_T)
+        floor = H / 2 - PH_T - PH_CH - row * (PH_CH + PH_T)        # the shelf the cell stands on (its top)
+        _paper_in(key, cx, floor)
+        # the label plate on the shelf's front edge under the cell
+        box((0.1, 0.022, 0.003), (cx, floor - PH_T / 2, PH_D + 0.0015), brass, bevel=0.0008, name="plate")
+        text(word, (cx, floor - PH_T / 2, PH_D + 0.0035), ink, size=0.0135, depth=0.0008, name="label")
+
+
+def _paper_in(key, cx, y):
+    """what stands in each cell of the paperwork rack (its floor at height y, centred on x cx)"""
+    def sheet(w, h, x, z, col, lean=0.0, name="sheet"):
+        box((w, h, 0.004), (x, y + h / 2 * math.cos(math.radians(lean)), z), mat(name, col, rough=0.85), rot=(lean, 0, 0), name=name)
+    if key == "home":                                            # the diary: a red hardback, lying flat, a ribbon out
+        box((0.1, 0.03, 0.115), (cx, y + 0.015, 0.068), mat("diary", "#8e2a24", rough=0.6), bevel=0.004, name="diary")
+        box((0.096, 0.024, 0.004), (cx + 0.002, y + 0.015, 0.124), mat("pages", "#f4ecd6", rough=0.9), name="pages")
+        box((0.008, 0.002, 0.03), (cx + 0.042, y + 0.006, 0.128), mat("ribbon", "#e0b23a", rough=0.6), rot=(70, 0, 0), name="ribbon")
+    elif key == "suppliers":                                     # the order book: a yellow carbon pad, standing
+        box((0.095, 0.13, 0.016), (cx, y + 0.065, 0.06), mat("order_pad", "#f2cf3c", rough=0.8), bevel=0.002, rot=(-8, 0, 0), name="pad")
+        box((0.097, 0.018, 0.018), (cx, y + 0.122, 0.069), mat("pad_spine", "#3a4b6a", rough=0.6), rot=(-8, 0, 0), name="pad_spine")
+    elif key == "kit":                                           # the KitBox catalogue: glossy, leaning back
+        box((0.1, 0.14, 0.008), (cx, y + 0.068, 0.05), mat("catalogue", "#2f6fb3", rough=0.3), rot=(-12, 0, 0), name="catalogue")
+        box((0.08, 0.03, 0.002), (cx, y + 0.1, 0.06), mat("catalogue_band", "#f4c64f", rough=0.3), rot=(-12, 0, 0), name="band")
+    elif key == "menu":                                          # the menu folder: burgundy, a gold corner
+        box((0.1, 0.14, 0.012), (cx, y + 0.07, 0.07), mat("menu_folder", "#6b1f2a", rough=0.5), bevel=0.003, rot=(-6, 0, 0), name="folder")
+        box((0.03, 0.03, 0.013), (cx + 0.036, y + 0.122, 0.074), mat("gilt", "#d8b04a", rough=0.35, metal=0.4), rot=(-6, 0, 0), name="corner")
+    elif key == "boh":                                           # the kitchen's manuals: two grey ring binders
+        for k in range(2):
+            box((0.04, 0.135, 0.11), (cx - 0.024 + k * 0.046, y + 0.0675, 0.065), mat("binder", "#6d7a82", rough=0.6), bevel=0.003, name="binder")
+            box((0.024, 0.03, 0.002), (cx - 0.024 + k * 0.046, y + 0.1, 0.121), mat("binder_label", "#f4ecd6", rough=0.9), name="binder_label")
+    elif key == "foh":                                           # the bookings book: green, standing
+        box((0.09, 0.13, 0.03), (cx, y + 0.065, 0.06), mat("bookings", "#2f6b4a", rough=0.6), bevel=0.004, rot=(-5, 0, 0), name="bookings")
+    elif key == "staff":                                         # the rota: a few ruled sheets
+        for k in range(3):
+            sheet(0.1, 0.13, cx + (k - 1) * 0.004, 0.045 + k * 0.012, "#fbf8ef" if k != 1 else "#e8f0f6", lean=-6 - k * 2, name="rota")
+        for k in range(5):
+            box((0.08, 0.002, 0.001), (cx, y + 0.03 + k * 0.022, 0.075), mat("rota_line", "#8a9aa6", rough=0.8), rot=(-10, 0, 0), name="rota_line")
+    elif key == "property":                                      # the post: envelopes stacked flat
+        for k in range(4):
+            box((0.11, 0.006, 0.075), (cx + (k % 2) * 0.004 - 0.002, y + 0.003 + k * 0.007, 0.07 + (k % 3) * 0.006), mat("envelope", ["#f3e6c8", "#d9c09a", "#fbf8ef", "#e9d2b0"][k], rough=0.9), rot=(0, (k % 3 - 1) * 5, 0), name="envelope")
+
+
+@model("wallphone")
+def wallphone():
+    """the shop's telephone on the wall, for phone orders: a chunky cream wall phone, its red handset in the cradle on
+    the left, the keypad on the right and a coiled cord. Facing +Z, its back on the wall at z 0, the origin at the
+    middle of its back. The game shakes it while it rings; you pick the handset up to answer"""
+    body = mat("phone_body", "#f1e6cf", rough=0.45)
+    box((0.17, 0.21, 0.05), (0, 0, 0.025), body, bevel=0.014, name="body")
+    box((0.05, 0.2, 0.012), (-0.04, 0, 0.054), mat("phone_cradle", "#ddcfb2", rough=0.5), bevel=0.004, name="cradle")
+    dial = mat("phone_key", CHARCOAL, rough=0.5)
+    for i in range(12):                                          # the keypad
+        x, y = 0.02 + (i % 3) * 0.022, 0.03 - (i // 3) * 0.022
+        box((0.015, 0.014, 0.006), (x, y, 0.052), dial, bevel=0.002, name="key")
+    box((0.06, 0.022, 0.004), (0.042, 0.075, 0.051), mat("phone_window", "#cfe0c8", rough=0.3), name="display")
+    hs = mat("phone_handset", TOMATO, rough=0.4)
+    box((0.036, 0.17, 0.03), (-0.04, 0, 0.078), hs, bevel=0.012, name="handset_grip")
+    for y in (-0.078, 0.078):
+        box((0.056, 0.05, 0.042), (-0.04, y, 0.082), hs, bevel=0.016, name="handset_cup")
+    pts = [(-0.04, -0.1, 0.07)]
+    for k in range(1, 40):
+        t = k / 39
+        pts.append((-0.04 + 0.011 * math.sin(t * math.pi * 16), -0.1 - t * 0.13, 0.06 + 0.011 * math.cos(t * math.pi * 16)))
+    tube(pts, 0.0028, mat("phone_cord", TOMATO, rough=0.5), name="cord")
+
+
+@model("apptablet")
+def apptablet():
+    """the delivery app's tablet in a holder on the wall: orders come up on its screen and you tap to accept them.
+    Facing +Z, its back on the wall at z 0, the origin at the middle of its back. The game writes on its screen"""
+    box((0.26, 0.18, 0.012), (0, 0, 0.012), mat("tablet_case", CHARCOAL, rough=0.45), bevel=0.008, name="case")
+    box((0.235, 0.155, 0.002), (0, 0, 0.0185), mat("tablet_screen", "#15201a", rough=0.2), name="screen")
+    box((0.2, 0.03, 0.02), (0, -0.098, 0.012), steel(), bevel=0.004, name="holder")
+    for x in (-0.11, 0.11):
+        box((0.02, 0.05, 0.016), (x, -0.075, 0.012), steel(), bevel=0.004, name="holder_arm")
+
+
 @model("sign")
 def sign():
     """the chalkboard sign hanging in the hatch (the game writes OPEN / LOCK UP on it)"""

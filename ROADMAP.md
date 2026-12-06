@@ -136,6 +136,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       launching peel and the turning peel (turn and dome pizzas in the oven with it)
 - [x] Quest: sounds placed in the room (the phone's VR viewer too); the panel within reach, poked with a fingertip
 - [x] Quest: the pizza wheel in your hand (rolled across the pizza on the board, it cuts)
+- [x] Quest: nothing flat in front of you (no phone, no touch buttons, no top bar): paperwork in a rack of pigeonholes
+      you take out in your hand on a clipboard and poke; questions on a clipboard; the recipe card in a holder; the
+      telephone and the app's tablet on the wall; messages, Marco and what you are doing as words in the room
+- [ ] Quest: the papers drawn as real paper (handwriting, the order book's carbon copies) rather than the Hub's pages
 - [ ] VR (OpenXR, Quest): the same kitchen with tracked hands
 - [x] A clock on the wall in each scene to clock in and out on (open, close early, lock up), its hands keeping time
 - [x] Hands that change pose with what they hold (open, pinch, grip)

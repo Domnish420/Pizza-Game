@@ -48,6 +48,19 @@ var kitchen = null                     # the KitchenScreen between services: it 
 var view_closed := "front"             # where you are looking between services
 var ctrls: Dictionary
 var job_labels := {}                   # job -> Label3D saying how that job stands
+# the paperwork rack on the left wall, between the prep tablet and the back door (fp.pigeonholes): each cell is one of
+# the pages you run the place with, two across, top row first. On a screen it opens that page on the phone; in a
+# headset you take the paper out and read it in your hand (VRView)
+const PAPERS := ["home", "suppliers", "kit", "menu", "boh", "foh", "staff", "property"]
+const PAPERS_AT := Vector3(-1.62, 1.635, 0.19)
+const PH := {"cw": 0.115, "ch": 0.15, "d": 0.13, "t": 0.01, "cols": 2}     # its cells (as tools/models/props.py builds it)
+const CARD_AT := Vector3(0.46, 0.93, -0.44)         # (in a headset) the recipe card's holder, on the counter right of the bench
+const PHONE_AT := Vector3(1.62, 1.5, -0.42)         # the telephone on the right wall (phone orders)
+const TABLET_AT := Vector3(1.62, 1.3, -0.78)        # the delivery app's tablet beside it
+var wall_phone: Node3D
+var app_tablet: Node3D
+var tablet_text: Label3D
+var card_surface: FPSurface = null      # in a headset: the recipe card in its holder at the back of the bench
 var job_nodes := {}                    # job -> Node3D (things that change with the state)
 ## the clock above the pass (the hatch in the van): you clock in and out on it; the game turns its hands
 const CLOCK_AT := Vector3(0.0, 2.11, -1.087)
@@ -997,6 +1010,22 @@ func _back_of_house() -> void:
 	if dine:            # a restaurant is open above the counters: the clipboard hangs from the pass's header on strings
 		for x in [-0.08, 0.08]: _string(cb, Vector3(x, 0.15, -0.004), Vector3(x * 0.7, 0.42, -0.004))
 	_job("checklist", cb, Vector3(0.26, 0.34, 0.06), Vector3.ZERO, Vector3(0, 0.27, 0.05))
+	# the paperwork rack on the left wall, above the sink by the back door: one cell for each page you run the place with
+	var ph := _prop("pigeonholes", PAPERS_AT, _mk_pigeonholes)
+	ph.rotation_degrees.y = 90.0
+	for i in PAPERS.size():
+		_tappable(ph, Vector3(PH.cw, PH.ch, PH.d), _ph_cell(i), {"kind": "job", "job": "paper_" + PAPERS[i]})
+	job_nodes.papers = ph
+	# the telephone (phone orders) and the delivery app's tablet, on the right wall above the side counter
+	wall_phone = _prop("wallphone", PHONE_AT, _mk_wallphone)
+	wall_phone.rotation_degrees.y = -90.0
+	_tappable(wall_phone, Vector3(0.2, 0.26, 0.12), Vector3(0, 0, 0.05), {"kind": "phone"})
+	app_tablet = _prop("apptablet", TABLET_AT, _mk_apptablet)
+	app_tablet.rotation_degrees.y = -90.0
+	_tappable(app_tablet, Vector3(0.27, 0.2, 0.06), Vector3(0, 0, 0.02), {"kind": "tablet"})
+	tablet_text = _label("", Vector3(0, 0.0, 0.022), 30, Color("9ff0b0"), app_tablet, false, 0.0008)
+	tablet_text.width = 280
+	tablet_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var sign := _prop("sign", Vector3(0.58, 1.66, -1.06), _mk_sign)
 	sign_text = _label("", Vector3(0, 0.0, 0.04), 44, Color("f4c64f"), sign, false, 0.0016)
 	# the clock above the pass: tap it to clock in (open up), to clock out early in service, and to clock out at night
@@ -1063,6 +1092,25 @@ func _string(parent: Node3D, a: Vector3, b: Vector3) -> void:
 	var d := b - a
 	var c := _cyl(0.0025, d.length(), (a + b) / 2.0, Color("cdbf9a"), parent)
 	c.rotation.z = -atan2(d.x, d.y)
+
+## the middle of the rack's cell i, in the rack's own space (its back on the wall, facing +Z)
+func _ph_cell(i: int) -> Vector3:
+	var rows := ceili(PAPERS.size() / float(PH.cols))
+	var w: float = PH.cols * PH.cw + (PH.cols + 1) * PH.t
+	var h: float = rows * PH.ch + (rows + 1) * PH.t
+	return Vector3(-w / 2.0 + PH.t + PH.cw / 2.0 + (i % PH.cols) * (PH.cw + PH.t), h / 2.0 - PH.t - PH.ch / 2.0 - (i / PH.cols) * (PH.ch + PH.t), PH.d / 2.0)
+
+func _mk_pigeonholes(r: Node3D) -> void:
+	var rows := ceili(PAPERS.size() / float(PH.cols))
+	_box(Vector3(PH.cols * PH.cw + (PH.cols + 1) * PH.t, rows * PH.ch + (rows + 1) * PH.t, PH.d), Vector3(0, 0, PH.d / 2.0), Color("b98a55"), r)
+	for i in PAPERS.size(): _box(Vector3(0.1, 0.13, 0.02), _ph_cell(i) + Vector3(0, 0, 0.045), Color(["8e2a24", "f2cf3c", "2f6fb3", "6b1f2a", "6d7a82", "2f6b4a", "fbf8ef", "f3e6c8"][i]), r)
+
+func _mk_wallphone(r: Node3D) -> void:
+	_box(Vector3(0.17, 0.21, 0.05), Vector3(0, 0, 0.025), Color("f1e6cf"), r)
+	_box(Vector3(0.05, 0.2, 0.04), Vector3(-0.04, 0, 0.07), Color("e0533a"), r)
+
+func _mk_apptablet(r: Node3D) -> void:
+	_box(Vector3(0.26, 0.18, 0.012), Vector3(0, 0, 0.012), Color("33383b"), r)
 
 func _mk_clipboard(r: Node3D) -> void:
 	_box(Vector3(0.24, 0.32, 0.015), Vector3.ZERO, Color("8a6a40"), r)
@@ -1775,6 +1823,13 @@ func _sync_tickets() -> void:
 
 func _sync_misc(_dt: float) -> void:
 	crates.visible = Game.s.dock.size() > 0
+	if wall_phone != null:
+		var ringing: bool = svc.phones.size() > 0
+		wall_phone.rotation_degrees.z = sin(Time.get_ticks_msec() * 0.06) * 4.0 if ringing else 0.0
+	if tablet_text != null:
+		var n: int = svc.tablet.size()
+		tablet_text.text = ("%s\n%d new order%s: tap to accept" % [Data.APP.name, n, "" if n == 1 else "s"]) if n > 0 else (Data.APP.name if Game.s.app.on else "")
+		tablet_text.modulate = Color("ffd166") if n > 0 else Color("9ff0b0")
 	if not svc.mouse.is_empty():
 		if mouse_node == null:
 			mouse_node = _prop("mouse", Vector3.ZERO, _mk_mouse)
@@ -2491,6 +2546,7 @@ func _xr_grab(i: int, h: Dictionary, o: Transform3D) -> void:
 	xr_grip[i] = on
 	var vh := _vr_hand(i)
 	var palm: Vector3 = vh.palm() if vh != null else (o * (h.get("palm", h.aim) as Transform3D)).origin
+	if on and Kit.main != null and Kit.main.vr != null and Kit.main.vr.paper_grab(i, palm): return     # (the clipboard)
 	if on: _xr_take(i, palm)
 	else: _xr_let_go(i, palm)
 
@@ -2511,7 +2567,9 @@ func _body_near(at: Vector3, reach: float):
 	for r in get_world_3d().direct_space_state.intersect_shape(q, 24):
 		var c = r.collider
 		if c == null or not c.has_meta("act"): continue
-		var d: float = (c as Node3D).global_position.distance_to(at)
+		# to the middle of the shape touched (one body can have its shape off to one side: a pigeonhole in the rack)
+		var sh = (c as CollisionObject3D).shape_owner_get_owner((c as CollisionObject3D).shape_find_owner(r.shape))
+		var d: float = (sh as Node3D if sh is Node3D else c as Node3D).global_position.distance_to(at)
 		if d < bd:
 			bd = d
 			best = c
@@ -2550,6 +2608,8 @@ func _xr_take(i: int, palm: Vector3) -> void:
 			_xr_hold_wheel(i)
 		_:
 			_tap(act)
+			# paperwork taken out of the rack (or off its hook) comes out in the hand that took it
+			if kitchen != null and kitchen.paper_page() != null and Kit.main.vr != null: Kit.main.vr.paper_from(i)
 
 ## the ladle itself in your fist: the handle up through it, the bowl below your little finger (where you scoop and
 ## pour with it); its hook on the rail is empty while you have it
@@ -3088,6 +3148,7 @@ func _xr_buttons(i: int, h: Dictionary) -> void:
 		var key := "%s%d" % [b, i]
 		if on and not xr_btn.get(key, false):
 			if b == "by" and svc != null and svc.tool != "" and svc.tool_hand == i: svc.put_down()
+			elif b == "by" and svc != null and not svc.busy.is_empty(): svc.stop_busy()        # (stop what you were doing)
 			elif b == "menu": face(cur_view())
 		xr_btn[key] = on
 
@@ -3162,12 +3223,22 @@ func _tap(act: Dictionary) -> void:
 			svc._ask_close()              # the clock in service: clock out early?
 			return
 	if act.kind == "job" or svc == null:
-		if kitchen != null: kitchen.job(act.get("job", act.kind), act)
+		if kitchen != null: kitchen.job(String(act.get("job", act.kind)), act)
 		elif act.get("job", "") == "crates": svc.set_view("prep")
 		elif act.get("job", "") in ["temp_fridge", "temp_freezer"]: Kit.main.toast("The %s is reading %.1f °C" % ["fridge" if act.job == "temp_fridge" else "freezer", Checks.temp_of("fridge" if act.job == "temp_fridge" else "freezer")])
 		else: Kit.main.toast("That can wait until after service")
 		return
 	match act.kind:
+		"phone":
+			if svc.phones.is_empty():
+				Kit.main.toast("Nobody on the line")
+				return
+			svc.answer_phone()
+		"tablet":
+			if svc.tablet.is_empty():
+				Kit.main.toast("No app orders waiting" if Game.s.app.on else "You are not on the delivery app")
+				return
+			svc.accept_app()
 		"pass":
 			if svc.board.is_empty():
 				Kit.main.toast("Nothing on the board to send out. Pull it from the oven and slice it first")
@@ -3227,3 +3298,19 @@ func _tap(act: Dictionary) -> void:
 					svc.do_action(a, true)
 					return
 
+
+## in a headset the recipe card is a card in the room (no screen in front of you): in a holder on the counter to the
+## right of the bench, turned up to you. The service's card (the pizza, its grams, the one thing to do next) is drawn on it
+func hang_card(card: Control) -> void:
+	if card_surface != null: return
+	card.get_parent().remove_child(card)
+	var s := FPSurface.new()
+	s.setup("card", card, Vector2i(340, 310), Vector2(0.22, 0.2), false)
+	s.position = CARD_AT + Vector3(0, 0.1, 0)
+	s.rotation_degrees = Vector3(-24.0, -45.0, 0.0)
+	add_child(s)
+	s.body.collision_layer = 0                 # (a card to read: your hands go past it)
+	s.body.input_ray_pickable = false
+	card_surface = s
+	var holder := _box(Vector3(0.2, 0.02, 0.05), CARD_AT + Vector3(0, 0.01, 0.02), Color("9aa3a8"))
+	holder.rotation_degrees.y = -45.0

@@ -220,6 +220,26 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   Meta's passthrough (`XRRig.passthrough`: the alpha-blend environment and a see-through window behind the kitchen,
   the `shell` hidden); ARCore is never started on the headset. Tests: `XRRig.test` is a
   stand-in headset (head and hands in the headset's space); the stand-in draws through the phone eyes.
+- **Nothing flat in a headset** (the owner: the phone's touch controls are "really jarring" on the Quest). With a
+  real headset (`XRRig.running()`) `Main` turns on `Kit.paper()`: the palette becomes paper (cream, dark ink;
+  `Kit.on_paper`) and no screen floats in front of you. In service (`ServiceScreen._no_screen`) the top bar, the
+  station buttons, the stick, the put-down button and the busy panel go: you look round (the time is the clock above
+  the pass), B or Y puts down what is in your hand or stops what you are tied up with. The recipe card stands in a
+  holder on the counter right of the bench (`FPWorld.hang_card`, an `FPSurface`). The telephone (`fp.wallphone`,
+  it shakes while a call is waiting: lift it to answer) and the delivery app's tablet (`fp.apptablet`, "N new
+  orders: tap to accept") are on the right wall. Between services the phone is gone too: the paperwork is a rack of
+  pigeonholes on the left wall by the back door (`fp.pigeonholes`, `FPWorld.PAPERS`: the diary, the order book, the
+  KitBox catalogue, the menu folder, the kitchen's manuals, the front of house, the staff rota, the premises), the
+  stock sheet is the fridge, the checklist is the clipboard by the pass, the dough plan the trays. Close your hand on
+  one (or tap it) and that Hub page comes out in that hand on a clipboard (`VRView._paper`: the page's part of the
+  game's screens on a quad, `paper_page`, 1000 px of them across, some 47 cm, an open folder); a fingertip of the
+  other hand presses its buttons; open your hand, or press its "Put it back", and it goes back. A dialog is a sheet
+  on a clipboard in front of you, within reach (`paper_kind` "dialog"); the title and its menus are a sheet at eye
+  level. What the game says (a message, what you are busy with, how the pizza you sent came out, what Marco says) is
+  words in the room (`VRView._caption`, a `Label3D` a little below where you look, following lazily). Marco's
+  lessons point at things in the room instead of buttons, and a line you read carries on by itself once you have had
+  time to read it (`Tutor.read_secs`) or at once on A or X; his words name the rack, the fridge and the clipboard
+  instead of the phone. The phone build is unchanged.
 - **AR** (`scripts/fp/ar_mode.gd`, setting `ar`: off / move / camera; the owner: "an AR mode ... still using the phone
   to control"). ARCore comes from the godot_arcore plugin (`addons/ARCorePlugin`, built by
   `tools/android/build_arcore.sh`). The game keeps drawing the kitchen itself: it reads only the phone's pose (the

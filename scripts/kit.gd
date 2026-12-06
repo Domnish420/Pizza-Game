@@ -2,16 +2,33 @@ class_name Kit
 ## Small UI toolkit: colours, text helpers and styled controls, so every screen looks consistent.
 ## Restyling the game = changing this file (or replacing these with a Godot Theme resource).
 
-const BG := Color("1c2a22")
-const PANEL := Color("26382d")
-const PANEL2 := Color("304638")
-const LINE := Color("3d5646")
-const INK := Color("f7eed9")
-const MUTED := Color("b3c2b0")
-const CHEESE := Color("f4c64f")
-const TOMATO := Color("e2553c")
-const BASIL := Color("74c47a")
-const DARK := Color("1b2a1f")
+# the colours (a screen's: light ink on dark green). In a headset every page is paper in the room, so they turn to dark
+# ink on cream paper (paper()), before the screens are built
+static var BG := Color("1c2a22")
+static var PANEL := Color("26382d")
+static var PANEL2 := Color("304638")
+static var LINE := Color("3d5646")
+static var INK := Color("f7eed9")
+static var MUTED := Color("b3c2b0")
+static var CHEESE := Color("f4c64f")
+static var TOMATO := Color("e2553c")
+static var BASIL := Color("74c47a")
+static var DARK := Color("1b2a1f")
+static var on_paper := false
+
+## printed on paper: dark ink on cream, the highlights deep enough to read on it
+static func paper() -> void:
+	on_paper = true
+	BG = Color("f3ead4")
+	PANEL = Color("e9dcbd")
+	PANEL2 = Color("dccca6")
+	LINE = Color("c4b08a")
+	INK = Color("2a2219")
+	MUTED = Color("6b5d4a")
+	CHEESE = Color("a8720c")
+	TOMATO = Color("b4331d")
+	BASIL = Color("2f7a3a")
+	DARK = Color("fbf4e2")
 
 static var main  # the Main node (screen switching, modal, toast)
 

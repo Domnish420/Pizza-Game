@@ -168,14 +168,22 @@ controllers:
   Anything else you can tap (a ticket, the pass, the bin, the clock) answers to a grab as to a tap
 - pinch (or pull the trigger) at something out of reach: a pan on the rail (that hand takes what is in it), a
   ticket, a customer, the pass, the clock. A thin beam shows what the hand points at
-- the game's screens float on a panel in front of you, within reach: poke a button with a fingertip to press it
-  (drag along it, draw back to let go), or point at it from anywhere and pinch (a ring shows where); hold the
-  pinch to drag
+- nothing floats flat in front of you: no phone, no buttons, no top bar. The time is the clock above the pass; the
+  recipe card stands in a holder on the counter right of the bench; the telephone on the right wall shakes when a
+  call comes in (take the handset); the delivery app's tablet beside it says how many orders wait (tap it to accept)
+- the paperwork is a rack of pigeonholes on the left wall by the back door: the diary, the order book, the KitBox
+  catalogue, the menu folder, the kitchen's manuals, front of house, the staff rota, the premises. The stock sheet is
+  the fridge, the checklist the clipboard by the pass, the dough plan the trays. Close your hand on one and it comes
+  out in your hand on a clipboard: poke its buttons with a fingertip of the other hand (drag along it, draw back to
+  let go), or point and pinch; open your hand (or press "Put it back") and it goes back
+- a question from the game comes on a clipboard in front of you, within reach: poke its buttons the same way
+- what the game says (a message, how your pizza came out, what you are busy with, Marco) is written in the room a
+  little below where you look. A line of Marco's you just read carries on by itself, or at once on A or X
 - sounds come from where they happen: the fire crackles in the oven, the bell rings at the pass, the customers
   murmur beyond the hatch, a delivery knocks at the back door, your hands' taps and slaps are at your hands (in the
   phone's VR viewer too)
-- the thumbstick turns you to the next station round; B (right) or Y (left) puts down what that hand holds; the menu
-  button makes where you stand and look your station again
+- the thumbstick turns you to the next station round; B (right) or Y (left) puts down what that hand holds, or
+  stops what you are tied up with; the menu button makes where you stand and look your station again
 - the controllers buzz as your hands touch and pinch
 - AR's "the kitchen in your room" (Settings > Controls > AR) is the headset's passthrough: your real room through
   its cameras, with the counters, the oven and the customers standing in it

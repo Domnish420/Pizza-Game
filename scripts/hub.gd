@@ -5,6 +5,9 @@ extends VBoxContainer
 ## Morning (from 07:00): deliveries, prep, cleaning, then open. Evening: clean down, make tomorrow's dough,
 ## order tomorrow's stock, lock up. Jobs take time on the clock.
 
+## each page as paper in a headset (its name at the top: you take it out of the rack or off its hook)
+const PAPER_NAMES := {"home": "The diary", "jobs": "Checklist", "suppliers": "Order book", "kit": "KitBox catalogue", "stores": "Stock sheet",
+	"dough": "Dough plan", "menu": "Menu folder", "boh": "Kitchen manuals", "foh": "Front of house", "staff": "Staff rota", "property": "The premises"}
 const TABS := [["home", "Today"], ["jobs", "Jobs"], ["suppliers", "Suppliers"], ["kit", "KitBox"], ["stores", "Stores"], ["dough", "Dough"], ["menu", "Menu"],
 	["boh", "Kitchen"], ["foh", "Front"], ["staff", "Staff"], ["property", "Property"]]
 var tab := "home"
@@ -46,6 +49,19 @@ func render() -> void:
 	Kit.clear(rail)
 	Kit.clear(page)
 	var v := G.venue()
+	rail.visible = not Kit.on_paper
+	if Kit.on_paper:
+		# paper: the page's name, the day and the money; no tabs (each page is its own paper in the room)
+		var pl := Kit.label(PAPER_NAMES.get(tab, tab.capitalize()), 26)
+		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(pl)
+		top.add_child(Kit.label("%s, day %d" % [Data.DAY_NAME[G.weekday()], G.s.day], 17, Kit.MUTED))
+		if Story.employed(): top.add_child(Kit.label("Savings " + Kit.money(G.s.story.savings), 22, Kit.CHEESE))
+		else: top.add_child(Kit.label(Kit.money(G.s.cash), 24, Kit.TOMATO if G.s.cash < 0 else Kit.CHEESE))
+		var close: Callable = Kit.main.screen().close_paper if Kit.main != null and Kit.main.screen() != null and Kit.main.screen().has_method("close_paper") else Callable()
+		if close.is_valid(): top.add_child(Kit.button("Put it back", close, "ghost", 16))
+		call("_page_" + tab)
+		return
 	var name_l := Kit.label(Story.EMPLOYER if Story.employed() else v.name, 26)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_l.clip_text = true
@@ -74,7 +90,7 @@ func render() -> void:
 	top.add_child(Kit.chip("Level %d  (%d / %d)" % [G.s.level, G.s.xp, G.xp_need(G.s.level)], Kit.PANEL, Kit.INK, 17))
 	if Story.employed(): top.add_child(Kit.label("Savings " + Kit.money(G.s.story.savings), 24, Kit.CHEESE))
 	else: top.add_child(Kit.label(Kit.money(G.s.cash), 28, Kit.TOMATO if G.s.cash < 0 else Kit.CHEESE))
-	var allowed: Array = {"pizzaiolo": ["home", "jobs", "menu"], "senior": ["home", "jobs", "suppliers", "kit", "stores", "dough", "menu"]}.get(Story.role(), [])
+	var allowed := allowed_tabs()
 	for t in TABS:
 		if allowed.size() > 0 and not allowed.has(t[0]): continue
 		var b := Kit.button(t[1], go.bind(t[0]), "tab_on" if tab == t[0] else "tab", 20)
@@ -83,6 +99,10 @@ func render() -> void:
 	call("_page_" + tab)
 	await get_tree().process_frame
 	if is_instance_valid(scroll): scroll.scroll_vertical = keep
+
+## the pages your job lets you use (all of them when it is your own place)
+static func allowed_tabs() -> Array:
+	return {"pizzaiolo": ["home", "jobs", "menu"], "senior": ["home", "jobs", "suppliers", "kit", "stores", "dough", "menu"]}.get(Story.role(), [])
 
 # ---------- helpers ----------
 func _stats(parent: Node, items: Array) -> void:
@@ -148,6 +168,8 @@ func _page_home() -> void:
 	var c := G.calc()
 	var v := G.venue()
 	if Story.stage() != "free": _story_card()
+	if Kit.on_paper and Tutor.kind == "senior":          # (a headset has no Skip button on a screen: it is in the diary)
+		page.add_child(Kit.button("Skip the training day", func(): Tutor.skip_b.pressed.emit(), "ghost", 16))
 	var g := Kit.grid(2)
 	page.add_child(g)
 	var hero = Kit.card(G.date_text())

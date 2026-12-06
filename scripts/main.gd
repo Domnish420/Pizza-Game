@@ -14,6 +14,7 @@ var toast_t := 0.0
 
 func _ready() -> void:
 	Kit.main = self
+	if XRRig.running(): Kit.paper()       # (a headset: every page is paper in the room, ink on cream)
 	add_child(PerfOverlay.new())          # (shown when "Show performance" is on in Settings)
 	pad_ui = PadUI.new()
 	add_child(pad_ui)
