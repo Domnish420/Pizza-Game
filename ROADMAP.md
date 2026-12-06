@@ -3,6 +3,10 @@
 What is built, what is next, and the order we are doing it in. The owner's priorities come first. Everything is built
 in this repo; the vision and the art style are in `DESIGN.md`.
 
+**Direction (owner, December 2026): VR only for now.** All new work targets the Quest build. The phone build (touch,
+the phone VR viewer, AR) is paused: it is left as it is until the full VR game works, then we work backwards from
+the finished VR game to the phone.
+
 ## Story mode (the tutorial and career)
 
 The game starts as a job in someone else's pizzeria and works up to running your own.
