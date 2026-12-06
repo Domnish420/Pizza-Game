@@ -166,8 +166,12 @@ controllers:
   Anything else you can tap (a ticket, the pass, the bin, the clock) answers to a grab as to a tap
 - pinch (or pull the trigger) at something out of reach: a pan on the rail (that hand takes what is in it), a
   ticket, a customer, the pass, the clock. A thin beam shows what the hand points at
-- the game's screens float on a panel in front of you; point at a button and pinch to press it (a ring shows where);
-  hold the pinch to drag
+- the game's screens float on a panel in front of you, within reach: poke a button with a fingertip to press it
+  (drag along it, draw back to let go), or point at it from anywhere and pinch (a ring shows where); hold the
+  pinch to drag
+- sounds come from where they happen: the fire crackles in the oven, the bell rings at the pass, the customers
+  murmur beyond the hatch, a delivery knocks at the back door, your hands' taps and slaps are at your hands (in the
+  phone's VR viewer too)
 - the thumbstick turns you to the next station round; B (right) or Y (left) puts down what that hand holds; the menu
   button makes where you stand and look your station again
 - the controllers buzz as your hands touch and pinch

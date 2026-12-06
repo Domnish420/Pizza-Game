@@ -182,7 +182,40 @@ func _ready() -> void:
 	add_child(ticket_root)
 	ladle_root = Node3D.new()
 	add_child(ladle_root)
+	_sound_places()
 	_look_at(cur_view(), true)
+
+## where the sounds come from in VR (Art.places): the fire, the logs and the peels at the oven; the bell at the pass;
+## the customers (their murmur, an order, paying) beyond the hatch or in the dining room; the knock at the back door;
+## the time clock; a ticket on the rail; your hands' own sounds (a tap, a slap, a sprinkle, a scoop, a cut) at the hand
+## that made them (snd_hand, moved each frame)
+var snd_hand: Node3D
+const HAND_SOUNDS := ["tap", "slap", "sprinkle", "scoop", "plop", "cut"]
+func _sound_places() -> void:
+	var front := Vector3(0, 1.25, -2.6 if dine else -1.8)
+	var spots := {"oven": [Vector3(1.38, 0.95, 0.2), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
+		"front": [front, ["murmur", "ding", "cash"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
+		"clock": [CLOCK_AT, ["punch"]], "rail": [Vector3(0, 1.9, -1.0), ["ticket"]]}
+	for k in spots:
+		var n := Node3D.new()
+		n.name = "Sound_" + k
+		add_child(n)
+		n.position = spots[k][0]
+		for snd in spots[k][1]: Art.places[snd] = n
+	snd_hand = Node3D.new()
+	snd_hand.name = "Sound_hand"
+	add_child(snd_hand)
+	for snd in HAND_SOUNDS: Art.places[snd] = snd_hand
+
+## each frame: in VR sounds come from their places (the window's or this kitchen's view listening from your head), and
+## your hands' sounds from the hand that is working (in a headset; with a controller's hands, in front of you, low)
+func _sound_where() -> void:
+	Art.spatial = VRView.active or XRRig.active
+	var vp := get_viewport()
+	if vp is SubViewport: vp.audio_listener_enable_3d = Art.spatial and not (XRRig.active and XRRig.test == null)
+	if not Art.spatial or snd_hand == null: return
+	var vh := _vr_hand(tap_hand) if XRRig.active else null
+	snd_hand.global_position = vh.tip() if vh != null and vh.visible else cam.global_transform * Vector3(0, -0.35, -0.45)
 
 # ---------- building blocks ----------
 func _mat(col: Color, rough: float = 0.75, metal: float = 0.0, unshaded: bool = false) -> StandardMaterial3D:
@@ -1197,6 +1230,7 @@ func _look_at(v: String, snap: bool = false) -> void:
 # ---------- every frame ----------
 func _process(dt: float) -> void:
 	time += dt
+	_sound_where()
 	_sound(dt)
 	if clock_hands.size() == 2 and clock_hands[0] != null and clock_hands[1] != null:
 		var mins: float = svc.minute() if svc != null else Day.now()
@@ -2300,7 +2334,12 @@ func _xr(_dt: float) -> void:
 		var tip := _xr_tip(i, h, o)
 		var aim: Transform3D = o * (h.aim as Transform3D)
 		var touching := false if holding else _xr_touch(i, tip)
-		_xr_point(i, aim, float(h.get("pinch", 0.0)), touching)
+		# a fingertip at the panel (within reach in front of you) pokes the game's screens on it
+		var pk := 0
+		if not touching and not xr_ui[i] and not xr_pinch[i] and Kit.main != null and Kit.main.vr != null:
+			pk = Kit.main.vr.poke(i, tip, _pokeable)
+		if pk > 0: _xr_laser(i, aim.origin, null)
+		else: _xr_point(i, aim, float(h.get("pinch", 0.0)), touching)
 		_xr_buttons(i, h)
 
 ## your real hands under the lifted dough (two fingertips held still on it lift it, as on the screen): turning them
@@ -2871,6 +2910,13 @@ func _xr_point(i: int, aim: Transform3D, pinch: float, touching: bool) -> void:
 	if Kit.main != null: Kit.main.pad_ui.ring(i, u if not touching else null, xr_ui[i])
 	var to = ui_pos if ui_pos != null else (hit.point if hit.has("point") else null)
 	_xr_laser(i, from, to if not touching else null)
+
+## whether a point on the game's screens takes a poke: what is drawn there is the screens' own (a button, a card, the
+## top bar), not the kitchen seen through them
+func _pokeable(px: Vector2) -> bool:
+	var c: Control = Kit.main.ui_at(px)
+	var fv := _fpview()
+	return c != null and c != fv and not (fv != null and c.is_ancestor_of(fv))
 
 ## a thin beam from the hand to what it points at (nothing when it points at nothing)
 func _xr_laser(i: int, from: Vector3, to) -> void:

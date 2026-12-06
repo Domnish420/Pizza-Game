@@ -3,7 +3,8 @@ extends "res://tests/bot.gd"
 ## the dough presses it; with the cheese in the right hand, the right fingertip spreads it while the left keeps
 ## pressing; a pinch at a pan takes what is in it into that hand; B lets go; a pinch on a button on the panel clicks it;
 ## the thumbstick turns you to the next station, the menu button looks at your station again; the controllers buzz; in
-## the menus your hands point at the panel. The headset's camera is exactly the game's head.
+## the menus your hands point at the panel; a fingertip pokes the panel (within reach); the sounds come from where they
+## happen. The headset's camera is exactly the game's head.
 
 var XR                                  # the XRRig script, loaded once the autoloads are up
 var w
@@ -297,6 +298,47 @@ func run() -> void:
 	check(svc.view == "oven", "and a pinch clicks it: you are at the oven", svc.view)
 	check(int(XR.test.get("pulses", 0)) > 0, "the controllers buzz when your hands touch and pinch", XR.test.get("pulses", 0))
 	await shot("quest-panel")
+
+	# the panel is within reach in a headset: a fingertip pushed into a button on it presses it, drawn back it lets go
+	await wait(1.2)
+	var fb: Rect2 = svc.tab_btns.front.get_global_rect()
+	var pn: Vector3 = m.vr.panel.global_transform.basis.z
+	var fspot: Vector3 = m.vr.panel.global_transform * Vector3((fb.get_center().x / m.vr.ui_vp.size.x - 0.5) * pq.x, (0.5 - fb.get_center().y / m.vr.ui_vp.size.y) * pq.y, 0.0)
+	check(w.cam.global_position.distance_to(fspot) < 0.75, "in a headset the panel is within reach", snappedf(w.cam.global_position.distance_to(fspot), 0.01))
+	for dz in [0.08, 0.03, -0.005, -0.005]:
+		var tp: Vector3 = fspot + pn * dz
+		set_hands(hand(rig(tp), pointing(tp + pn * 0.1, tp)), rest(-1.0))
+		await frames(2)
+		if dz == 0.03: check(m.pad_ui.rings[0].visible and fb.has_point(m.pad_ui.rings[0].position), "a fingertip near it: a ring where it would press", m.pad_ui.rings[0].position)
+	check(m.vr.poke_at[0] != null, "pushed into the Front button: it presses", m.vr.poke_d[0])
+	var tq: Vector3 = fspot + pn * 0.06
+	set_hands(hand(rig(tq), pointing(tq + pn * 0.1, tq)), rest(-1.0))
+	await frames(3)
+	check(svc.view == "front" and m.vr.poke_at[0] == null, "drawn back out it lets go: a poke clicks it, you are at the front", svc.view)
+
+	# sounds come from where they happen: the bell at the pass, the fire at the oven, a tap at your hand
+	var A = root.get_node("Art")
+	check(A.spatial, "in VR the sounds are placed in the room", A.spatial)
+	A.sfx("bell")
+	var bell = A._players3.get("bell")
+	check(bell is AudioStreamPlayer3D and bell.playing and bell.global_position.distance_to(w.job_nodes.pass.global_position) < 0.3,
+		"the bell rings at the pass", bell.global_position if bell is Node3D else null)
+	for fk in 20:
+		A.loop("fire", 0.8)
+		await process_frame
+	var fl3 = A._loops3.get("fire")
+	check(fl3 is AudioStreamPlayer3D and fl3.playing and fl3.volume_db > -30.0 and fl3.global_position.distance_to(w.oven_light.global_position) < 0.5,
+		"the fire crackles from the oven", fl3.global_position if fl3 is Node3D else null)
+	var tp0: Vector3 = w.cam.global_position + w.cam.global_transform.basis * Vector3(0.2, -0.25, -0.3)
+	set_hands(hand(rig(tp0), pointing(tp0, tp0 + Vector3(0, -1, 0))), rest(-1.0))
+	await frames(2)
+	w.tap_hand = 0
+	await frames(1)
+	A.sfx("tap")
+	var tap = A._players3.get("tap")
+	check(tap is AudioStreamPlayer3D and tap.global_position.distance_to(w._vr_hand(0).tip()) < 0.05, "a tap sounds at your hand", tap.global_position if tap is Node3D else null)
+	set_hands(rest(1.0), rest(-1.0))
+	await frames(2)
 
 	# the kitchen in your room: the headset's passthrough behind the counters, the van's walls gone
 	G.s.ar = "camera"

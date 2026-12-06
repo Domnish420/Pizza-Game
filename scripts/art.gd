@@ -27,6 +27,14 @@ func sfx(sound: String, vary := false, gap := 0.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if gap > 0.0 and now - float(_last.get(sound, -100.0)) < gap: return
 	_last[sound] = now
+	var at := _place(sound)
+	if at != null:
+		var p3 := _player3(_players3, sound, at)
+		if p3 != null:
+			p3.pitch_scale = randf_range(0.93, 1.07) if vary else 1.0
+			p3.volume_db = 0.0
+			p3.play()
+		return
 	if not _players.has(sound):
 		var st = sound_stream(sound)
 		var p: AudioStreamPlayer = null
@@ -39,6 +47,41 @@ func sfx(sound: String, vary := false, gap := 0.0) -> void:
 	if pl != null:
 		pl.pitch_scale = randf_range(0.93, 1.07) if vary else 1.0
 		pl.play()
+
+## In VR (a headset or the phone in a viewer) sounds come from where they happen: the 3D kitchen says where (places:
+## the fire and the peel at the oven, the bell at the pass, the customers beyond the hatch, the knock at the back door,
+## your hands' sounds at your hand), and those play from there (AudioStreamPlayer3D, heard from your head). Anywhere
+## else, and any sound without a place, plays as it always has.
+var places := {}                          # sound -> the Node3D it comes from (FPWorld fills it)
+var spatial := false                      # sounds come from their places (FPWorld: in VR)
+var _players3 := {}                       # sound -> its AudioStreamPlayer3D, at its place
+var _loops3 := {}
+
+## where a sound comes from now, or null (not in VR, or it has no place)
+func _place(sound: String) -> Node3D:
+	if not spatial: return null
+	var n = places.get(sound, null)
+	if n == null or not is_instance_valid(n) or not (n as Node3D).is_inside_tree(): return null
+	return n
+
+## the sound's player at its place (made there the first time, or again if the place has changed)
+func _player3(reg: Dictionary, sound: String, at: Node3D) -> AudioStreamPlayer3D:
+	var p = reg.get(sound, null)
+	if p != null and is_instance_valid(p) and p.get_parent() == at: return p
+	if p != null and is_instance_valid(p): p.queue_free()
+	var st = sound_stream(sound)
+	if st == null:
+		reg[sound] = null
+		return null
+	var p3 := AudioStreamPlayer3D.new()
+	p3.stream = st
+	p3.unit_size = 1.2                     # as loud as the flat sound a little over a metre away, quieter further off
+	p3.max_db = 6.0
+	p3.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	p3.volume_db = -60.0                   # (a loop eases up from silence)
+	at.add_child(p3)
+	reg[sound] = p3
+	return p3
 
 ## a sound's file: res://assets/sfx/<name>.wav, or .ogg (the music), or null if there is none
 func sound_stream(sound: String) -> AudioStream:
@@ -88,19 +131,32 @@ func _process(dt: float) -> void:
 		if p == null: continue
 		var level: float = _want.get(k, 0.0)
 		if Game.s.get("mute", false) or (k == "music" and not Game.s.get("music", true)): level = 0.0
-		var want := linear_to_db(maxf(level, 0.0001))
-		p.volume_db = lerpf(p.volume_db, want, 1.0 - exp(-dt * (1.5 if k == "music" else 3.0)))
-		if level > 0.001 and not p.playing: p.play(0.0 if k == "music" else randf() * p.stream.get_length())
-		elif level <= 0.001 and p.volume_db < -45.0 and p.playing: p.stop()
+		# in VR a loop with a place (the fire, the dining room) comes from there instead
+		var at := _place(k)
+		var p3: AudioStreamPlayer3D = _player3(_loops3, k, at) if at != null else null
+		if p3 != null:
+			_ease(p3, level, k, dt)
+			level = 0.0
+		elif _loops3.get(k) != null and is_instance_valid(_loops3[k]):
+			_ease(_loops3[k], 0.0, k, dt)
+		_ease(p, level, k, dt)
 	_want.clear()
+
+## a loop's player eased toward its level (started when it is wanted, stopped once it has faded)
+func _ease(p: Node, level: float, k: String, dt: float) -> void:
+	var want := linear_to_db(maxf(level, 0.0001))
+	p.volume_db = lerpf(p.volume_db, want, 1.0 - exp(-dt * (1.5 if k == "music" else 3.0)))
+	if level > 0.001 and not p.playing: p.play(0.0 if k == "music" else randf() * p.stream.get_length())
+	elif level <= 0.001 and p.volume_db < -45.0 and p.playing: p.stop()
 
 ## silence every loop at once (the tests use it)
 func stop_loops() -> void:
-	for k in _loops:
-		var p: AudioStreamPlayer = _loops[k]
-		if p != null:
-			p.stop()
-			p.volume_db = -60.0
+	for reg in [_loops, _loops3]:
+		for k in reg:
+			var p = reg[k]
+			if p != null and is_instance_valid(p):
+				p.stop()
+				p.volume_db = -60.0
 
 ## A 3D model by key: res://assets/models/<key with dots as dashes>.glb (or .gltf / .tscn), instanced.
 ## null if there is none yet, and the 3D kitchen builds a placeholder shape instead. See ART_KEYS.md.

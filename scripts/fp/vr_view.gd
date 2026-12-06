@@ -17,6 +17,11 @@ const IPD := 0.064              # metres between your eyes
 const FOV := 92.0               # each eye's view, top to bottom (degrees)
 const PANEL_DIST := 1.25        # the game's screen floats this far in front of you (metres)
 const PANEL_W := 1.7            # and is this wide
+const PANEL_DIST_XR := 0.55     # in a headset, within reach of a fingertip (as big to the eye)
+const PANEL_W_XR := 0.75
+const POKE_IN := 0.006          # a fingertip this far into the panel presses it (metres)
+const POKE_OUT := 0.02          # and drawn back this far in front of it lets go
+const POKE_NEAR := 0.12         # within this, in front of it, it shows where it would press
 
 static var active := false      # a VR viewer is on: the kitchen follows the headset (FPWorld reads this)
 static var head_test = null     # tests: a Basis standing in for the phone's sensors
@@ -40,6 +45,8 @@ var hidden_views: Array = []    # the flat 3D views (and the look stick) switche
 var hold_t := 0.0               # how long a finger has been on the screen (two seconds leaves VR)
 var holding := false
 var gaze_click_down := false    # the viewer's button went down on the panel (its release belongs there too)
+var poke_at := [null, null]     # a headset's fingertip pressing the panel: where, in the game's screens' pixels
+var poke_d := [1.0, 1.0]        # how far in front of the panel each fingertip was last frame (metres)
 
 ## where the headset is looking (the phone's sensors, or the tests' stand-in)
 static func head_basis() -> Basis:
@@ -192,11 +199,12 @@ func _panel(host: Node3D, base: Transform3D, dt: float) -> void:
 	var f := -base.basis.z
 	var hp := atan2(f.y, Vector2(f.x, f.z).length())
 	var dialog: bool = Kit.main.modal_root.visible or host == void_root      # a dialog, or a menu: in front of you
+	if panel != null and is_instance_valid(panel) and absf(panel.mesh.size.x - _pw()) > 0.001: panel.get_parent().remove_child(panel)
 	if panel == null or not is_instance_valid(panel) or panel.get_parent() != host:
 		if panel != null and is_instance_valid(panel): panel.queue_free()
 		panel = MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2(PANEL_W, PANEL_W * float(ui_vp.size.y) / float(ui_vp.size.x))
+		q.size = Vector2(_pw(), _pw() * float(ui_vp.size.y) / float(ui_vp.size.x))
 		panel.mesh = q
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -219,7 +227,55 @@ func _panel(host: Node3D, base: Transform3D, dt: float) -> void:
 		panel_yaw = lerp_angle(panel_yaw, hy, k)
 		panel_pitch = lerp(panel_pitch, want_p, k)
 	var b := Basis.from_euler(Vector3(panel_pitch, panel_yaw, 0.0))
-	panel.global_transform = Transform3D(b, base.origin + b * Vector3(0.0, -0.06, -PANEL_DIST))
+	var near: bool = rig != null
+	panel.global_transform = Transform3D(b, base.origin + b * Vector3(0.0, -0.03 if near else -0.06, -(PANEL_DIST_XR if near else PANEL_DIST)))
+	# in a headset your hands show in front of it as you poke it (a dialog still shows over the counter it comes down to)
+	(panel.material_override as StandardMaterial3D).no_depth_test = dialog or not near
+
+## the panel's width: within reach in a headset, further off with a phone in a viewer
+func _pw() -> float:
+	return PANEL_W_XR if rig != null else PANEL_W
+
+## a headset's fingertip poking the panel (it is within reach): pushed into it from in front it presses there, moved
+## along it drags, drawn back out it lets go; near it, a ring shows where it would press. `ok` says whether a point
+## on the game's screens takes a poke (in the kitchen, only the screens' own buttons and cards, not the kitchen seen
+## through them). 0: nowhere near; 1: near, showing where; 2: pressing.
+func poke(i: int, tip, ok: Callable = Callable()) -> int:
+	if rig == null or tip == null or panel == null or not is_instance_valid(panel) or not panel.is_inside_tree():
+		_unpoke(i)
+		return 0
+	var local: Vector3 = panel.global_transform.affine_inverse() * (tip as Vector3)
+	var q: Vector2 = panel.mesh.size
+	var uv := Vector2(local.x / q.x + 0.5, 0.5 - local.y / q.y)
+	var inside := uv.x >= 0.0 and uv.x <= 1.0 and uv.y >= 0.0 and uv.y <= 1.0
+	var px := uv * Vector2(ui_vp.size)
+	var d: float = local.z                                  # in front of it (toward you) is +z
+	var before: float = poke_d[i]
+	poke_d[i] = d
+	if poke_at[i] != null:
+		if d > POKE_OUT or d < -0.08 or not inside:
+			_unpoke(i)
+			return 1 if inside and d < POKE_NEAR and d > -0.08 else 0
+		if px.distance_to(poke_at[i]) > 0.5:
+			Kit.main.pad_ui.drag({"vp": ui_vp, "px": px}, poke_at[i])
+			poke_at[i] = px
+		Kit.main.pad_ui.ring(i, {"vp": ui_vp, "px": px}, true)
+		return 2
+	if not inside or d > POKE_NEAR or d < -0.08 or (ok.is_valid() and not ok.call(px)): return 0
+	if d < POKE_IN and before >= POKE_IN:
+		Kit.main.pad_ui.mouse({"vp": ui_vp, "px": px}, true)
+		poke_at[i] = px
+		XRRig.pulse(i, 0.5, 0.02)
+		Kit.main.pad_ui.ring(i, {"vp": ui_vp, "px": px}, true)
+		return 2
+	Kit.main.pad_ui.ring(i, {"vp": ui_vp, "px": px}, false)
+	return 1
+
+## a poke let go (where it last was)
+func _unpoke(i: int) -> void:
+	if poke_at[i] == null: return
+	Kit.main.pad_ui.mouse({"vp": ui_vp, "px": poke_at[i]}, false)
+	poke_at[i] = null
 
 ## where you are looking on the panel: a dot there, and the point in the game's screens
 func _gaze(host: Node3D, base: Transform3D) -> void:
@@ -258,6 +314,12 @@ func _xr_menu() -> void:
 	for i in 2:
 		var h := XRRig.hand(i)
 		var u = null
+		# a fingertip near the panel pokes it (a controller's is at the front of it)
+		var tp = null
+		if h.get("tracked", false):
+			var ot: Transform3D = rig.origin.global_transform
+			tp = ot * (h.tip as Vector3) if h.has("tip") else (ot * (h.aim as Transform3D)).origin
+		if poke(i, tp) > 0 and not xr_menu_down[i]: continue
 		if h.get("tracked", false):
 			var aim: Transform3D = rig.origin.global_transform * h.aim
 			var px = panel_px(aim.origin, -aim.basis.z)
