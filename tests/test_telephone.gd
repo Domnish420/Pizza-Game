@@ -92,9 +92,11 @@ func run() -> void:
 	check(not svc.on_call() and w.hs_state == "cradle" and svc.r.missed == 1 and svc.r.lost == lost0 + 3,
 		"a tap on the handset while they are talking puts it back: hung up on, they are gone", [svc.on_call(), w.hs_state, svc.r.missed, svc.r.lost - lost0])
 
-	# nobody calling: the dial tone, and it goes back
+	# nobody calling: the dial tone, and it goes back (checked as it reaches your ear: it goes back by itself 2 s later,
+	# which a slow machine's frames can outrun)
 	tap_at(hs.global_position)
-	await frames(20)
+	await until(func(): return w.hs_state == "ear", 1.5)
+	await frames(2)                                 # (the line is heard from the next frame)
 	var dt = A._loops.get("dialtone")
 	check(w.hs_state == "ear" and not svc.on_call() and dt != null and dt.playing, "lifted with nobody calling: the dial tone", [w.hs_state, dt])
 	await wait(2.5)
