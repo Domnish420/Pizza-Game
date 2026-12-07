@@ -29,7 +29,7 @@ ROUND = [True]          # boxes get rounded edges unless a model turns it off (t
 def reset():
     """Empty the scene and every data block, ready for the next model."""
     for coll in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.metaballs,
-                 bpy.data.curves, bpy.data.fonts):
+                 bpy.data.curves, bpy.data.fonts, bpy.data.armatures, bpy.data.actions):
         for b in list(coll):
             if coll is bpy.data.fonts and b.name == "Bfont": continue
             try:
@@ -864,7 +864,8 @@ def flatten():
         me.update()
 
 
-def export(key):
+def export(key, animations=False):
+    """write the model (with its armature's actions when animations: the people's moves)"""
     os.makedirs(OUT, exist_ok=True)
     for o in bpy.context.scene.objects:
         if o.type == "MESH": _tidy(o)
@@ -875,7 +876,7 @@ def export(key):
             o.data.update()
     kw = dict(filepath=path, export_format="GLTF_SEPARATE", export_texture_dir="tex", export_yup=False, export_apply=True,
               use_selection=False, export_image_format="JPEG", export_cameras=False, export_lights=False, export_colors=True,
-              export_animations=False, export_extras=False)
+              export_animations=animations, export_extras=False)
     try:
         bpy.ops.export_scene.gltf(**kw, export_jpeg_quality=85)
     except TypeError:

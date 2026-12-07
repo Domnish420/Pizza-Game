@@ -7,9 +7,9 @@ differs per person (a kid, a plump granny, a big-bellied papa, a tall thin busin
 (a hoodie with its hood, pocket and drawstrings, a floral cardigan with a round collar and buttons, a varsity jacket,
 a suit and tie, a quilted puffer); four-finger cartoon hands on the arms; big shoes with real soles.
 Every face part, pocket, zip and strap is laid on the body's actual surface (rays cast onto the mesh), so nothing
-floats or sinks. Each leg hangs from a named joint (hip_l / hip_r, with knee_l / knee_r below), each arm from
-shoulder_* with the forearm and hand on elbow_*, and the head from neck, so the game can walk them, sit them at a
-table and have them gesture. They face +Z. Adults' faces are at about your eye height (1.6 m), so they look you in the
+floats or sinks. Each part is built hanging from a joint (hip_*, knee_*, shoulder_*, elbow_*, neck), then the whole
+figure is skinned on the Universal Animation Library's skeleton (`_rig`, below; anims.py), so the game plays the
+library's moves on it: walking, sitting at a table, ordering, eating. They face +Z. Adults' faces are at about your eye height (1.6 m), so they look you in the
 eye over the van's ledge. The first-person hands point forward (-Z) with the fingertips at the origin."""
 import math
 from lib import *
@@ -690,14 +690,216 @@ def _person(c):
         for o in bpy.context.scene.objects:
             if o.type == "MESH": o.data.transform(Matrix.Scale(k, 4))
             o.location = o.location * k
-    # one mesh per joint (its parts keep their materials): a hand is one mesh, not twelve, so a full dining room
-    # costs far fewer draw calls on a phone. The loose body parts are joined into one by the build as usual.
+    _rig(f, k)
+
+
+# ---------------------------------------------------------------- the skeleton: skinned, so the moves play on it
+# Every person is one skinned mesh on the Universal Animation Library's skeleton (anims.py): its 65 bones by the
+# library's names, each bone's frame the library's own turned to lie along this person's limb (a library arm points
+# out sideways, ours hangs down), so the library's moves (rotations, bone by bone) play on any body: the game shares one
+# set of moves between all of them. Each part follows the bone of the joint it hung from (the head and its hair on
+# Head; the upper arm on upperarm_*, the forearm and cuff on lowerarm_*, the hand on hand_* with its three fingers and
+# thumb on the finger bones; the thigh on thigh_*, the shin on calf_*, the shoe on foot_*); the body bends up the spine
+# (pelvis to spine_03 and the neck by height, the shoulders with the collarbones).
+
+HAND_PARTS = ("palm", "rolling", "pin", "phone", "screen")
+FOOT_PARTS = ("shoe", "sole", "toe", "lace", "heel")
+FINGERS = (("index", 0.044, 0.9), ("middle", 0.0, 1.0), ("ring", -0.044, 0.92))     # front (by the thumb) to back
+
+
+def _bone_places(f, k):
+    """where each bone lies on this body: name -> (head, tail) at full size; a tail of None keeps the library's
+    direction (the spine), with the length given instead"""
+    P = {}
+    V = Vector
+    P["root"] = (V((0, 0, 0)), None, 0.2)
+    h = f.hip
+    P["pelvis"] = (V((0, h, 0)), None, 0.1)
+    P["spine_01"] = (V((0, h + 0.11, 0)), None, 0.11)
+    P["spine_02"] = (V((0, h + 0.22, 0)), None, 0.13)
+    P["spine_03"] = (V((0, h + 0.35, 0)), None, 0.16)
+    P["neck_01"] = (V((0, f.sh[1], 0)), None, f.neck - f.sh[1])
+    P["Head"] = (V((0, f.neck, 0)), None, 0.2)
+    for s, t in ((1, "l"), (-1, "r")):
+        sh = V((s * f.sh[0], f.sh[1], f.sh[2]))
+        el = V((s * f.el[0], f.el[1], f.el[2]))
+        wr = V((s * f.wr[0], f.wr[1], f.wr[2]))
+        P["clavicle_" + t] = (V((s * 0.03, f.sh[1] - 0.03, 0.02)), sh - V((s * 0.03, 0, 0)))
+        P["upperarm_" + t] = (sh, el)
+        P["lowerarm_" + t] = (el, wr)
+        px, py, pz = wr.x, wr.y - 0.07, wr.z + 0.014
+        P["hand_" + t] = (wr, V((px, py, pz)))
+        for name, dz, ln in FINGERS + (("pinky", -0.06, 0.85),):
+            top = V((px - s * 0.002, py - 0.04, pz + dz))
+            mid = top + V((-s * 0.007, -0.048 * ln, 0.01))
+            tip = mid + V((-s * 0.01, -0.034 * ln, 0.018))
+            end = tip + (tip - mid).normalized() * 0.02
+            P["%s_01_%s" % (name, t)] = (top, mid)
+            P["%s_02_%s" % (name, t)] = (mid, tip)
+            P["%s_03_%s" % (name, t)] = (tip, end)
+            P["%s_04_leaf_%s" % (name, t)] = (end, end + (tip - mid).normalized() * 0.01)
+        tb = V((px - s * 0.014, py + 0.006, pz + 0.054))
+        tt = tb + V((-s * 0.014, -0.046, 0.036))
+        t0 = V((px - s * 0.006, py + 0.04, pz + 0.03))
+        tm = (tb + tt) / 2 + V((0, 0, 0.007))
+        P["thumb_01_" + t] = (t0, tb)
+        P["thumb_02_" + t] = (tb, tm)
+        P["thumb_03_" + t] = (tm, tt)
+        P["thumb_04_leaf_" + t] = (tt, tt + (tt - tm).normalized() * 0.015)
+        x = s * f.leg_x
+        ankle, ball, toe = V((x, 0.11, 0)), V((x * 1.04, 0.035, 0.12)), V((x * 1.04, 0.035, 0.19))
+        P["thigh_" + t] = (V((x, f.hip, 0)), V((x, f.knee, 0)))
+        P["calf_" + t] = (V((x, f.knee, 0)), ankle)
+        P["foot_" + t] = (ankle, ball)
+        P["ball_" + t] = (ball, toe)
+        P["ball_leaf_" + t] = (toe, toe + V((0, 0, 0.03)))
+    out = {}
+    for n, p in P.items():
+        out[n] = tuple(None if v is None else (v * k if isinstance(v, Vector) else v * k) for v in p)
+    return out
+
+
+def _skeleton(f, k):
+    """the armature: the library's bones, each turned to lie along this body (the smallest turn, so a hand keeps its
+    palm the way the library's does: palm down in its T-pose becomes palm in, hanging at the side)"""
+    import anims
+    places = _bone_places(f, k)
+    ad = bpy.data.armatures.new("rig")
+    arm = link(bpy.data.objects.new("rig", ad))
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b in anims.rest():
+        R = Matrix(b["m"]).to_3x3()
+        d_lib = R.col[1].normalized()
+        p = places[b["name"]]
+        head = p[0]
+        if p[1] is None:
+            d, ln = d_lib, p[2]
+        else:
+            d, ln = (p[1] - head).normalized(), (p[1] - head).length
+        F = d_lib.rotation_difference(d).to_matrix() @ R
+        eb = ad.edit_bones.new(b["name"])
+        eb.head, eb.tail = (0, 0, 0), (0, 1, 0)
+        eb.matrix = Matrix.Translation(head) @ F.to_4x4()
+        eb.length = max(ln, 0.004)
+        eb.use_connect = False
+        if b["parent"]: eb.parent = ad.edit_bones[b["parent"]]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return arm, places
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-12)))
+    return (a + ab * t - p).length
+
+
+def _weigh_near(ob, places, bones, power=6.0):
+    """each point to the bones of a finger (or thumb) it is nearest, blended a little at the knuckles"""
+    mw = ob.matrix_world
+    groups = {b: ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b) for b in bones}
+    for v in ob.data.vertices:
+        p = mw @ v.co
+        ds = [(max(_seg_dist(p, places[b][0], places[b][1]), 1e-4), b) for b in bones]
+        ds.sort()
+        ws = [(1.0 / d ** power, b) for d, b in ds[:2]]
+        tot = sum(w for w, _ in ws)
+        for w, b in ws: groups[b].add([v.index], w / tot, "REPLACE")
+
+
+def _weigh_all(ob, bone):
+    ob.vertex_groups.new(name=bone).add(list(range(len(ob.data.vertices))), 1.0, "REPLACE")
+
+
+def _weigh_body(ob, f, k):
+    """the body bends up the spine by height (pelvis, spine_01..03, neck), the tops of the shoulders with the
+    collarbones"""
+    mw = ob.matrix_world
+    ctl = [("pelvis", f.hip), ("spine_01", f.hip + 0.11), ("spine_02", f.hip + 0.22), ("spine_03", f.hip + 0.36),
+           ("neck_01", f.neck)]
+    ctl = [(b, y * k) for b, y in ctl]
     groups = {}
-    for o in list(bpy.context.scene.objects):
-        if o.type == "MESH" and o.parent is not None and o.parent.type == "EMPTY":
-            groups.setdefault(o.parent.name, []).append(o)
-    for jn, objs in groups.items():
-        if len(objs) > 1: join(objs, jn + "_mesh")
+
+    def add(b, i, w):
+        if w <= 0.0: return
+        g = groups.get(b) or ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b)
+        groups[b] = g
+        g.add([i], w, "ADD")
+
+    def smooth(a, b, x):
+        t = max(0.0, min(1.0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+
+    shx, shy = f.sh[0] * k, f.sh[1] * k
+    for v in ob.data.vertices:
+        p = mw @ v.co
+        ws = {}
+        if p.y <= ctl[0][1]:
+            ws[ctl[0][0]] = 1.0
+        elif p.y >= ctl[-1][1]:
+            ws[ctl[-1][0]] = 1.0
+        else:
+            for (b0, y0), (b1, y1) in zip(ctl, ctl[1:]):
+                if y0 <= p.y <= y1:
+                    t = (p.y - y0) / (y1 - y0)
+                    ws[b0], ws[b1] = 1.0 - t, t
+                    break
+        cl = smooth(0.45 * shx, 0.95 * shx, abs(p.x)) * smooth(shy - 0.16 * k, shy - 0.02 * k, p.y)
+        if cl > 0.0:
+            for b in ws: ws[b] *= 1.0 - cl
+            ws["clavicle_" + ("l" if p.x > 0 else "r")] = cl
+        for b, w in ws.items(): add(b, v.index, w)
+
+
+def _rig(f, k):
+    """skin the built figure on its skeleton: one mesh, every part weighted to its bones"""
+    arm, places = _skeleton(f, k)
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    for o in meshes:
+        base = o.name.split(".")[0]
+        j = o.parent.name.split(".")[0] if o.parent is not None and o.parent.type == "EMPTY" else ""
+        t = j[-1:]
+        if j == "neck":
+            _weigh_all(o, "Head")
+        elif j.startswith("shoulder"):
+            _weigh_all(o, "upperarm_" + t)
+        elif j.startswith("elbow"):
+            if base.startswith("thumb"):
+                _weigh_near(o, places, ["thumb_01_" + t, "thumb_02_" + t, "thumb_03_" + t])
+            elif base.startswith("finger"):
+                bones = ["%s_%02d_%s" % (n, i, t) for n, _, _ in FINGERS for i in (1, 2, 3)]
+                _weigh_near(o, places, bones)
+            elif base.startswith(HAND_PARTS):
+                _weigh_all(o, "hand_" + t)
+            else:
+                _weigh_all(o, "lowerarm_" + t)
+        elif j.startswith("hip"):
+            _weigh_all(o, "thigh_" + t)
+        elif j.startswith("knee"):
+            _weigh_all(o, ("foot_" if base.startswith(FOOT_PARTS) else "calf_") + t)
+        else:
+            _weigh_body(o, f, k)
+    # one mesh (its parts keep their materials) on the skeleton: a person is a few draw calls, not one per joint
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        if o.data.users > 1: o.data = o.data.copy()
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+    for o in [o for o in bpy.context.scene.objects if o.type == "EMPTY"]:
+        bpy.data.objects.remove(o)
+    body = join(meshes, "body")
+    body.parent = arm
+    body.modifiers.new("Armature", "ARMATURE").object = arm
+    # a point riding on the head just in front of the mouth, for the game to bring a hand to (taking a bite)
+    mouth = empty("mouth", (0, 0, 0))
+    mouth.parent = arm
+    mouth.parent_type = "BONE"
+    mouth.parent_bone = "Head"
+    bpy.context.view_layer.update()
+    mouth.matrix_world = Matrix.Translation(Vector((0, f.head_y - 0.5 * f.r, 0.85 * f.r + 0.05)) * k)
 
 
 # the cast (customer.0 is a kid: the game never has a kid order alone at the hatch)

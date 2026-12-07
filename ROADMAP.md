@@ -7,6 +7,10 @@ in this repo; the vision and the art style are in `DESIGN.md`.
 the phone VR viewer, AR) is paused: it is left as it is until the full VR game works, then we work backwards from
 the finished VR game to the phone.
 
+**Art direction (owner, December 2026): toward realism.** Every model is to be redone in higher definition: the
+kitchen life-size and as real as a working pizzeria (photo-scanned materials, baked light for the headset), the
+people higher definition but not lifelike. Next after the people's moves (see `DESIGN.md`, the art style).
+
 ## Story mode (the tutorial and career)
 
 The game starts as a job in someone else's pizzeria and works up to running your own.
@@ -147,7 +151,12 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [ ] VR (OpenXR, Quest): the same kitchen with tracked hands
 - [x] A clock on the wall in each scene to clock in and out on (open, close early, lock up), its hands keeping time
 - [x] Hands that change pose with what they hold (open, pinch, grip)
-- [ ] Hand-made models to replace the generated ones; keyframed animation (waving, paying, leaving with a box)
+- [x] People moving with motion-captured moves (Quaternius' Universal Animation Library, CC0) on one shared skeleton:
+      walking in and out at a walking pace, ordering, nodding, impatient, paying, taking their pizza, carrying the
+      box out, sitting down at a chair, talking, eating (the hand brought to the mouth), getting up, the rider on the
+      phone; heads turning to you; the crew too
+- [ ] The kitchen remodelled to look real and life-size (photo-scanned PBR materials, baked lighting for the Quest)
+- [ ] The people remodelled in higher definition (on the same skeleton, so the moves carry over)
 - [x] The morning and evening in the same 3D kitchen: every job a prop you tap (deliveries, prep, wash-up, counter,
       dough, cleaning, traps, boxes, temperatures, stores, checklist, open / lock up); management on a phone
 - [ ] The hands-on minigames (prep, cleaning, unpacking, traps, folding, dough) done on the 3D props instead of 2D sheets
@@ -157,7 +166,7 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] The wall telephone: lift the handset to answer (grip in a headset, a tap on a phone), the caller's voice in it,
       the call going on only at your ear, hang up by putting it back (early, the caller is lost), its coiled cord
 
-- [ ] Art for every screen, animated customers and staff in a visible kitchen
+- [ ] Art for every screen; customers and staff seen working in a visible kitchen
 - [x] Every way of opening a base by hand there from the first one, on a phone, a controller and a headset: pressing,
       stretching, the slap, lifting it onto your knuckles and turning it, tossing it spinning (flops, tears, catches)
 - [x] Thickness across the base, not only round the edge: every technique thins or evens it, pressed through it

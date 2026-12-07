@@ -28,7 +28,7 @@ import math
 import os
 import sys
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -99,8 +99,10 @@ def islands():
     """every connected piece of every mesh, in world space: (lo[n,3], hi[n,3], closed[n], volume[n], tris[n])"""
     los, his, cl, vols, ns, nm = [], [], [], [], [], []
     bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
     for ob in meshes():
-        me = ob.data
+        ev = ob.evaluated_get(dg)               # as posed (a seated customer's skinned legs bent)
+        me = ev.to_mesh()
         me.calc_loop_triangles()
         nv = len(me.vertices)
         co = np.empty(nv * 3)
@@ -145,6 +147,7 @@ def islands():
             cl.append(bool((cnt == 2).all()))
             ns.append(len(g))
             nm.append(ob.name)
+        ev.to_mesh_clear()
     return np.array(los).reshape(-1, 3), np.array(his).reshape(-1, 3), np.array(cl), np.array(vols), np.array(ns), nm
 
 
@@ -400,13 +403,30 @@ def preview(key):
 
 # ---------------------------------------------------------------- the scenes, put together as the game does
 
+def _rig_of(objs):
+    return next((o for o in objs if o.type == "ARMATURE"), None)
+
+
 def _seat(objs, ang):
-    """bend a customer's joints to sit, as FPWorld._arrange does"""
-    for o in objs:
-        base = o.name.split(".")[0]
-        if base in ("hip_l", "hip_r", "knee_l", "knee_r"):
-            o.rotation_mode = "XYZ"                   # the glTF importer leaves objects in quaternion mode
-            o.rotation_euler = (-math.pi / 2 if base.startswith("hip") else math.pi / 2, 0.0, 0.0)
+    """sit a customer down (the game plays Sitting_Idle): thighs forward, shins down"""
+    arm = _rig_of(objs)
+    if arm is None: return
+    bpy.context.view_layer.update()
+    for side in ("l", "r"):
+        for bone, turn in (("thigh_" + side, -math.pi / 2), ("calf_" + side, math.pi / 2)):
+            pb = arm.pose.bones[bone]
+            # turned about the body's own left-right axis, at the joint (the armature's x)
+            head = pb.matrix.translation.copy()
+            pb.matrix = Matrix.Translation(head) @ Matrix.Rotation(turn, 4, "X") @ Matrix.Translation(-head) @ pb.matrix
+            bpy.context.view_layer.update()
+
+
+def _hips(objs):
+    """the height of a person's hips in the scene"""
+    arm = _rig_of(objs)
+    if arm is None: return None
+    bpy.context.view_layer.update()
+    return (arm.matrix_world @ arm.pose.bones["thigh_l"].head).z
 
 
 def scene(name):
@@ -448,9 +468,8 @@ def scene(name):
                 ax, az = math.cos(ang) * 0.62, math.sin(ang) * 0.62
                 objs = load("customer.%d" % look, (tx + ax, 0.0, tz + az), yaw=math.atan2(-ax, -az))
                 # lowered (or raised) until the hips are at seat height, as the game does: the people differ in height
-                bpy.context.view_layer.update()
-                hip = next((o for o in objs if o.name.split(".")[0] == "hip_l"), None)
-                if hip is not None: objs[-1].location.z -= hip.matrix_world.translation.z - 0.53
+                hip = _hips(objs)
+                if hip is not None: objs[-1].location.z -= hip - 0.53
                 _seat(objs, ang)
     bad = check(name)
     lo, hi = bounds(room)                         # frame the room, not the whole street
@@ -462,6 +481,7 @@ os.makedirs(OUTDIR, exist_ok=True)
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if not args or args == ["all"]:
     args = sorted(f[3:-5].replace("-", ".") for f in os.listdir(MODELS) if f.startswith("fp-") and f.endswith(".gltf"))
+    args = [k for k in args if k != "people.anims"]           # (the moves: a skeleton, nothing to look at)
     args += ["scene.van", "scene.kitchen"]
 problems = 0
 for k in args:

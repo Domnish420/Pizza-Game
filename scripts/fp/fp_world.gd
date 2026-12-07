@@ -1671,30 +1671,17 @@ func _sync_people(dt: float) -> void:
 	var acts := {}
 	for a in svc.actionables():
 		if a.has("p"): acts[a.p.id] = a.kind
+	if look_target != null: look_target.global_position = _head_at()
 	var seen := {}
 	for p in svc.parties:
 		if p.type == "deliv" and p.state != "rider": continue
 		seen[p.id] = true
-		var seated: bool = p.table >= 0 and p.pos.distance_to(svc.tables[p.table].pos) < 6
 		if not people.has(p.id): people[p.id] = _person(p)
 		var e: Dictionary = people[p.id]
-		var target := _to3d(p.pos)
-		if seated: target = _to3d(svc.tables[p.table].pos)
-		var was: Vector3 = e.root.position
-		e.root.position = was.lerp(target, 1.0 - exp(-dt * 8.0))
-		var vel: Vector3 = (e.root.position - was) / max(dt, 0.001)
-		vel.y = 0.0
-		e.speed = lerp(float(e.get("speed", 0.0)), vel.length(), 1.0 - exp(-dt * 6.0))
-		if seated != e.seated: _arrange(e, int(p.n), seated)
-		if not seated:
-			# walking: face the way you are going; standing: face the counter
-			var face: Vector3 = e.root.position + vel.normalized() if vel.length() > 0.25 else Vector3(0, e.root.position.y, -1.1 if not dine else 0.0)
-			var flat := Vector3(face.x, e.root.position.y, face.z)
-			if e.root.position.distance_to(flat) > 0.05:
-				var want: float = e.root.global_transform.looking_at(flat, Vector3.UP, true).basis.get_euler().y
-				e.root.rotation.y = lerp_angle(e.root.rotation.y, want, 1.0 - exp(-dt * 8.0))
+		var tb = svc.tables[p.table] if p.table >= 0 else null
+		var at_table: bool = tb != null and p.pos.distance_to(tb.pos) < 6
 		var kind: String = acts.get(p.id, "")
-		_animate(e, p, kind, dt)
+		_party(e, p, tb, _to3d(tb.pos if at_table else p.pos), kind, dt)
 		var lbl: Label3D = e.lbl
 		if kind != "":
 			var b: Array = FrontScene.BUBBLE[kind]
@@ -1706,9 +1693,17 @@ func _sync_people(dt: float) -> void:
 			lbl.visible = p.state in ["wait", "queue", "door"]
 			lbl.text = "..." if p.state == "wait" else ""
 			lbl.modulate = Color(1, 1, 1, 0.7)
+	# gone from the service (out of the door, or the rider with the bags): they walk on out of the room, then are gone
+	var out := _to3d(svc.L.spawn)
 	for id in people.keys():
-		if not seen.has(id):
-			people[id].root.queue_free()
+		if seen.has(id): continue
+		var e: Dictionary = people[id]
+		e.lbl.visible = false
+		e.gone = float(e.get("gone", 0.0)) + dt
+		_party(e, e.p, null, out, "", dt)
+		var there: bool = e.figs.all(func(f): return f.global_position.distance_to(out) < 0.6)
+		if there or e.gone > 15.0:
+			e.root.queue_free()
 			people.erase(id)
 
 func _mk_person(r: Node3D, col: Color, app: bool) -> void:
@@ -1734,7 +1729,7 @@ func _person(p: Dictionary) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _to3d(p.pos)
-	var e := {"root": root, "figs": [], "seated": false, "lbl": null, "speed": 0.0}
+	var e := {"root": root, "figs": [], "who": [], "lbl": null, "speed": 0.0, "hold": 0.0, "p": p}
 	var app: bool = p.get("app", false)
 	var looks := []
 	for i in int(p.n) if not app else 1: looks.append((int(p.look) + i) % 6)
@@ -1746,35 +1741,222 @@ func _person(p: Dictionary) -> Dictionary:
 		var key := "rider" if app else "customer.%d" % looks[i]
 		var col := Color("2fa88a") if app else Color.from_hsv(fmod(float(p.hue) + i * 0.17, 1.0), 0.45, 0.78)
 		var fig := _prop(key, Vector3.ZERO, _mk_person.bind(col, app), root)
+		var m := _give_moves(fig)
+		m.merge({"at": root.global_position + root.global_basis * _slot(i, looks.size()), "yaw": 0.0, "lift": 0.0, "speed": 0.0,
+			"sat": false, "hold": 0.0, "bite_at": 0.0, "state": String(p.state), "kind": "", "got": int(p.got)})
+		fig.global_position = m.at
 		e.figs.append(fig)
-	_arrange(e, e.figs.size(), false)
+		e.who.append(m)
 	_tappable(root, Vector3(0.6 + 0.4 * (e.figs.size() - 1), 2.05, 0.6), Vector3(0, 1.02, 0), {"kind": "party", "id": p.id})
 	e.lbl = _label("", Vector3(0, 2.3, 0), 64, Color.WHITE, root, true, 0.004)          # above the hair (the tallest is about 2.05 m)
 	if p.has("reg") or app: _label(p.get("reg", Data.APP.name), Vector3(0, 2.16, 0), 40, Color("f4c64f") if not app else Color("4fc7a8"), root, true, 0.003)
 	return e
 
-## stand side by side, or sit round the table
-func _arrange(e: Dictionary, n: int, seated: bool) -> void:
-	e.seated = seated
-	if seated: e.root.rotation = Vector3.ZERO           # the chairs face the table, whichever way the party came in
-	for i in e.figs.size():
-		var f: Node3D = e.figs[i]
-		# a model's legs hang from hip and knee joints: bend them to sit down
-		var hips := [f.find_child("hip_l", true, false), f.find_child("hip_r", true, false)]
-		var knees := [f.find_child("knee_l", true, false), f.find_child("knee_r", true, false)]
-		var jointed: bool = hips[0] != null
-		if seated:
-			var a := Vector2(0.62, 0).rotated(i * PI / 2.0)
-			# lower them until the hips sit on the seat (0.53 m: the seat top plus the seat of the trousers)
-			f.position = Vector3(a.x, f.position.y, a.y)
-			f.set_meta("seat_y", -(hips[0].position.y - 0.53) if jointed else -0.3)
-			f.rotation.y = atan2(-a.x, -a.y)           # face the middle of the table
-		else:
-			f.position = Vector3((i - (n - 1) / 2.0) * 0.45, f.position.y, 0)
-			f.set_meta("seat_y", 0.0)
-			f.rotation.y = 0.0
-		if not jointed:
-			f.position.y = f.get_meta("seat_y")
+# ---------- people moving ----------
+## The people play the shared moves (PeopleAnim: Quaternius' Universal Animation Library): each walks to its place
+## (beside the rest of its party, or its chair at their table) at a walking pace, turns to face the way it goes, sits
+## down and gets up, and once there does what the party is doing: ordering, waiting (arms folded once they are
+## impatient), paying, complaining, eating (a bite now and then, chatting between), carrying a takeaway out, the
+## rider on the phone. Whoever wants something from you looks at you.
+
+## the library's walks cover this much floor a second, at the library's size (a body's own is scaled by its legs)
+const WALK_GAIT := {"Walk": 1.58, "Walk_Carry": 1.05}
+## how fast people cross the room (the service moves them briskly; a body far behind its place hurries a little)
+const WALK_MAX := 1.9
+## the hips sitting on a chair: their height (the seat's top, 0.465, and the seat of the trousers), and how far out
+## from the middle of the table (the chairs stand 0.62 out, 0.4 deep: sat back in them, the big heads clear each other)
+const SEAT_HIPS := 0.53
+const SEAT_OUT := 0.7
+
+var look_target: Node3D = null        # where your eyes are: people turn their heads to it
+
+## give a figure the moves, its head's turn toward you and its eating arm; {} for a figure with no skeleton
+func _give_moves(fig: Node3D) -> Dictionary:
+	var ap := PeopleAnim.attach(fig)
+	if ap == null: return {}
+	if look_target == null:
+		look_target = Node3D.new()
+		look_target.name = "YourEyes"
+		add_child(look_target)
+		look_target.global_position = _head_at()
+	var sk := PeopleAnim.skeleton(fig)
+	var pel := sk.find_bone("pelvis")
+	var m := {"ap": ap, "sk": sk, "pel": pel, "look": PeopleAnim.add_look(fig, look_target), "bite": PeopleAnim.add_bite(fig),
+		"once": "", "ph": randf(), "gait": sk.motion_scale,
+		"stand": fig.to_local(sk.global_transform * sk.get_bone_global_rest(pel).origin).y}
+	ap.play("Idle")
+	ap.seek(randf() * ap.current_animation_length, true)         # not all in step
+	return m
+
+## a figure's place in its party, standing: side by side
+func _slot(i: int, n: int) -> Vector3:
+	return Vector3((i - (n - 1) / 2.0) * 0.45, 0, 0)
+
+## a step toward a place, at a walking pace (easing in at the end)
+func _step(at: Vector3, to: Vector3, dt: float) -> Vector3:
+	var d := to - at
+	var far := d.length()
+	var v := minf(WALK_MAX * (1.0 + clampf(far - 2.0, 0.0, 3.0) * 0.15), far * 6.0)
+	return at + d.limit_length(v * dt)
+
+## a party: its tap box and bubble walk to where the service has it; each of its people walks to their own place
+func _party(e: Dictionary, p: Dictionary, tb, target: Vector3, kind: String, dt: float) -> void:
+	var root: Node3D = e.root
+	var was := root.position
+	if e.hold > 0.0: e.hold -= dt                   # getting up, taking their order: they go when they have done
+	else: root.position = _step(was, target, dt)
+	var vel := (root.position - was) / maxf(dt, 0.001)
+	vel.y = 0.0
+	e.speed = lerpf(e.speed, vel.length(), 1.0 - exp(-dt * 6.0))
+	# walking: face the way it is going; standing: face the counter (the hatch, or you at the pass)
+	var face: Vector3 = root.position + vel.normalized() if vel.length() > 0.25 else Vector3(0, root.position.y, -1.1 if not dine else 0.0)
+	var flat := Vector3(face.x, root.position.y, face.z)
+	if (tb == null or vel.length() > 0.25) and root.position.distance_to(flat) > 0.05:
+		var want: float = root.global_transform.looking_at(flat, Vector3.UP, true).basis.get_euler().y
+		root.rotation.y = lerp_angle(root.rotation.y, want, 1.0 - exp(-dt * 8.0))
+	for i in e.figs.size(): _walker(e, i, p, tb, kind, dt)
+
+## one person: where to be (their place beside the others, or their chair once their table is near), getting there,
+## sitting and standing, and what they do
+func _walker(e: Dictionary, i: int, p: Dictionary, tb, kind: String, dt: float) -> void:
+	var f: Node3D = e.figs[i]
+	var m: Dictionary = e.who[i]
+	var root: Node3D = e.root
+	var goal: Vector3
+	var face := root.rotation.y
+	var chair := false
+	if tb != null and root.position.distance_to(_to3d(tb.pos)) < 2.5:
+		var a := Vector2(SEAT_OUT, 0).rotated(i * PI / 2.0)
+		face = atan2(-a.x, -a.y)                                   # facing the middle of the table
+		var hips: Vector3 = PeopleAnim.seat_hips(f) if m.has("ap") else Vector3.ZERO
+		goal = _to3d(tb.pos) + Vector3(a.x, 0, a.y) - Basis(Vector3.UP, face) * Vector3(hips.x, 0, hips.z)
+		chair = true
+	else:
+		goal = root.position + root.basis * _slot(i, e.figs.size())
+	goal.y = root.position.y
+	# sitting down when at the chair; up again when the party goes
+	var ap: AnimationPlayer = m.get("ap")
+	if chair and not m.sat and m.hold <= 0.0 and m.at.distance_to(goal) < 0.06:
+		m.sat = true
+		m.yaw = face
+		if ap != null: _once(m, "Sitting_Enter")
+	elif m.sat and not chair:
+		m.sat = false
+		var up: float = _once(m, "Sitting_Exit") * 0.85 if ap != null else 0.3
+		m.hold = up
+		e.hold = maxf(e.hold, up)
+	var was: Vector3 = m.at
+	if m.hold > 0.0: m.hold -= dt
+	elif not m.sat: m.at = _step(m.at, goal, dt)
+	var v: Vector3 = (m.at - was) / maxf(dt, 0.001)
+	var sp := Vector2(v.x, v.z).length()
+	m.speed = lerpf(m.speed, sp, 1.0 - exp(-dt * 8.0))
+	if not m.sat: m.yaw = lerp_angle(m.yaw, atan2(v.x, v.z) if sp > 0.3 else face, 1.0 - exp(-dt * 8.0))
+	# the seat's height: lifted onto the chair as the hips come down (Sitting_Enter), let down as they rise
+	var lift := 0.0
+	if ap != null and String(ap.current_animation).begins_with("Sitting"):
+		var sk: Skeleton3D = m.sk
+		var hips: Vector3 = PeopleAnim.seat_hips(f)
+		var now: float = f.to_local(sk.global_transform * sk.get_bone_global_pose(m.pel).origin).y
+		var down := clampf((m.stand - now) / maxf(m.stand - hips.y, 0.05), 0.0, 1.0)
+		lift = (SEAT_HIPS - hips.y) * down
+	elif ap == null and m.sat: lift = -0.3                         # (a stand-in figure sinks into the chair)
+	m.lift = lerpf(m.lift, lift, 1.0 - exp(-dt * 14.0))
+	f.global_position = m.at + Vector3(0, m.lift, 0)
+	f.global_rotation = Vector3(0, m.yaw, 0)
+	if ap != null: _act(e, i, m, p, kind, dt)
+
+## what a person does: the move for their party's state, a one-off when something happens (they nod when their
+## order is taken, hand over the money, take their pizza), and whether they look at you
+func _act(e: Dictionary, i: int, m: Dictionary, p: Dictionary, kind: String, dt: float) -> void:
+	var ap: AnimationPlayer = m.ap
+	var frac: float = clampf(p.pat / maxf(1.0, p.max), 0.0, 1.0)
+	var chat: bool = e.figs.size() > 1 and (i + int(time / 6.0 + m.ph * 4.0)) % 2 == 0     # talking among themselves
+	var look := 0.0
+	var mv := "Idle"
+	var speed := 1.0
+	var stood: bool = not m.sat and m.hold <= 0.0
+	# what just happened
+	if stood and m.speed < 0.2:
+		if int(p.got) > m.got: m.hold = minf(_once(m, "Interact"), 1.4)          # their order, handed over
+		elif p.state == "paying" and m.state != "paying" and i == 0: _once(m, "Interact")
+		elif m.kind == "order" and kind == "" and p.state != "leave" and i == 0: _once(m, "Yes")
+	if m.hold > 0.0: e.hold = maxf(e.hold, m.hold)
+	m.got = int(p.got)
+	m.state = String(p.state)
+	m.kind = kind
+	if m.sat:
+		match String(p.state):
+			"eat":
+				# a bite now and then, chatting (or looking about) between
+				if m.once == "" and time >= m.bite_at:
+					m.bite_at = time + _once(m, "Sitting_Eat") + randf_range(1.2, 4.0)
+				mv = "Sitting_Talking" if chat else "Sitting_Idle"
+			"ask", "bill", "complain", "paying":
+				mv = "Sitting_Talking"
+				look = 1.0
+			_:
+				mv = "Sitting_Talking" if chat else "Sitting_Idle"
+				look = 0.3
+	elif m.speed > 0.2 and m.hold <= 0.0:
+		var carry: bool = p.type == "take" and int(p.got) > 0 and i == 0
+		mv = "Walk_Carry" if carry else "Walk"
+		speed = clampf(m.speed / (WALK_GAIT[mv] * m.gait), 0.6, 2.6)
+	else:
+		match String(p.state):
+			"rider": mv = "Idle_TalkingPhone"
+			"complain": mv = "Idle_No"
+			_:
+				if (kind == "order" or p.state == "ask") and i == 0: mv = "Idle_Talking"
+				elif frac < 0.45 and p.state in ["wait", "queue", "door", "ask"]: mv = "Idle_FoldArms"
+				elif chat and i > 0: mv = "Idle_Talking"
+		look = 1.0 if kind != "" else 0.5
+		if mv == "Idle_TalkingPhone": look = 0.25
+	_play(m, mv, speed)
+	if m.once != "": look = 0.0 if m.once in ["Sitting_Eat", "Sitting_Enter", "Sitting_Exit"] else look
+	_look(m, look, dt)
+	if m.bite != null: m.bite.influence = PeopleAnim.bite(ap)
+	if i == 0 and p.type == "take": _carry(e, m, ap.current_animation == "Walk_Carry")
+
+## a figure's move: a loop it keeps to (crossfaded into), unless a one-off (sitting down, nodding, paying) is still
+## playing out
+func _play(m: Dictionary, mv: String, speed: float = 1.0) -> void:
+	var ap: AnimationPlayer = m.ap
+	if m.once != "":
+		if ap.current_animation == m.once and ap.is_playing() and ap.current_animation_position < ap.current_animation_length - 0.2: return
+		m.once = ""
+	ap.speed_scale = speed
+	if ap.current_animation != mv or not ap.is_playing(): ap.play(mv, 0.3)
+
+## a one-off move; how long it takes
+func _once(m: Dictionary, mv: String) -> float:
+	var ap: AnimationPlayer = m.ap
+	m.once = mv
+	ap.speed_scale = 1.0
+	ap.play(mv, 0.2)
+	ap.seek(0.0)
+	return ap.current_animation_length
+
+## turn the head toward you (want 1), or leave it to the move (0), eased
+func _look(m: Dictionary, want: float, dt: float) -> void:
+	if m.look != null: m.look.influence = lerpf(m.look.influence, want, 1.0 - exp(-dt * 3.0))
+
+## a takeaway carried out in both hands: a pizza box between them
+func _carry(e: Dictionary, m: Dictionary, on: bool) -> void:
+	if not on:
+		if e.has("box"): e.box.visible = false
+		return
+	if not e.has("box"):
+		var box := _box(Vector3(0.3, 0.045, 0.3), Vector3.ZERO, Color("c9a37a"), e.root)
+		e.box = box
+		# on the hands as they are drawn this frame (not as they were last frame: it would lag behind the walk)
+		var sk: Skeleton3D = m.sk
+		var hl := sk.find_bone("hand_l")
+		var hr := sk.find_bone("hand_r")
+		sk.skeleton_updated.connect(func():
+			if box.visible: box.global_position = sk.global_transform * ((sk.get_bone_global_pose(hl).origin + sk.get_bone_global_pose(hr).origin) * 0.5) + Vector3(0, 0.035, 0))
+	e.box.global_rotation = Vector3(0, m.yaw, 0)
+	e.box.visible = true
 
 # ---------- the crew ----------
 ## the crew at Bella Napoli, there to be seen: Marco by the pass while you are his pizzaiolo (he watches every
@@ -1792,126 +1974,24 @@ func _staff_member(key: String, at: Vector3, who: String) -> void:
 	var f := _prop(key, at, func(_r): pass)
 	var to_you := Vector2(-at.x, -at.z)
 	f.rotation.y = atan2(to_you.x, to_you.y)             # facing you
-	staff.append({"node": f, "who": who, "face": f.rotation.y})
+	staff.append({"node": f, "who": who, "m": _give_moves(f), "next": 2.0})
 
-## the crew's idle life: they breathe, follow you with their eyes (the head turns toward the camera), Marco taps his
-## rolling pin and waves you on while he is teaching; Luca works the prep counter
+## the crew's life: they follow you with their eyes; Marco stands by (arms folded now and then) and talks while he is
+## teaching you; Luca works the prep counter, reaching for things and picking them up
 func _animate_staff(dt: float) -> void:
-	var k := 1.0 - exp(-dt * 6.0)
+	if look_target != null: look_target.global_position = _head_at()
 	for e in staff:
-		var f: Node3D = e.node
-		var j := _joints(f)
-		if j.is_empty(): continue
-		var t: float = time + float(f.get_meta("ph"))
-		var tg := {}
-		for n in JOINTS: tg[n] = Vector3.ZERO
-		# the head turns toward you (within reason) and nods now and then
-		var to_cam: Vector3 = cam.global_position - f.global_position
-		var yaw: float = wrapf(atan2(to_cam.x, to_cam.z) - f.rotation.y, -PI, PI)
-		tg.neck = Vector3(-0.08 + 0.05 * sin(t * 0.7), clamp(yaw, -0.9, 0.9), 0.03 * sin(t * 0.5))
+		var m: Dictionary = e.m
+		if m.is_empty(): continue
+		var look := 0.85
 		if e.who == "marco":
-			var teaching: bool = Tutor.running()
-			tg.shoulder_r = Vector3(-0.35 - 0.12 * sin(t * 2.2), 0, -0.05)
-			tg.elbow_r = Vector3(-0.9 - 0.25 * max(0.0, sin(t * 2.2)), 0, 0)          # tapping the pin
-			tg.shoulder_l = Vector3(-0.15, 0, 0.08)
-			if teaching:                                                               # waving you on
-				tg.shoulder_l = Vector3(-1.9 + 0.25 * sin(t * 4.0), 0, 0.25)
-				tg.elbow_l = Vector3(-0.5 + 0.3 * sin(t * 4.0), 0, 0)
-				tg.neck.x += 0.08 * sin(t * 3.0)
+			_play(m, "Idle_Talking" if Tutor.running() else ("Idle_FoldArms" if int(time / 9.0 + m.ph * 3.0) % 3 == 2 else "Idle"))
 		else:
-			var w := sin(t * 3.4)
-			tg.shoulder_l = Vector3(-0.6 + 0.12 * w, 0, 0.05)
-			tg.shoulder_r = Vector3(-0.6 - 0.12 * w, 0, -0.05)
-			tg.elbow_l = Vector3(-0.9, 0, 0)
-			tg.elbow_r = Vector3(-0.9, 0, 0)
-		for n in j: j[n].rotation = j[n].rotation.lerp(tg[n], k)
-		f.position.y = 0.006 * sin(t * 1.6)                                           # breathing
-
-# ---------- people moving ----------
-const JOINTS := ["hip_l", "hip_r", "knee_l", "knee_r", "shoulder_l", "shoulder_r", "elbow_l", "elbow_r", "neck"]
-
-## the joints of a figure (a model's hip_*, knee_*, shoulder_*, elbow_*, neck nodes), found once
-func _joints(f: Node3D) -> Dictionary:
-	if f.has_meta("joints"): return f.get_meta("joints")
-	var j := {}
-	for n in JOINTS:
-		var node = f.find_child(n, true, false)
-		if node != null: j[n] = node
-	f.set_meta("joints", j)
-	f.set_meta("ph", randf() * TAU)
-	return j
-
-## Each figure's pose, every frame, eased toward what it is doing: walking (legs and arms swing with its speed),
-## sitting down at a table, ordering (nodding, a hand gesturing), waiting (looking about; arms folded and a foot
-## tapping once they get impatient), eating (a hand to the mouth), or just standing and breathing.
-func _animate(e: Dictionary, p: Dictionary, kind: String, dt: float) -> void:
-	var k := 1.0 - exp(-dt * 10.0)
-	var w: float = clamp(float(e.get("speed", 0.0)) / 0.9, 0.0, 1.0)
-	var frac: float = clamp(p.pat / max(1.0, p.max), 0.0, 1.0)
-	for i in e.figs.size():
-		var f: Node3D = e.figs[i]
-		var j := _joints(f)
-		if j.is_empty(): continue
-		var ph: float = f.get_meta("ph") + dt * (2.0 + 8.0 * w)
-		f.set_meta("ph", ph)
-		var t: float = time + i * 1.7
-		var tg := {}
-		for n in JOINTS: tg[n] = Vector3.ZERO
-		if e.seated:
-			tg.hip_l = Vector3(-PI / 2.0, 0, 0)
-			tg.hip_r = Vector3(-PI / 2.0, 0, 0)
-			tg.knee_l = Vector3(PI / 2.0, 0, 0)
-			tg.knee_r = Vector3(PI / 2.0, 0, 0)
-			if p.state == "eat":
-				var bite: float = 0.5 + 0.5 * sin(t * 1.8)
-				tg.shoulder_r = Vector3(-0.7 - 0.5 * bite, 0, 0)
-				tg.elbow_r = Vector3(-0.5 - 1.3 * bite, 0, 0)
-				tg.shoulder_l = Vector3(-0.75, 0, 0)
-				tg.elbow_l = Vector3(-0.5, 0, 0)
-				tg.neck = Vector3(0.15 * bite, 0, 0)
-			else:
-				tg.shoulder_l = Vector3(-0.7, 0, 0)
-				tg.shoulder_r = Vector3(-0.7, 0, 0)
-				tg.elbow_l = Vector3(-0.55, 0, 0)
-				tg.elbow_r = Vector3(-0.55, 0, 0)
-				tg.neck = Vector3(0.05 * sin(t * 0.7), 0.35 * sin(t * 0.4), 0)
-		elif w > 0.08:
-			var s := sin(ph)
-			tg.hip_l = Vector3(-0.55 * s * w, 0, 0)
-			tg.hip_r = Vector3(0.55 * s * w, 0, 0)
-			tg.knee_l = Vector3((0.4 + 0.5 * sin(ph + 1.3)) * 0.9 * w, 0, 0)
-			tg.knee_r = Vector3((0.4 - 0.5 * sin(ph + 1.3)) * 0.9 * w, 0, 0)
-			tg.shoulder_l = Vector3(0.45 * s * w, 0, 0)
-			tg.shoulder_r = Vector3(-0.45 * s * w, 0, 0)
-			tg.elbow_l = Vector3(-0.35 * w, 0, 0)
-			tg.elbow_r = Vector3(-0.35 * w, 0, 0)
-		else:
-			# standing: breathing, looking about
-			var br := 0.04 * sin(t * 1.6)
-			tg.shoulder_l = Vector3(br, 0, 0.04)
-			tg.shoulder_r = Vector3(br, 0, -0.04)
-			tg.elbow_l = Vector3(-0.15, 0, 0)
-			tg.elbow_r = Vector3(-0.15, 0, 0)
-			tg.neck = Vector3(0.03 * sin(t * 1.6), 0.3 * sin(t * 0.35 + i), 0)
-			if kind != "" and frac > 0.45:
-				# talking to you: nodding, one hand gesturing
-				tg.neck = Vector3(0.14 * sin(t * 6.5), 0.1 * sin(t * 1.3), 0)
-				tg.shoulder_r = Vector3(-0.55 - 0.25 * sin(t * 3.0), 0, 0)
-				tg.elbow_r = Vector3(-0.9 - 0.3 * sin(t * 3.0 + 1.0), 0, 0)
-			elif frac < 0.45 and p.state in ["wait", "queue", "door", "ask"]:
-				# getting impatient: arms folded, a foot tapping, looking around for their food
-				var tap: float = max(0.0, sin(t * 10.0))
-				tg.shoulder_l = Vector3(-0.35, 0, 0.1)
-				tg.shoulder_r = Vector3(-0.35, 0, -0.1)
-				tg.elbow_l = Vector3(-1.4, -1.15, 0)          # forearms across the chest
-				tg.elbow_r = Vector3(-1.4, 1.15, 0)
-				tg.hip_l = Vector3(-0.12 * tap, 0, 0)
-				tg.knee_l = Vector3(0.22 * tap, 0, 0)
-				tg.neck = Vector3(-0.05, 0.55 * sin(t * 1.1), 0)
-		for n in j:
-			j[n].rotation = j[n].rotation.lerp(tg[n], k)
-		# ease down into the seat (and back up)
-		f.position.y = lerp(f.position.y, float(f.get_meta("seat_y", 0.0)), k)
+			if m.once == "" and time >= e.next:
+				e.next = time + _once(m, "Interact" if randf() < 0.6 else "PickUp_Table") + randf_range(1.5, 4.0)
+			_play(m, "Idle")
+			if m.once != "": look = 0.0
+		_look(m, look, dt)
 
 func _sync_tables() -> void:
 	for e in table_nodes:

@@ -82,6 +82,14 @@ sneeze guard. The photos are with the owner; the counter, tubs and rail should l
 
 ## The art style (decided with the owner)
 
+**Changing (the owner, December 2026): toward realism.** "We need different models for everything as we need higher
+definition to almost completely realistic. The people don't have to be 1 to 1 but I want the kitchen to be." So the
+kitchen and everything in it is to be remodelled to look real, life-size and true to a working pizzeria (real
+materials: photo-scanned, physically based textures such as Poly Haven's and ambientCG's, CC0; lighting baked for
+the headset), and the people made in higher definition, though they need not be lifelike. The game is VR first
+(Quest), so the budget to plan for is the headset's, not the phone's. Until each part is remodelled it keeps the
+style below.
+
 Chunky, bright and toy-like, in the spirit of *Job Simulator* and *Overcooked*: a first-person game you play with
 your hands, where everything looks good to pick up. The owner tried the idea of a PS2-era look and chose this
 instead; the PS2 look lives on as an optional "Retro look" switch on the phone's Today page.
@@ -104,7 +112,8 @@ instead; the PS2 look lives on as an optional "Retro look" switch on the phone's
   hoodie's hood and drawstrings, a floral cardigan, a varsity jacket, a suit and tie, a quilted puffer); four-finger
   cartoon hands on the arms; big shoes with real soles. Adults' faces sit at your eye height, so they look at you over
   the van's ledge. The crew are built the same way: Marco the boss (toque, moustache, double-breasted chef's jacket,
-  rolling pin) and Luca the junior (paper hat, apron); they stand in the kitchen and follow you with their heads.
+  rolling pin) and Luca the junior (paper hat, apron); they stand in the kitchen and follow you with their heads
+  (Marco stands by, arms folded now and then, and talks while he teaches; Luca works the prep counter).
   Never realistic faces.
 - **The pizza is the hero**: the one thing allowed real detail and appetite appeal (stretchy dough, glossy sauce,
   melting cheese, leopard-spot char, steam), standing out against the simple world.
@@ -312,12 +321,21 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   chairs, six customers, the rider, the hands and a mouse. They are deliberately simple and clean. Improve on them
   freely: drop `assets/models/fp-<key>.glb` and it replaces the generated `.gltf` with no code change, or edit the
   scripts and rebuild. The keys, sizes and positions are in `ART_KEYS.md`.
-- **Customers** are placed from the simulation's 2D positions (`FPWorld._to3d`). Each model has joints: `neck` (the
-  head), `shoulder_*` with `elbow_*` (arms), `hip_*` with `knee_*` (legs). `FPWorld._animate` poses them every frame
-  from what they are doing, easing between poses: walking (legs and arms swing with their speed, facing the way they
-  go), standing (breathing, looking about), ordering (nodding, a hand gesturing), impatient (arms folded, a foot
-  tapping, looking about), seated (easing down into the chair, hands on the table) and eating (a hand to the mouth).
-  Better animation is welcome: keep the joint names, or replace the procedural poses with an AnimationPlayer per state.
+- **Customers** are placed from the simulation's 2D positions (`FPWorld._to3d`) and move with shared, motion-captured
+  moves: Quaternius' Universal Animation Library (CC0, the packs in `assets/source/quaternius`), the moves a
+  pizzeria needs in one file (`fp.people.anims`, built by `tools/models/anims.py`). Every person (customers, the
+  rider, the crew) is one skinned mesh on the library's skeleton (its 65 bones, Unreal-style names, and a `mouth`),
+  each bone lying along that person's own limb, so one set of moves plays on a kid, a granny and Marco alike; only
+  the turns and the hips' height are played, the hips scaled to each body's legs (`PeopleAnim`, `Skeleton3D.
+  motion_scale`). `FPWorld._walker` and `_act` pick the move from what the party is doing: walking in and out
+  (faced the way they go, the walk sped to their pace; a takeaway carries its box out in both hands), ordering
+  (talking), their order taken (a nod), waiting (arms folded once impatient), taking their pizza or paying (a reach
+  across the counter), complaining (shaking the head), the rider on the phone; at a table each walks to a chair,
+  sits down (lifted onto the seat as the hips come down), talks, eats (a bite now and then: an IK arm brings the
+  hand to the mouth, `PeopleAnim.add_bite`) and gets up to go. Whoever wants something from you turns their head to
+  you (`LookAtModifier3D`, within a natural reach). People cross the room at a walking pace (`WALK_MAX`), a little
+  behind the service's own positions, and finish walking out after the service has let them go. New moves: add
+  them to `MOVES` in `anims.py` (any of the library's), rebuild `people.anims`, and play them by name.
 - **Your hands** change pose with what you hold: `fp.hand.<side>` open (shaping dough), `.pinch` (a topping), `.grip`
   (the ladle; the peel in the oven). They rest low in the frame and reach to wherever you touch.
 - **Between services** (`scripts/fp/kitchen_screen.gd`): the morning and evening happen in the same 3D kitchen with

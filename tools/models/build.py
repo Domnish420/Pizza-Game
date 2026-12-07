@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
 from common import MODELS
 import rooms, fixtures  # noqa: F401  (registering the models)
-for extra in ("props", "people"):
+for extra in ("props", "people", "anims"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), extra + ".py")):
         __import__(extra)
 
@@ -67,13 +67,14 @@ for k in keys:
     try:
         fn(**kw)
         lib.finish(keep=getattr(fn, "keep", ()))
-        targets = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-        occ = _occluders(k) if k in ("room.van", "room.kitchen") else []
-        lib.bake_ao(targets, **_bake_opts(k, targets))
-        if getattr(fn, "after", None): fn.after(**kw)      # e.g. soot painted inside an oven, over its baked shadows
-        for o in occ: bpy.data.objects.remove(o)
-        lib.flatten()                                       # plain colours into the vertex colours: fewer draw calls
-        lib.export(k)
+        if getattr(fn, "bake", True):
+            targets = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+            occ = _occluders(k) if k in ("room.van", "room.kitchen") else []
+            lib.bake_ao(targets, **_bake_opts(k, targets))
+            if getattr(fn, "after", None): fn.after(**kw)      # e.g. soot painted inside an oven, over its baked shadows
+            for o in occ: bpy.data.objects.remove(o)
+            lib.flatten()                                       # plain colours into the vertex colours: fewer draw calls
+        lib.export(k, animations=getattr(fn, "anims", False))   # (the people's moves: anims.py)
     except Exception:
         traceback.print_exc()
         failed.append(k)

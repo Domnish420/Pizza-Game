@@ -59,8 +59,19 @@ at them in the game.
 | `rooms.py` | The van, the restaurant kitchen, the street, the dining room |
 | `fixtures.py` | The counters, the pass, bin and sheeter, the four ovens, the prep station, the logs |
 | `props.py` | The back of house, pans, ladles, tickets, the table, the mouse |
-| `people.py` | Six customers, the delivery rider, your hands |
+| `people.py` | Six customers, the delivery rider, the crew, your hands |
+| `anims.py` | The people's moves (`people.anims`): Quaternius' Universal Animation Library 1 and 2 (CC0, the packs in `assets/source/quaternius`), the moves in `MOVES` plus Sitting_Eat, and the skeleton written to `ual_rest.json` |
 | `preview.py` | The diagnostic contact sheets and checks (see below) |
+
+**The people's skeleton.** Each person is built from parts on empties at its joints (neck, shoulders, elbows, hips,
+knees), as before, and then skinned (`people._rig`): an armature with the animation library's 65 bones, each bone's
+frame the library's own (from `ual_rest.json`, so the people build without the packs) turned by the smallest swing
+that lays it along this body's limb, the parts weighted to their joint's bones (the fingers and thumbs blended
+between their segments, the trunk blended from the pelvis up the spine by height), joined into one mesh, plus a
+`mouth` empty under the head. Rotations made for the library's bones then play right on every body, whatever its
+proportions; the game scales the hips' moves to each body's legs. `people.anims` is exported with its moves and
+no baking (`_anims.anims`, `_anims.bake`). The preview poses a seated person by bending the armature's thighs and
+calves; `all` leaves `people.anims` out (a skeleton, nothing to look at).
 
 The look is the art style in `DESIGN.md`. The toolkit enforces most of it: boxes get rounded edges unless
 a model turns `ROUND` off, materials are capped at a painted-metal look with no bump maps, the palette and shared
