@@ -1954,7 +1954,7 @@ func _carry(e: Dictionary, m: Dictionary, on: bool) -> void:
 		var hl := sk.find_bone("hand_l")
 		var hr := sk.find_bone("hand_r")
 		sk.skeleton_updated.connect(func():
-			if box.visible: box.global_position = sk.global_transform * ((sk.get_bone_global_pose(hl).origin + sk.get_bone_global_pose(hr).origin) * 0.5) + Vector3(0, 0.035, 0))
+			if box.visible and box.is_inside_tree() and sk.is_inside_tree(): box.global_position = sk.global_transform * ((sk.get_bone_global_pose(hl).origin + sk.get_bone_global_pose(hr).origin) * 0.5) + Vector3(0, 0.035, 0))
 	e.box.global_rotation = Vector3(0, m.yaw, 0)
 	e.box.visible = true
 
