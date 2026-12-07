@@ -1778,7 +1778,7 @@ func _give_moves(fig: Node3D) -> Dictionary:
 		look_target = Node3D.new()
 		look_target.name = "YourEyes"
 		add_child(look_target)
-		look_target.global_position = _head_at()
+		if cam != null: look_target.global_position = _head_at()      # (the crew are placed before the camera)
 	var sk := PeopleAnim.skeleton(fig)
 	var pel := sk.find_bone("pelvis")
 	var m := {"ap": ap, "sk": sk, "pel": pel, "look": PeopleAnim.add_look(fig, look_target), "bite": PeopleAnim.add_bite(fig),

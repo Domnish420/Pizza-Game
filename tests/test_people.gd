@@ -337,3 +337,20 @@ func in_game() -> void:
 	await wait(1.5)
 	check(move_of(rd) == "Idle_TalkingPhone", "the rider waits on the phone", move_of(rd))
 	await shot("game_rider")
+
+	# the crew: Marco by the pass follows you with his eyes; Luca works, reaching for things and picking them up
+	fw._staff_member("staff.marco", Vector3(2.15, 0.0, -1.95), "marco")
+	fw._staff_member("staff.luca", Vector3(-1.02, 0.0, 0.38), "luca")
+	var mc: Dictionary = fw.staff[-2].m
+	var lc: Dictionary = fw.staff[-1].m
+	check(mc.has("ap") and lc.has("ap"), "the crew have the moves", [mc.keys().size(), lc.keys().size()])
+	if not mc.has("ap") or not lc.has("ap"): return
+	drawn(mc, "Head")
+	var worked := {}
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 7000:
+		await process_frame
+		worked[String(lc.ap.current_animation)] = true
+	check(String(mc.ap.current_animation) in ["Idle", "Idle_FoldArms", "Idle_Talking"] and mc.look.influence > 0.8 and off_you(mc) < 25.0,
+		"Marco stands by, his eyes on you", [mc.ap.current_animation, snapped(mc.look.influence, 0.01), snapped(off_you(mc), 1)])
+	check(worked.has("Interact") or worked.has("PickUp_Table"), "Luca works", worked.keys())
