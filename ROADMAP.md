@@ -177,11 +177,15 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       behind it in the restaurant, each ladle on its own hook
 - [x] The back of house at real size: the mop bucket (570 x 340, its wringer and mop) in the back-left corner under
       a 6 litre foam extinguisher at its real height with its sign, a real carton of snap traps by the back door
+- [x] Mopping the real floor: the kitchen's dirt as patches on the floor in every mode (one for each 5% under
+      clean), and in a headset the mop out of its bucket by its handle, its head on the floor where you push it, the
+      dirt fading under it (two passes with detergent, four with water), back in its bucket for the clean you did
 - [ ] Baked lighting for the Quest (the kitchen's light and shadows painted in, no real-time lights to pay for)
 - [ ] The people remodelled in higher definition (on the same skeleton, so the moves carry over)
 - [x] The morning and evening in the same 3D kitchen: every job a prop you tap (deliveries, prep, wash-up, counter,
       dough, cleaning, traps, boxes, temperatures, stores, checklist, open / lock up); management on a phone
-- [ ] The hands-on minigames (prep, cleaning, unpacking, traps, folding, dough) done on the 3D props instead of 2D sheets
+- [ ] The hands-on minigames (prep, unpacking, traps, folding, dough) done on the 3D props instead of 2D sheets
+      (the floor is mopped for real in a headset)
 - [x] A real phone in your hand for the management screens: it slides up, a frame and a status bar (time, signal,
       battery), a home screen of apps (badges, the boss's apps locked in the story), the home bar, a click and a
       buzz on every press

@@ -24,10 +24,23 @@ func box_of(n: Node) -> AABB:
 		if c is Node3D and not (c as Node3D).visible: continue
 		if c is MeshInstance3D or c is MultiMeshInstance3D:
 			var b: AABB = (c as VisualInstance3D).global_transform * (c as VisualInstance3D).get_aabb()
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh != null: b = mesh_box(c)
 			if b.size.length() > 0.0:
 				out = b if first else out.merge(b)
 				first = false
 		stack.append_array(c.get_children())
+	return out
+
+## the box round a mesh's own points in the world (a box round its leaning box would be bigger)
+func mesh_box(mi: MeshInstance3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for si in mi.mesh.get_surface_count():
+		for v in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			var p: Vector3 = mi.global_transform * v
+			if first: out = AABB(p, Vector3.ZERO)
+			else: out = out.expand(p)
+			first = false
 	return out
 
 func apart(a: AABB, b: AABB) -> bool:

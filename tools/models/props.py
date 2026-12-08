@@ -185,7 +185,7 @@ def mop():
              0.012, (0, 0, sz * (W / 2 - 0.045) - 0.006), grey, rot=(0, 0, 0), name="wringer_side")
         box((wx1 - wx0, 0.03, 0.02), (wc, wy0 + 0.006, sz * (W / 2 - 0.02)), grey, bevel=0.004, name="wringer_clamp")
     box((0.012, 0.17, W - 0.11), (wx1 - 0.01, wy0 + 0.1, 0), grey, bevel=0.003, name="wringer_plate")
-    box((0.014, 0.15, W - 0.13), (wx0 + 0.07, wy0 + 0.085, 0), grey, bevel=0.003, rot=(0, 0, -6), name="wringer_press")
+    box((0.014, 0.15, W - 0.094), (wx0 + 0.07, wy0 + 0.085, 0), grey, bevel=0.003, rot=(0, 0, -6), name="wringer_press")     # (between the side plates)
     for k in range(4):
         box((0.002, 0.11, 0.012), (wx1 - 0.017, wy0 + 0.1, -0.075 + k * 0.05), mat("wringer_slot", "#2e3439", rough=0.6),
             bevel=0, name="wringer_slot")
@@ -196,14 +196,32 @@ def mop():
         tube([(piv, py, sz * (W / 2 - 0.03)), (piv - 0.03, MOP_TOP - 0.12, sz * (W / 2 - 0.035)),
               (piv - 0.045, MOP_TOP - 0.02, sz * 0.09)], 0.011, steel_dark(), name="wringer_lever")
     cyl(0.017, 0.2, (piv - 0.045, MOP_TOP - 0.02, 0), black(), axis="z", seg=12, name="wringer_grip")
-    # the mop: a cotton head squeezed in the wringer, its strands down into the water, the handle on the wall
+    # the mop, a part of its own the game takes out (point 'mop', at the bottom of its head, its handle up +Y): a cotton
+    # head, its socket and a 1.4 m handle, standing in the wringer with its head in the water, leaning on the wall
     hx0 = (wx0 + wx1) / 2 + 0.01
-    blobs([("ellipsoid", (hx0, wy0 + 0.04, 0.0), 0.09, (0.55, 1.2, 1.25)), ("ellipsoid", (hx0 - 0.01, wy - 0.02, 0.0), 0.08, (0.9, 0.9, 1.3)),
-           ("ball", (hx0, wy0 - 0.08, 0.0), 0.07)], mat("mop_head", "#dfe6e8", rough=0.95), res=0.02, name="mop_head", tris=260)
-    top = (hx0 + 0.02, 1.62, W / 2 - 0.012)           # on the wall, 5 mm behind the rim
-    tube([(hx0, wy0 + 0.1, 0.0), top], 0.012, mat("mop_stick", "#9aa0a3", rough=0.3, metal=0.7), name="mop_stick")
-    cyl(0.016, 0.05, (top[0], top[1] - 0.04, top[2]), mat("mop_grip", "#2f6aa8", rough=0.5), seg=12, name="mop_grip")
-    box((0.035, 0.03, 0.03), (hx0, wy0 + 0.09, 0.0), mat("mop_clamp", "#2f6aa8", rough=0.5), bevel=0.006, name="mop_clamp")
+    lean = math.asin((W / 2 - 0.012) / MOP_STICK)         # its top on the wall behind, 5 mm behind the rim
+    root = empty("mop", (hx0, wy - 0.01, 0.0))
+    root.rotation_euler = (lean, 0.0, 0.0)
+    parts = mop_part()
+    j = join(parts, "mop_mesh")
+    j.parent = root
+
+
+MOP_STICK = 1.41                     # the mop from the bottom of its head to the top of its handle
+
+
+def mop_part():
+    """the mop alone, upright, the bottom of its head at the origin: a cotton (Kentucky) head, a blue socket and a 1.4 m
+    aluminium handle with a blue grip; its head 230 across, squeezed narrow (150) the way the wringer leaves it"""
+    out = [blobs([("ellipsoid", (0.0, 0.065, 0.0), 0.1, (0.75, 0.65, 1.15)), ("ellipsoid", (0.0, 0.13, 0.0), 0.07, (0.8, 0.9, 1.0))],
+                 mat("mop_head", "#dfe6e8", rough=0.95), res=0.018, name="mop_head", tris=260)]
+    out.append(cyl(0.022, 0.07, (0.0, 0.19, 0.0), mat("mop_clamp", "#2f6aa8", rough=0.5), seg=12, r2=0.016, name="mop_clamp"))
+    out.append(cyl(0.012, MOP_STICK - 0.2, (0.0, 0.2 + (MOP_STICK - 0.2) / 2, 0.0), mat("mop_stick", "#9aa0a3", rough=0.3, metal=0.7), seg=12, name="mop_stick"))
+    out.append(cyl(0.016, 0.12, (0.0, MOP_STICK - 0.06, 0.0), mat("mop_grip", "#2f6aa8", rough=0.5), seg=12, name="mop_grip"))
+    return out
+
+
+mop.keep = ("mop_mesh",)
 
 
 TRAPBOX = (0.24, 0.1, 0.11)          # a trade carton of twelve wooden snap traps: 240 x 100 high x 110

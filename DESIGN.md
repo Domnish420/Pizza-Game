@@ -376,11 +376,22 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   Let go of it away from the phone and it drops onto the trays under it, off the hook, the caller waiting. Nobody
   calling, it is the dial tone. Its coiled cord is drawn between the phone and the handset, thinning as it
   stretches (`FPWorld._hs_cord`). Sounds: pickup, hangup, voice and dialtone.
+- **The floor and the mop** (`scripts/fp/floor_dirt.gd`, `FPWorld._xr_mop`). The kitchen's dirt is on its floor in
+  every mode: a patch for each 5% the kitchen (Hygiene "boh") is under clean, at most 18, on the floor you walk on
+  between the counters, in the same places all day (seeded by the day), all in one draw call. Cleaned another way (the
+  cleaning sheet, the staff) the patches go. In a headset you take the mop out of its bucket by its handle (a grip
+  anywhere from its socket to its grip): a clean's worth of detergent goes in the water (with under half of it, it is
+  water only and the kitchen never comes up past 70%). Its head goes on the floor out along where your hand points, as
+  far as the handle reaches below your fist (1.05 m from the head to your hand); lift your hand and it hangs. Pushed
+  over a patch the dirt fades under it, two passes with the detergent, four with water, and you feel it come up. Let
+  go and it is back in its bucket, and the kitchen is as clean as the share of the dirt you got up (as the cleaning
+  sheet counts it, with its caps for no spray and for the cloths you have); between services the minutes go on the
+  clock. On a screen the cleaning is still the sheet.
 - **Still flat** (next to bring into 3D): the hands-on minigames open as 2D sheets over the world: prep (knife,
-  grater, picking, pouring, stirring), cleaning, unpacking deliveries onto shelves, traps on the floor plan, folding
-  boxes, and making dough. They work and are scored; each would be better done on the 3D prop it starts from (the knife
-  through the mushroom on the prep board, the mop on the real floor, crates unpacked onto the real shelves, traps placed
-  on the real floor, the dough in the real mixer).
+  grater, picking, pouring, stirring), cleaning (on a screen), unpacking deliveries onto shelves, traps on the floor
+  plan, folding boxes, and making dough. They work and are scored; each would be better done on the 3D prop it starts
+  from (the knife through the mushroom on the prep board, crates unpacked onto the real shelves, traps placed on the
+  real floor, the dough in the real mixer).
 - The classic 2D layout is still there (on the phone's Today page, "Service in 3D: off") for testing; keep it working.
 - Performance: the Compatibility renderer, four small SubViewports for the surfaces, unshaded quads. Keep inside the
   phone budget above (draw calls first), bake lighting where you can, and check frame time on a low-end Android phone

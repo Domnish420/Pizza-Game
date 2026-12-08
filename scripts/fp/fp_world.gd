@@ -100,6 +100,12 @@ const BUNDLE_AT := Vector3(-0.255, 0.0, 0.86)       # the flat boxes: a bundle o
 const MOP_AT := Vector3(-1.29, 0.0, 1.105)          # the Mopmate bucket (570 x 340) in the back-left corner
 const TRAPS_AT := Vector3(-1.44, 0.0, 0.27)         # the carton of traps, between the prep counter and the door frame
 const CRATES_AT := Vector3(-1.2, 0.0, 0.72)         # today's delivery, inside the back door
+const MOP_GRIP := 1.05                              # (in a headset) from the mop's head up its handle to your hand
+const MOP_STICK := 1.41                             # the mop from the bottom of its head to the top of its handle
+const MOP_LIFT := 1.4                               # of a patch a metre of mopping lifts (with the detergent; half with water)
+const FloorDirt := preload("res://scripts/fp/floor_dirt.gd")
+var floor_dirt                                      # the dirt on the kitchen floor (FloorDirt)
+var mop_rest = null                                 # the mop standing in its bucket: {node, parent, xform}
 const BLANK_T := 0.003                              # a flat box's thickness (the bundle is 100 mm thick at scale 1)
 var wall_phone: Node3D
 var app_tablet: Node3D
@@ -1093,6 +1099,13 @@ func _back_of_house() -> void:
 	# by the hatch
 	var mop := _prop("mop", MOP_AT, _mk_mop)
 	_job("clean_boh", mop, Vector3(0.58, 0.84, 0.34), Vector3(0, 0.42, 0), Vector3(0.12, 0.95, -0.1))
+	var mp := mop.find_child("mop", true, false) as Node3D
+	if mp != null: mop_rest = {"node": mp, "parent": mp.get_parent(), "xform": mp.transform}
+	# the dirt on the floor (as dirty as the kitchen is), mopped up with the mop in a headset
+	floor_dirt = FloorDirt.new()
+	floor_dirt.name = "FloorDirt"
+	add_child(floor_dirt)
+	floor_dirt.sync(Hygiene.level("boh"), int(Game.s.day))
 	var spray := _prop("spray", Vector3(0.72, 0.92, -0.42), _mk_spray)
 	_job("clean_foh", spray, Vector3(0.14, 0.26, 0.14), Vector3(0, 0.12, 0), Vector3(0, 0.36, 0))
 	# pest control: the carton of traps on the floor by the back door's hinge, where mice come in
@@ -1188,8 +1201,13 @@ func _mk_dry(r: Node3D) -> void:
 func _mk_mop(r: Node3D) -> void:
 	_box(Vector3(0.57, 0.36, 0.34), Vector3(0, 0.25, 0), Color("e8c23a"), r)
 	_box(Vector3(0.24, 0.2, 0.26), Vector3(0.145, 0.53, 0), Color("5d6770"), r)
-	var stick := _cyl(0.012, 1.4, Vector3(0.165, 1.1, 0.08), Color("9aa0a3"), r)
-	stick.rotation_degrees.x = 6
+	var mp := Node3D.new()                              # the mop (as the model has it: 'mop', its head at the origin)
+	mp.name = "mop"
+	mp.position = Vector3(0.155, 0.21, 0.0)
+	mp.rotation_degrees.x = 6.4
+	r.add_child(mp)
+	_cyl(0.012, 1.2, Vector3(0, 0.81, 0), Color("9aa0a3"), mp)
+	_box(Vector3(0.15, 0.13, 0.23), Vector3(0, 0.065, 0), Color("dfe6e8"), mp)
 
 func _mk_spray(r: Node3D) -> void:
 	_cyl(0.035, 0.16, Vector3(0, 0.08, 0), Color("4a9ad9"), r)
@@ -1549,6 +1567,7 @@ func _sync_jobs() -> void:
 	var G := Game
 	var morning: bool = G.s.phase == "morning"
 	var L := job_labels
+	if floor_dirt != null: floor_dirt.sync(Hygiene.level("boh"), int(G.s.day))
 	if prep_screen != null: prep_screen.text = _prep_text(morning)
 	if L.has("temp_fridge"):
 		var logged := Checks.logged("fridge")
@@ -2983,6 +3002,7 @@ func _xr(_dt: float) -> void:
 		_xr_turner(i)
 		var tip := _xr_tip(i, h, o)
 		_xr_wheel(i)
+		_xr_mop(i, h, o)
 		var aim: Transform3D = o * (h.aim as Transform3D)
 		var touching := false if holding else _xr_touch(i, tip)
 		# a fingertip at the panel (within reach in front of you) pokes the game's screens on it
@@ -3120,11 +3140,19 @@ func _body_near(at: Vector3, reach: float):
 	return best
 
 func _xr_take(i: int, palm: Vector3) -> void:
+	if _at_mop_handle(palm):
+		tap_hand = i
+		XRRig.pulse(i, 0.5, 0.04)
+		_xr_hold_mop(i)
+		return
 	var body = _body_near(palm, GRAB_REACH)
 	if body == null: return
 	var act: Dictionary = body.get_meta("act")
 	tap_hand = i
 	XRRig.pulse(i, 0.5, 0.04)
+	if String(act.kind) == "job" and act.get("job", "") == "clean_boh" and mop_rest != null and floor_dirt != null:
+		_xr_hold_mop(i)
+		return
 	match String(act.kind):
 		"pan":
 			if svc == null: return
@@ -3491,8 +3519,11 @@ func _xr_let_go(i: int, palm: Vector3) -> void:
 	var held = xr_held[i]
 	xr_held[i] = null
 	if held == null: return
-	if is_instance_valid(held.node): held.node.queue_free()
 	XRRig.pulse(i, 0.3, 0.03)
+	if held.kind == "mop":
+		_mop_back(held)
+		return
+	if is_instance_valid(held.node): held.node.queue_free()
 	match String(held.kind):
 		"wheel":
 			if wheel_rest != null: wheel_rest.visible = true
@@ -3540,6 +3571,96 @@ func _drop_handful(p: Vector2) -> void:
 		var q: Vector2 = p + Vector2.from_angle(k * TAU / n + randf() * 0.5) * (0.0 if k == 0 else randf_range(6.0, 16.0))
 		svc.apply_tool(q, null)
 	Art.sfx("sprinkle", true)
+
+## the mop out of its bucket into your hand (in a headset). The bucket's water has the detergent in it: a clean's
+## worth of chemicals goes in as you take it out (with less than half, it is water only and never comes up clean)
+func _xr_hold_mop(i: int) -> void:
+	if xr_held[1 - i] != null and xr_held[1 - i].kind == "mop": return
+	var mp: Node3D = mop_rest.node
+	var t := mp.global_transform
+	mp.get_parent().remove_child(mp)
+	add_child(mp)
+	mp.global_transform = t
+	var want := Hygiene.chem_needed("boh")
+	var got: Dictionary = Stock.take("sanitiser", want)
+	floor_dirt.mopping = true
+	xr_held[i] = {"kind": "mop", "node": mp, "prev": null, "level0": Hygiene.level("boh"), "dirt0": floor_dirt.total(),
+		"got": 0.0, "soap": float(got.got) >= want * 0.5}
+	Art.sfx("pickup")
+	if not xr_held[i].soap and Kit.main != null: Kit.main.toast("No cleaning chemicals: mopping with water only", true)
+
+## each frame with the mop in your hand: its head on the floor out along where your hand points, as far as the handle
+## reaches below your hand, the handle up through your fist; pushed over the dirt, the dirt comes up (two passes for a
+## patch with the detergent, four with water), and you feel it. Lifted (your hand higher than the handle), it hangs
+func _xr_mop(i: int, h: Dictionary, o: Transform3D) -> void:
+	var held = xr_held[i]
+	if held == null or held.kind != "mop" or not is_instance_valid(held.node): return
+	var vh := _vr_hand(i)
+	var hand: Vector3 = vh.palm() if vh != null else (o * (h.get("palm", h.aim) as Transform3D)).origin
+	var fwd: Vector3 = -(o * (h.aim as Transform3D)).basis.z
+	var flat := Vector3(fwd.x, 0.0, fwd.z)
+	if flat.length() < 0.05: flat = cam.global_transform.basis.z * Vector3(-1, 0, -1)
+	flat = flat.normalized()
+	var on_floor: bool = hand.y < MOP_GRIP
+	var head: Vector3 = hand - Vector3(0, MOP_GRIP, 0)
+	if on_floor: head = Vector3(hand.x, 0.0, hand.z) + flat * sqrt(MOP_GRIP * MOP_GRIP - hand.y * hand.y)
+	head.x = clampf(head.x, -1.55, 1.55)
+	head.z = clampf(head.z, -1.05, 1.22)
+	var up := (hand - head).normalized()
+	var side := up.cross(flat)
+	if side.length() < 0.01: side = Vector3.RIGHT
+	side = side.normalized()
+	(held.node as Node3D).global_transform = Transform3D(Basis(side, up, side.cross(up)), head)
+	if on_floor and held.prev != null:
+		var moved := Vector2(head.x - held.prev.x, head.z - held.prev.z).length()
+		if moved > 0.0005 and moved < 0.5:
+			var got: float = floor_dirt.scrub(Vector2(head.x, head.z), moved, MOP_LIFT if held.soap else MOP_LIFT * 0.5)
+			held.got += got
+			if got > 0.0: XRRig.pulse(i, 0.12, 0.02)
+	held.prev = head if on_floor else null
+
+## whether a hand at `at` is round the handle of the mop standing in its bucket (from its socket to its grip)
+func _at_mop_handle(at: Vector3) -> bool:
+	if mop_rest == null or floor_dirt == null or not is_instance_valid(mop_rest.node): return false
+	var mp: Node3D = mop_rest.node
+	if mp.get_parent() != mop_rest.parent: return false
+	var a: Vector3 = mp.global_transform * Vector3(0, 0.25, 0)
+	var b: Vector3 = mp.global_transform * Vector3(0, MOP_STICK, 0)
+	return Geometry3D.get_closest_point_to_segment(at, a, b).distance_to(at) < GRAB_REACH
+
+## where the mop in hand i has its head (the middle of its bottom), or null
+func _mop_head(i: int):
+	if xr_held[i] == null or xr_held[i].kind != "mop": return null
+	return (xr_held[i].node as Node3D).global_position
+
+## the mop back in its bucket: the job done as far as you took it, as the cleaning sheet counts it (how much of the
+## dirt came up, the detergent, the kit you have), and between services the time it took
+func _mop_back(held: Dictionary) -> void:
+	var mp: Node3D = held.node
+	if is_instance_valid(mp) and mop_rest != null and is_instance_valid(mop_rest.parent):
+		mp.get_parent().remove_child(mp)
+		(mop_rest.parent as Node).add_child(mp)
+		mp.transform = mop_rest.xform
+	floor_dirt.done_mopping()
+	var did: float = clampf(float(held.got) / float(held.dirt0), 0.0, 1.0) if float(held.dirt0) > 0.0 else 0.0
+	if did <= 0.0:
+		floor_dirt.sync(Hygiene.level("boh"), int(Game.s.day))
+		return
+	var level0: float = held.level0
+	var mins: float = ceil(Hygiene.clean_minutes("boh") * did)
+	var to: float = level0 + (100.0 - level0) * did
+	if not held.soap: to = minf(to, 70.0)
+	to = minf(to, float(Equip.clean_cap("boh").cap))
+	Game.s.clean.boh = clampf(maxf(Hygiene.level("boh"), to), 0.0, 100.0)
+	floor_dirt.sync(Hygiene.level("boh"), int(Game.s.day))
+	var note := "Kitchen %d%% clean" % Hygiene.level("boh")
+	if svc == null:
+		var notes := Day.spend(mins)
+		note += " · %d min" % mins
+		if notes.size() > 0: note += " · " + notes[0]
+		Game.save_game()
+	if Kit.main != null: Kit.main.toast(note)
+	_sync_jobs()
 
 ## the rigged VR hand for hand i (0 the right), made the first time it is needed; null without its model
 func _vr_hand(i: int) -> VRHand:
@@ -3704,6 +3825,9 @@ func _xr_buttons(i: int, h: Dictionary) -> void:
 
 ## a hand gone (out of sight, the controller put down): what it was doing ends
 func _xr_release(i: int) -> void:
+	if xr_held[i] != null and xr_held[i].kind == "mop":
+		_mop_back(xr_held[i])
+		xr_held[i] = null
 	if xr_held[i] != null and xr_held[i].kind == "handset":
 		xr_held[i] = null
 		if hs_hand == i: _hs_drop()                   # (it drops, off the hook)
