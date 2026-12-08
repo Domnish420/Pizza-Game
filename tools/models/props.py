@@ -645,30 +645,6 @@ def turning_peel():
 # ---------------------------------------------------------------- oven doors (shut between services)
 # Both are placed like the ovens (scene coordinates): over the mouth (y 0.79..1.41, z -0.19..0.59), facing -X.
 
-@model("oven_door.steel")
-def oven_door_steel():
-    """a deck oven's door: a brushed stainless panel with a smoked glass window, a tubular handle on standoffs, the
-    hinge blocks along the bottom (it drops down to open) and a kick strip"""
-    st = steel()
-    dark = steel_dark()
-    x = 1.0
-    box((0.03, 0.67, 0.84), (x, 1.1, 0.2), st, bevel=0.012, name="door")
-    # the window: a recessed dark frame and smoked glass
-    box((0.006, 0.3, 0.6), (x - 0.016, 1.12, 0.2), dark, bevel=0.01, name="window_frame")
-    box((0.004, 0.26, 0.56), (x - 0.019, 1.12, 0.2), mat("smoked_glass", "#1d252b", rough=0.12, metal=0.1), bevel=0.0, name="window")
-    box((0.002, 0.03, 0.5), (x - 0.0215, 1.21, 0.18), mat("glass_glint", "#5d6f7b", rough=0.1), bevel=0.0, rot=(0, 0, 0), name="glint")
-    # the handle bar on two standoffs, above the window
-    for z in (-0.12, 0.52):
-        cyl(0.012, 0.05, (x - 0.035, 1.34, z), chrome(), axis="x", seg=12, name="standoff")
-    cyl(0.017, 0.76, (x - 0.06, 1.34, 0.2), chrome(), axis="z", seg=16, name="handle")
-    # the hinge blocks and a kick strip along the bottom
-    for z in (-0.13, 0.53):
-        box((0.04, 0.05, 0.08), (x - 0.005, 0.79, z), dark, bevel=0.008, name="hinge")
-    box((0.006, 0.05, 0.78), (x - 0.017, 0.83, 0.2), dark, bevel=0.004, name="kick_strip")
-    # a small maker's plate
-    box((0.004, 0.035, 0.14), (x - 0.017, 0.92, 0.2), mat("plate_brass", "#c9973a", rough=0.35, metal=0.3), bevel=0.004, name="maker_plate")
-
-
 @model("oven_door.iron")
 def oven_door_iron():
     """a wood oven's door: a black iron plate cut to the mouth's shape (upright sides, a shallow arched top) and 50 mm

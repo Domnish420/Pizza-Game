@@ -291,7 +291,7 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   - **The oven is 3D too.** Every oven model is hollow: you look through the mouth into a chamber (soot-dark brick or
     steel) with a stone deck and its heat source: glowing elements (electric), a row of blue burners (gas), a fire bed
     with charred logs (wood), a turning hearth (rotary). `OvenView`'s 400 x 320 deck map now lies flat on the deck as
-    an overlay (`draw3d`, 0.00235 m a unit, its mouth line at the oven mouth), so sliding, turning and pulling work
+    an overlay (`draw3d`, its mouth line at the oven mouth, every oven real size so a pizza is 30 cm), so sliding, turning and pulling work
     exactly as before, and `FPWorld._sync_oven` puts a `Pizza3D` on each deck spot (it browns live: the bake is a
     shader uniform, so a full oven costs no mesh rebuilds). Pizzas waiting sit on the landing shelf out front; the
     one you are moving rides on a peel; READY / TURN / BURNING float over each pizza; live flames and a flickering

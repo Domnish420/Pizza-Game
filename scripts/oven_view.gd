@@ -223,10 +223,15 @@ func _draw() -> void:
 			pts.append(pts[0])
 			draw_polyline(pts, Color("3b2b24"), 8.0)
 		else:
-			draw_rect(Rect2(20, 12, 360, 232), Color("9aa0a3"))
-			draw_rect(Rect2(30, 22, 340, 212), Color("4a4743"))
+			# the deck at its real size (Oven.DECK_SLOTS), the steel round it
+			var a: Rect2 = ov.area
+			draw_rect(Rect2(a.position.x - 12, a.position.y - 12, a.size.x + 24, a.size.y + 12), Color("9aa0a3"))
+			draw_rect(a, Color("4a4743"))
 			if ov.kind == "gas":
-				for i in 9: draw_circle(Vector2(52 + i * 37, 26), 5 + sin(Time.get_ticks_msec() / 90.0 + i) * 1.5, Color("5aa8ff"))
+				var n := int(a.size.x / 34.0)
+				for i in n:
+					var bx: float = a.position.x + (i + 0.5) * a.size.x / n
+					draw_circle(Vector2(bx, a.position.y + 4), 5 + sin(Time.get_ticks_msec() / 90.0 + i) * 1.5, Color("5aa8ff"))
 		draw_rect(Rect2(110, 240, 180, 12), Color("1b1715"))
 		draw_rect(Rect2(60, 256, 280, 58), Color("6f6a64"))
 	# the fire

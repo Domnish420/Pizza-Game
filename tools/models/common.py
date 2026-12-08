@@ -53,7 +53,7 @@ def paint(name, col, rough=0.5): return mat(name, col, rough=rough)
 
 # where the game puts each prop (FPWorld), for baking a room with its fixtures standing in it
 PLACES = [("pass", (1.5, 0.92, -1.02)), ("bin", (-0.62, 0.92, -0.78)), ("crates", (-1.2, 0, 0.75)),
-          ("fridge", (-0.6, 0, 0.855)), ("freezer", (1.25, 0, 0.98)), ("drystore", (0.42, 0, 1.045)),
+          ("fridge", (-0.6, 0, 0.855)), ("freezer", (1.25, 0, 1.0)), ("drystore", (0.42, 0, 1.045)),
           ("mop", (-1.28, 0, 0.25)), ("trapbox", (-1.3, 0, 1.12)), ("boxes", (1.32, 1.8, -1.0)),
           ("mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.47, 0.92, -0.38)), ("clipboard", (-0.98, 1.55, -1.08)),
           ("timeclock", (0.0, 2.11, -1.087))]
@@ -82,6 +82,15 @@ def badge(text_s, pos, rot, w, h, plate_col="#1c1e20", text_col="#d9dcdd", size=
     q = p + (rm @ Vector((0, 0, 0.0012, 1.0))).to_3d()
     text(text_s, tuple(q), mat("badge_text_" + text_col, text_col, rough=0.25, metal=1.0 if metal_text else 0.0),
          size=size or h * 0.62, depth=0.0008, rot=rot, name="badge_text")
+
+
+# ---- the deck ovens (fixtures.deck_oven; the game's FPWorld.DECKS follows these): the mouth line (x), the middle across
+# (z), the deck's top, and the chamber's height, width (z) and depth (x). Every pizza in them is a real 30 cm.
+DECKS = {
+    "electric": dict(mx=1.08, zc=0.12, y=0.95, h=0.17, w=0.68, d=0.385),      # the compact: 2 side by side
+    "electric2": dict(mx=0.79, zc=0.12, y=0.96, h=0.17, w=0.68, d=0.705),     # the twin-deck's upper deck: 2 x 2
+    "gas": dict(mx=0.79, zc=0.22, y=0.95, h=0.2, w=0.92, d=0.705),            # the gas deck: 3 x 2
+}
 
 
 # ---- the dome ovens' size and place (fixtures.dome_oven builds them, rooms.room opens the wall behind them; the game's

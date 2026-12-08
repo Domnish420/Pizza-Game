@@ -59,13 +59,6 @@
 			"pbrMetallicRoughness":{
 				"roughnessFactor":0.10000000149011612
 			}
-		},
-		{
-			"name":"flat_r03_m0",
-			"pbrMetallicRoughness":{
-				"metallicFactor":0,
-				"roughnessFactor":0.30000001192092896
-			}
 		}
 	],
 	"meshes":[
@@ -111,16 +104,6 @@
 					},
 					"indices":19,
 					"material":3
-				},
-				{
-					"attributes":{
-						"COLOR_0":20,
-						"POSITION":21,
-						"NORMAL":22,
-						"TEXCOORD_0":23
-					},
-					"indices":24,
-					"material":4
 				}
 			]
 		}
@@ -187,358 +170,287 @@
 		{
 			"bufferView":0,
 			"componentType":5123,
-			"count":328,
+			"count":244,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":328,
+			"count":244,
 			"max":[
-				1.0149999856948853,
-				1.4350000619888306,
-				0.6200000047683716
+				1.058000087738037,
+				1.1699999570846558,
+				0.5099999904632568
 			],
 			"min":[
-				0.9850000143051147,
-				0.7649999856948853,
-				-0.2199999839067459
+				1.0299999713897705,
+				0.9299999475479126,
+				-0.26999998092651367
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":328,
+			"count":244,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":328,
+			"count":244,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":1296,
+			"count":984,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":5,
 			"componentType":5123,
-			"count":656,
+			"count":503,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":6,
 			"componentType":5126,
-			"count":656,
+			"count":503,
 			"max":[
-				1.0149999856948853,
-				1.2699999809265137,
-				0.5899999737739563
+				1.0509999990463257,
+				1.125,
+				0.47999998927116394
 			],
 			"min":[
-				0.9750000238418579,
-				0.76500004529953,
-				-0.18999998271465302
+				1.0210000276565552,
+				0.9230000376701355,
+				-0.23999999463558197
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":7,
 			"componentType":5126,
-			"count":656,
+			"count":503,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":656,
+			"count":503,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":9,
 			"componentType":5123,
-			"count":2124,
+			"count":1632,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":10,
 			"componentType":5123,
-			"count":130,
+			"count":201,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":11,
 			"componentType":5126,
-			"count":130,
+			"count":201,
 			"max":[
-				0.9829999804496765,
-				1.25,
-				0.48000001907348633
+				1.028499960899353,
+				1.1100000143051147,
+				0.41499999165534973
 			],
 			"min":[
-				0.9775000214576721,
-				0.9900000095367432,
-				-0.07999999821186066
+				1.0249000787734985,
+				0.9699999690055847,
+				-0.17499998211860657
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":12,
 			"componentType":5126,
-			"count":130,
+			"count":201,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":13,
 			"componentType":5126,
-			"count":130,
+			"count":201,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":14,
 			"componentType":5123,
-			"count":276,
+			"count":420,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":15,
 			"componentType":5123,
-			"count":334,
+			"count":293,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":16,
 			"componentType":5126,
-			"count":334,
+			"count":293,
 			"max":[
-				0.9899999499320984,
-				1.3570001125335693,
-				0.5799999833106995
+				1.0299999713897705,
+				1.1545000076293945,
+				0.46000000834465027
 			],
 			"min":[
-				0.9229999780654907,
-				1.3229999542236328,
-				-0.17999999225139618
+				0.9778134226799011,
+				1.129499912261963,
+				-0.2199999988079071
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":17,
 			"componentType":5126,
-			"count":334,
+			"count":293,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":18,
 			"componentType":5126,
-			"count":334,
+			"count":293,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":19,
 			"componentType":5123,
-			"count":1152,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":20,
-			"componentType":5123,
-			"count":129,
-			"normalized":true,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":21,
-			"componentType":5126,
-			"count":129,
-			"max":[
-				0.98499995470047,
-				0.9375,
-				0.27000001072883606
-			],
-			"min":[
-				0.9810000061988831,
-				0.9025000333786011,
-				0.12999999523162842
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":22,
-			"componentType":5126,
-			"count":129,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":23,
-			"componentType":5126,
-			"count":129,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":24,
-			"componentType":5123,
-			"count":324,
+			"count":996,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":2624,
+			"byteLength":1952,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3936,
-			"byteOffset":2624,
+			"byteLength":2928,
+			"byteOffset":1952,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3936,
-			"byteOffset":6560,
+			"byteLength":2928,
+			"byteOffset":4880,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2624,
-			"byteOffset":10496,
+			"byteLength":1952,
+			"byteOffset":7808,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2592,
-			"byteOffset":13120,
+			"byteLength":1968,
+			"byteOffset":9760,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":5248,
-			"byteOffset":15712,
+			"byteLength":4024,
+			"byteOffset":11728,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7872,
-			"byteOffset":20960,
+			"byteLength":6036,
+			"byteOffset":15752,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7872,
-			"byteOffset":28832,
+			"byteLength":6036,
+			"byteOffset":21788,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5248,
-			"byteOffset":36704,
+			"byteLength":4024,
+			"byteOffset":27824,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4248,
-			"byteOffset":41952,
+			"byteLength":3264,
+			"byteOffset":31848,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":1040,
-			"byteOffset":46200,
+			"byteLength":1608,
+			"byteOffset":35112,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1560,
-			"byteOffset":47240,
+			"byteLength":2412,
+			"byteOffset":36720,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1560,
-			"byteOffset":48800,
+			"byteLength":2412,
+			"byteOffset":39132,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1040,
-			"byteOffset":50360,
+			"byteLength":1608,
+			"byteOffset":41544,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":552,
-			"byteOffset":51400,
+			"byteLength":840,
+			"byteOffset":43152,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":2672,
-			"byteOffset":51952,
+			"byteLength":2344,
+			"byteOffset":43992,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4008,
-			"byteOffset":54624,
+			"byteLength":3516,
+			"byteOffset":46336,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4008,
-			"byteOffset":58632,
+			"byteLength":3516,
+			"byteOffset":49852,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2672,
-			"byteOffset":62640,
+			"byteLength":2344,
+			"byteOffset":53368,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2304,
-			"byteOffset":65312,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":1032,
-			"byteOffset":67616,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1548,
-			"byteOffset":68648,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1548,
-			"byteOffset":70196,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1032,
-			"byteOffset":71744,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":648,
-			"byteOffset":72776,
+			"byteLength":1992,
+			"byteOffset":55712,
 			"target":34963
 		}
 	],
@@ -550,8 +462,8 @@
 	],
 	"buffers":[
 		{
-			"byteLength":73424,
-			"uri":"fp-oven_door-steel.bin"
+			"byteLength":57704,
+			"uri":"fp-oven_door-electric.bin"
 		}
 	]
 }

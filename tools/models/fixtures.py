@@ -198,44 +198,6 @@ def sheeter():
     badge("STENDI", (0.211, 0.32, 0.0), (0, 90, 0), 0.1, 0.022, plate_col="#1c1e20", text_col="#d9dcdd")
 
 
-# ---------------------------------------------------------------- the ovens (all against the right wall, mouth facing the player)
-# The mouth is where the oven view is drawn in service: x 1.04, centred y 1.1, z 0.2, 0.78 wide x 0.62 tall
-# (z -0.19..0.59, y 0.79..1.41). Nothing may stand in front of that rectangle.
-
-MZ0, MZ1, MY0, MY1 = -0.19, 0.59, 0.79, 1.41
-
-
-def _around_mouth(m, x0, x1, z0, z1, y0, y1, name="facade"):
-    """a wall of the oven's front with a hole where the mouth is"""
-    xc, xs = (x0 + x1) / 2, x1 - x0
-    box((xs, y1 - MY1, z1 - z0), (xc, (MY1 + y1) / 2, (z0 + z1) / 2), m, name=name)
-    box((xs, MY0 - y0, z1 - z0), (xc, (y0 + MY0) / 2, (z0 + z1) / 2), m, name=name)
-    box((xs, MY1 - MY0, MZ0 - z0), (xc, 1.1, (z0 + MZ0) / 2), m, name=name)
-    box((xs, MY1 - MY0, z1 - MZ1), (xc, 1.1, (MZ1 + z1) / 2), m, name=name)
-
-
-def _mouth_frame(m, x=1.04, w=0.05, dark_x=None):
-    box((0.03, w, MZ1 - MZ0 + 2 * w), (x, MY1 + w / 2, 0.2), m, bevel=0.006, name="mouth_top")
-    box((0.03, w, MZ1 - MZ0 + 2 * w), (x, MY0 - w / 2, 0.2), m, bevel=0.006, name="mouth_bottom")
-    box((0.03, MY1 - MY0, w), (x, 1.1, MZ0 - w / 2), m, bevel=0.006, name="mouth_l")
-    box((0.03, MY1 - MY0, w), (x, 1.1, MZ1 + w / 2), m, bevel=0.006, name="mouth_r")
-
-
-# ---------------------------------------------------------------- inside the oven
-# The deck you work on in service is a flat plane at YD, from the mouth (x 1.04) back to x 1.6 and across z -0.27..0.67
-# (FPWorld maps the oven's 400 x 320 deck map onto it, 0.00235 m a unit). Pizzas waiting to go in sit on the landing
-# shelf in front of the mouth (x 0.8..1.02). Each oven is hollow: a chamber lined in soot-dark brick or steel, seen
-# through the mouth, with a stone deck, and its heat source (elements, burners, the fire bed).
-
-YD = 0.80
-
-
-def _chamber(x0, x1, z0, z1, y1, soot, deck_m, bevel):
-    """the inside of the oven: an inside-out lining (seen from within, invisible from outside) and the stone deck"""
-    box((x1 - x0, y1 - (YD - 0.01), z1 - z0), ((x0 + x1) / 2, (YD - 0.01 + y1) / 2, (z0 + z1) / 2), soot, bevel=bevel, seg=4, flip=True, name="chamber")
-    box((x1 - x0, 0.02, z1 - z0), ((x0 + x1) / 2, YD - 0.01, (z0 + z1) / 2), deck_m, bevel=0, name="deck")
-
-
 # ---------------------------------------------------------------- the dome ovens: real size, built into the right wall
 # A real Neapolitan oven (Ardente Forni, see REFERENCE.md): a round floor 1.2 m across inside (it bakes 5 pizzas), the
 # crown 0.42 m over the deck, a mouth 0.52 wide and 0.27 high, the deck 1.05 m from the floor. That is too big for the
@@ -310,19 +272,6 @@ def _deck_stone():
     return mat("deck_stone", "#dcc49c", rough=0.85, tex="stone", uvs=0.5)
 
 
-def _metal_stand():
-    s = steel()
-    for x in (1.1, 1.56):
-        for z in (-0.22, 0.78):
-            box((0.045, 0.52, 0.045), (x, 0.32, z), s, name="leg")
-            cyl(0.03, 0.03, (x, 0.045, z), black(), axis="z", seg=12, name="castor")
-            box((0.05, 0.012, 0.05), (x, 0.066, z), steel_dark(), name="castor_plate")
-    box((0.52, 0.022, 1.04), (1.33, 0.2, 0.28), s, name="shelf")
-    box((0.58, 0.05, 1.1), (1.33, 0.575, 0.28), s, name="stand_top")
-    for i in range(3):
-        box((0.42, 0.018, 0.32), (1.33, 0.22 + i * 0.019, 0.02 + i * 0.03), mat("tray", "#9aa3a8", rough=0.4, metal=0.25), name="tray")
-
-
 def _dial(x, y, z, face_m):
     """a round temperature gauge on a front facing -X"""
     cyl(0.062, 0.024, (x - 0.006, y, z), chrome(), axis="x", seg=24, name="dial_rim")
@@ -335,87 +284,201 @@ def _dial(x, y, z, face_m):
     cyl(0.007, 0.006, (x - 0.024, y, z), black(), axis="x", seg=10, name="dial_pin")
 
 
-def _controls(face_m, knobs, display=True):
-    """the control column to the right of the mouth: a big temperature dial, knobs, a power lamp"""
-    box((0.016, 0.6, 0.16), (1.034, 1.1, 0.705), face_m, name="panel")
-    _dial(1.026, 1.3, 0.705, face_m)
-    knob_m = mat("knob_" + ("cheese" if face_m.name == "black" else "tomato"), CHEESE if face_m.name == "black" else TOMATO, rough=0.4)
-    for k, y in enumerate((1.13, 1.0, 0.88)[:knobs]):
-        cyl(0.034, 0.036, (1.008, y, 0.705), knob_m, axis="x", seg=18, bevel=0.012, name="knob")
-        box((0.006, 0.026, 0.008), (0.988, y + 0.01, 0.705), white(), name="knob_mark")
-    if display:
-        box((0.006, 0.05, 0.11), (1.024, 1.2, 0.705), black(), name="display")
-        text("400", (1.0205, 1.2, 0.705), mat("led", "#ff5a2a", emit="#ff4a1a", emit_k=2.5), size=0.032, depth=0.002, rot=(0, -90, 0), name="display_text")
-    sphere(0.011, (1.024, 1.385, 0.76), mat("lamp_green", "#3cff6a", emit="#3cff6a", emit_k=2.5), seg=10, rings=6, name="power")
-
-
 def _flue(x=1.33, z=0.2, y0=1.6, r=0.09):
     cyl(r, 1.95 - y0, (x, (y0 + 1.95) / 2, z), black(), seg=18, name="flue")
     cyl(r + 0.018, 0.05, (x, y0 + 0.025, z), black(), seg=18, name="flue_collar")
     cyl(r + 0.012, 0.03, (x, 1.75, z), steel_dark(), seg=18, name="flue_band")
 
 
-def _handle_bar(x, y, z0, z1, m):
-    """a chunky bar across the front, on two posts"""
-    for z in (z0, z1):
-        box((0.055, 0.03, 0.03), (x + 0.0275, y, z), m, name="bar_post")
-    tube([(x, y, z0 - 0.02), (x, y, z1 + 0.02)], 0.016, m, name="bar")
+# ---------------------------------------------------------------- the deck ovens (Termoforno): real size, against the right wall
+# Each is built to a real oven (REFERENCE.md) round its deck, DECKS in common.py (FPWorld.DECKS follows it): the deck's
+# top at y, from the mouth line mx back d into the oven, w wide round zc, the chamber h tall. The game lays its deck map
+# on the deck at 3.26 mm a unit (FPWorld.DECK_S), so a pizza in it is a real 30 cm. The cabinet is hollow round the
+# chamber (its lining inside out, seen from within, a part named `chamber`), the facade a plate with the mouth cut in it,
+# the landing shelf in front of the mouth where pizzas wait (its top 22 mm under the deck), all on a steel stand. The
+# back is at BACK_X, against the wall, between the side counter (z -0.28) and the freezer (z 0.72).
+BACK_X = 1.6
 
 
-@model("oven.electric", kind="electric")
-@model("oven.gas", kind="gas")
-def deck_oven(kind):
-    """a deck oven on a stand: a stainless (or charcoal enamel) cabinet, its mouth framed like a door opening, a handle
-    bar above it, the control column with a big dial on the right, louvres on the side"""
-    _metal_stand()
-    gas = kind == "gas"
-    body_m = steel() if not gas else mat("enamel", CHARCOAL, rough=0.4)
-    trim = steel_dark() if not gas else mat("brass", "#c9973a", rough=0.35, metal=0.3)
-    front_m = mat("front", "#d9dee1" if not gas else "#2b2f31", rough=0.4, metal=0.2)
-    # the cabinet, hollow: bottom, top, back and sides round the baking chamber (x 1.06..1.58, z -0.24..0.64)
-    box((0.56, 0.18, 1.08), (1.34, 0.69, 0.28), body_m, name="body_bottom")
-    box((0.56, 0.15, 1.08), (1.34, 1.525, 0.28), body_m, name="body_top")
-    box((0.04, 0.67, 1.08), (1.6, 1.115, 0.28), body_m, bevel=0, name="body_back")
-    box((0.52, 0.67, 0.02), (1.32, 1.115, -0.25), body_m, bevel=0, name="body_side")
-    box((0.52, 0.67, 0.18), (1.32, 1.115, 0.73), body_m, bevel=0, name="body_side")
-    _around_mouth(front_m, 1.04, 1.06, -0.26, 0.82, 0.6, 1.6)
-    _mouth_frame(trim, x=1.035, w=0.045)
-    _chamber(1.06, 1.58, -0.24, 0.64, 1.45, mat("oven_steel_in", "#3b3836", rough=0.7), _deck_stone(), 0.03)
-    if not gas:
-        # heating elements glowing under the ceiling
-        glow = mat("element", "#ff7a3a", rough=0.5, emit="#ff5a1a", emit_k=2.2)
-        for x in (1.14, 1.32, 1.5):
-            tube([(x, 1.415, -0.21), (x, 1.415, 0.61)], 0.008, glow, name="element")
-            for z in (-0.2, 0.6):
-                box((0.02, 0.035, 0.012), (x, 1.432, z), steel_dark(), bevel=0, name="element_clip")
+def _plate(m, x0, x1, z0, z1, y0, y1, hz0, hz1, hy0, hy1, name="facade"):
+    """a plate from x0 to x1 over z0..z1, y0..y1 with a rectangular hole hz0..hz1, hy0..hy1 (the mouth) in it"""
+    xc, xs = (x0 + x1) / 2, x1 - x0
+    for (sy, cy, sz, cz) in ((y1 - hy1, (hy1 + y1) / 2, z1 - z0, (z0 + z1) / 2), (hy0 - y0, (y0 + hy0) / 2, z1 - z0, (z0 + z1) / 2),
+                             (hy1 - hy0, (hy0 + hy1) / 2, hz0 - z0, (z0 + hz0) / 2), (hy1 - hy0, (hy0 + hy1) / 2, z1 - hz1, (hz1 + z1) / 2)):
+        if sy > 0.001 and sz > 0.001: box((xs, sy, sz), (xc, cy, cz), m, bevel=0, name=name)
+
+
+def _deck_cabinet(D, y0, y1, zl, zr, body_m, front_m, trim_m, lining, deck_m):
+    """one deck: a hollow cabinet from y0 to y1 round the chamber (bottom, top, back and sides), its front a plate
+    with the mouth in it, a stainless frame round the mouth, the inside-out lining and the stone deck"""
+    mx, zc, y, h, w, d = D["mx"], D["zc"], D["y"], D["h"], D["w"], D["d"]
+    xf = mx - 0.02
+    zi0, zi1 = zc - w / 2, zc + w / 2
+    xm, zm, zs, xs = (mx + BACK_X) / 2, (zl + zr) / 2, zr - zl, BACK_X - mx
+    box((xs, y - 0.02 - y0, zs), (xm, (y0 + y - 0.02) / 2, zm), body_m, bevel=0, name="body_bottom")
+    box((xs, y1 - (y + h), zs), (xm, (y + h + y1) / 2, zm), body_m, bevel=0, name="body_top")
+    box((BACK_X - mx - d, h + 0.02, zs), ((mx + d + BACK_X) / 2, y - 0.02 + (h + 0.02) / 2, zm), body_m, bevel=0, name="body_back")
+    for (a, b) in ((zl, zi0), (zi1, zr)):
+        box((d, h + 0.02, b - a), (mx + d / 2, y - 0.02 + (h + 0.02) / 2, (a + b) / 2), body_m, bevel=0, name="body_side")
+    _plate(front_m, xf, mx, zl, zr, y0, y1, zi0, zi1, y, y + h)
+    f = 0.022
+    for (sz, sy, cy, cz) in ((w + 2 * f, f, y + h + f / 2, zc), (w + 2 * f, 0.012, y - 0.006, zc), (f, h, y + h / 2, zi0 - f / 2), (f, h, y + h / 2, zi1 + f / 2)):
+        box((0.01, sy, sz), (xf - 0.005, cy, cz), trim_m, bevel=0.003, name="mouth_frame")
+    box((d, h + 0.01, w), (mx + d / 2, y - 0.01 + (h + 0.01) / 2, zc), lining, bevel=0.012, seg=3, flip=True, name="chamber")
+    box((d, 0.02, w), (mx + d / 2, y - 0.01, zc), deck_m, bevel=0, name="deck")
+
+
+def _deck_block(D, y0, y1, zl, zr, body_m, front_m):
+    """a deck that stays shut (the twin's lower one): the cabinet solid, its door closed over the mouth"""
+    xm = (D["mx"] - 0.02 + BACK_X) / 2
+    box((BACK_X - D["mx"] + 0.02, y1 - y0, zr - zl), (xm, (y0 + y1) / 2, (zl + zr) / 2), body_m, bevel=0, name="body_low")
+    box((0.004, y1 - y0 - 0.02, zr - zl - 0.02), (D["mx"] - 0.0215, (y0 + y1) / 2, (zl + zr) / 2), front_m, bevel=0, name="facade_low")
+    deck_door(D)
+
+
+def deck_door(D):
+    """a deck oven's door, shut over its mouth: a brushed stainless panel 50 mm bigger than the mouth all round, a
+    smoked glass window, a tubular handle on two standoffs along its top, the hinge blocks along its bottom (it drops
+    down to open)"""
+    mx, zc, y, h, w = D["mx"], D["zc"], D["y"], D["h"], D["w"]
+    x = mx - 0.022 - 0.014                    # (its middle: 28 mm thick, against the frame round the mouth)
+    st, dark = steel(), steel_dark()
+    dh, dw = h + 0.07, w + 0.1
+    box((0.028, dh, dw), (x, y - 0.02 + dh / 2, zc), st, bevel=0.008, name="door")
+    wy0, wy1 = y + 0.02, y + h - 0.01
+    box((0.004, wy1 - wy0 + 0.03, w - 0.05), (x - 0.0145, (wy0 + wy1) / 2, zc), dark, bevel=0.004, name="window_frame")
+    box((0.003, wy1 - wy0, w - 0.09), (x - 0.017, (wy0 + wy1) / 2, zc), mat("smoked_glass", "#1d252b", rough=0.12, metal=0.1), bevel=0, name="window")
+    box((0.001, 0.012, w * 0.6), (x - 0.0186, wy1 - 0.025, zc - 0.03), mat("glass_glint", "#5d6f7b", rough=0.1), bevel=0, name="glint")
+    hy = y + h + 0.022
+    for s in (-1, 1):
+        cyl(0.009, 0.04, (x - 0.034, hy, zc + s * (w / 2 - 0.02)), chrome(), axis="x", seg=10, name="standoff")
+    cyl(0.0125, w - 0.0, (x - 0.054, hy, zc), chrome(), axis="z", seg=14, name="handle")
+    for s in (-1, 1):
+        box((0.03, 0.03, 0.06), (x - 0.008, y - 0.012, zc + s * (w / 2 - 0.01)), dark, bevel=0.005, name="hinge")
+
+
+def _deck_column(x, y0, y1, z0, z1, panel_m, knob_m, top=True):
+    """the control column on the right of an electric deck: a black enamel panel with the thermometer, the
+    temperature display, the top and deck heat knobs (cielo, platea) and the power lamp"""
+    zc = (z0 + z1) / 2
+    box((0.006, y1 - y0 - 0.03, z1 - z0 - 0.03), (x - 0.003, (y0 + y1) / 2, zc), panel_m, bevel=0.003, name="panel")
+    _dial(x - 0.002, y1 - 0.085, zc, panel_m)
+    box((0.006, 0.04, 0.1), (x - 0.008, y1 - 0.18, zc), black(), bevel=0, name="display")
+    text("400", (x - 0.0115, y1 - 0.18, zc), mat("led", "#ff5a2a", emit="#ff4a1a", emit_k=2.5), size=0.026, depth=0.002, rot=(0, -90, 0), name="display_text")
+    for k, zz in enumerate((zc - 0.035, zc + 0.035)):
+        ky = y1 - 0.26
+        cyl(0.024, 0.03, (x - 0.02, ky, zz), knob_m, axis="x", seg=16, bevel=0.008, name="knob")
+        box((0.005, 0.018, 0.006), (x - 0.0365, ky + 0.008, zz), white(), name="knob_mark")
+    sphere(0.009, (x - 0.004, y1 - 0.32, zc), mat("lamp_green", "#3cff6a", emit="#3cff6a", emit_k=2.5) if top else mat("lamp_off", "#2a5a34", rough=0.4), seg=10, rings=6, name="power")
+
+
+def _deck_stand(x0, x1, z0, z1, top):
+    """the steel stand: square legs on castors, a frame under the oven, a shelf low down with trays on it"""
+    s = steel()
+    for x in (x0 + 0.025, x1 - 0.025):
+        for z in (z0 + 0.025, z1 - 0.025):
+            box((0.04, top - 0.07, 0.04), (x, 0.07 + (top - 0.07) / 2, z), s, bevel=0.004, name="leg")
+            cyl(0.028, 0.028, (x, 0.032, z), black(), axis="z", seg=12, name="castor")
+            box((0.05, 0.012, 0.05), (x, 0.064, z), steel_dark(), bevel=0, name="castor_plate")
+    box((x1 - x0, 0.035, z1 - z0), ((x0 + x1) / 2, top - 0.0175, (z0 + z1) / 2), s, bevel=0.004, name="stand_top")
+    sy = min(0.2, top * 0.35)
+    box((x1 - x0 - 0.05, 0.02, z1 - z0 - 0.05), ((x0 + x1) / 2, sy, (z0 + z1) / 2), s, bevel=0.003, name="shelf")
+    if top - sy > 0.14:
+        for i in range(3):
+            box((min(0.42, x1 - x0 - 0.12), 0.018, 0.32), (x0 + 0.06 + min(0.42, x1 - x0 - 0.12) / 2, sy + 0.02 + i * 0.019, z0 + 0.22 + i * 0.03),
+                mat("tray", "#9aa3a8", rough=0.4, metal=0.25), name="tray")
+
+
+def _deck_landing(D, depth=0.28):
+    """the loading shelf in front of the mouth, its top 22 mm under the deck, on two brackets to the facade"""
+    mx, zc, y, w = D["mx"], D["zc"], D["y"], D["w"]
+    xf = mx - 0.02
+    box((depth, 0.02, w + 0.04), (xf - depth / 2, y - 0.032, zc), steel(), bevel=0.005, name="landing")
+    for s in (-1, 1):
+        tube([(xf, y - 0.1, zc + s * (w / 2 - 0.06)), (xf - depth + 0.06, y - 0.043, zc + s * (w / 2 - 0.06))], 0.008, steel_dark(), name="landing_bracket")
+
+
+@model("oven.electric", key="electric")
+@model("oven.electric2", key="electric2")
+@model("oven.gas", key="gas")
+def deck_oven(key):
+    """a Termoforno deck oven, real size round its deck (DECKS): the compact electric for 2 pizzas, the twin-deck
+    electric (two decks stacked; the game works the upper one and the lower stays shut) or the gas deck for 6"""
+    D = DECKS[key]
+    mx, zc, y, h, w, d = D["mx"], D["zc"], D["y"], D["h"], D["w"], D["d"]
+    gas = key == "gas"
+    xf = mx - 0.02
+    side = 0.03 if gas else 0.05
+    zl, zr = zc - w / 2 - side, zc + w / 2 + side
+    zcol = zr + (0 if gas else 0.18)                           # an electric's control column on the right
+    body_m = mat("enamel", CHARCOAL, rough=0.4) if gas else steel()
+    front_m = steel()
+    trim = steel_dark()
+    lining = mat("oven_steel_in", "#3b3836", rough=0.7)
+    deck_m = _deck_stone()
+    y1 = y + h + (0.17 if gas else 0.15)                       # the top of the working deck's cabinet
+    y0 = y - (0.35 if gas else 0.12)                           # its bottom (the gas burners' chamber under the deck)
+    if key == "electric2":
+        low = dict(D, y=y - 0.42)                              # the lower deck, 420 mm under the upper one
+        _deck_stand(xf, BACK_X, zl, zcol, low["y"] - 0.1)
+        _deck_block(low, low["y"] - 0.1, y0, zl, zr, body_m, front_m)
+        box((BACK_X - xf, y0 - low["y"] + 0.1, 0.18), ((xf + BACK_X) / 2, (low["y"] - 0.1 + y0) / 2, zr + 0.09), body_m, bevel=0, name="column_low")
+        _deck_column(xf, low["y"] - 0.1, y0, zr, zcol, black(), mat("knob_cheese", CHEESE, rough=0.4), top=False)
     else:
-        # the burners along the back of the deck
-        box((0.03, 0.02, 0.84), (1.555, YD + 0.01, 0.2), black(), bevel=0, name="burner")
+        _deck_stand(xf, BACK_X, zl, zcol, y0)
+    _deck_cabinet(D, y0, y1, zl, zr, body_m, front_m, trim, lining, deck_m)
+    _deck_landing(D)
+    if not gas:
+        box((BACK_X - xf, y1 - y0, 0.18), ((xf + BACK_X) / 2, (y0 + y1) / 2, zr + 0.09), body_m, bevel=0, name="column")
+        _deck_column(xf, y0, y1, zr, zcol, black(), mat("knob_cheese", CHEESE, rough=0.4))
+        # the elements glowing under the ceiling, across the chamber
+        glow = mat("element", "#ff7a3a", rough=0.5, emit="#ff5a1a", emit_k=2.2)
+        n = max(2, int(round(d / 0.16)))
+        for i in range(n):
+            ex = mx + d * (i + 0.5) / n
+            tube([(ex, y + h - 0.014, zc - w / 2 + 0.03), (ex, y + h - 0.014, zc + w / 2 - 0.03)], 0.006, glow, name="element")
+            for s in (-1, 1):
+                box((0.016, 0.02, 0.01), (ex, y + h - 0.006, zc + s * (w / 2 - 0.04)), steel_dark(), bevel=0, name="element_clip")
+    else:
+        # the burner along the back of the deck, its row of blue flames (so the back bakes first)
+        bx = mx + d - 0.03
+        box((0.03, 0.02, w - 0.06), (bx, y + 0.01, zc), black(), bevel=0, name="burner")
         flame_in = mat("gas_flame_in", "#4aa8ff", rough=0.4, emit="#3a9cff", emit_k=3.5)
-        for i in range(12):
-            cyl(0.011, 0.04, (1.555, YD + 0.04, -0.17 + i * 0.068), flame_in, seg=8, r2=0.002, name="burner_flame")
-    # the fold-down landing shelf where pizzas wait to go in
-    box((0.24, 0.02, 0.8), (0.92, 0.775, 0.2), steel(), bevel=0.006, name="landing")
-    for z in (-0.15, 0.55):
-        tube([(1.04, 0.66, z), (0.83, 0.765, z)], 0.008, steel_dark(), name="landing_bracket")
-    # a red (or brass) band across the top, the handle bar, the badge
-    box((0.585, 0.08, 1.1), (1.335, 1.56, 0.28), mat("top_band", TOMATO, rough=0.45) if not gas else trim, name="top_band")
-    _handle_bar(0.985, 1.475, -0.12, 0.52, chrome() if not gas else trim)
-    text("FORNO", (1.0405, 1.56, 0.12), white() if not gas else black(), size=0.055, depth=0.004, rot=(0, -90, 0), name="brand")
-    _controls(black() if not gas else steel(), 3 if not gas else 2, display=not gas)
-    # louvres on the side you see from the counter, vents on top
-    for i in range(6):
-        box((0.3, 0.014, 0.012), (1.34, 0.85 + i * 0.07, -0.266), black(), name="louvre")
-    for i in range(5):
-        box((0.3, 0.012, 0.02), (1.34, 1.605, 0.0 + i * 0.1), black(), name="vent")
-    if gas:
-        # the burners under the deck show through a slot: a row of small blue flames
-        box((0.012, 0.06, 0.6), (1.033, 0.67, 0.2), mat("slot", "#141617", rough=0.6), name="flame_slot")
+        n = int((w - 0.08) / 0.06)
+        for i in range(n):
+            cyl(0.009, 0.032, (bx - 0.004, y + 0.036, zc - (w - 0.1) / 2 + i * (w - 0.1) / (n - 1)), flame_in, seg=8, r2=0.002, name="burner_flame")
+        # the control panel under the landing: two burner knobs, the igniter, the flame window
+        py = (y0 + y - 0.06) / 2
+        box((0.006, y - 0.08 - y0 - 0.04, w - 0.1), (xf - 0.003, py, zc), steel_dark(), bevel=0.003, name="gas_panel")
+        for zz in (zc - 0.3, zc - 0.18):
+            cyl(0.028, 0.03, (xf - 0.02, py + 0.03, zz), black(), axis="x", seg=16, bevel=0.008, name="knob")
+            box((0.005, 0.02, 0.006), (xf - 0.0365, py + 0.04, zz), white(), name="knob_mark")
+        cyl(0.012, 0.016, (xf - 0.012, py + 0.03, zc - 0.07), red(), axis="x", seg=12, name="igniter")
+        box((0.004, 0.05, 0.3), (xf - 0.007, py - 0.04, zc + 0.18), mat("slot", "#141617", rough=0.6), bevel=0, name="flame_window")
         flame = mat("gas_flame", "#4aa8ff", rough=0.4, emit="#3a9cff", emit_k=3.5)
-        for i in range(9):
-            cyl(0.012, 0.035, (1.022, 0.668, -0.06 + i * 0.065), flame, seg=8, r2=0.002, name="flame")
-        _flue(1.42, 0.6, 1.6, 0.07)
-        tube([(1.5, 0.2, 0.7), (1.5, 0.6, 0.7)], 0.02, mat("gas_pipe", "#d4a72c", rough=0.4, metal=0.3), name="gas_pipe")
+        for i in range(6):
+            cyl(0.008, 0.026, (xf - 0.01, py - 0.045, zc + 0.06 + i * 0.048), flame, seg=8, r2=0.002, name="flame")
+        # the thermometer over the mouth, the flue up from the back into the hood, the gas pipe from the wall
+        _dial(xf - 0.002, y + h + 0.085, zc + w / 2 - 0.12, steel())
+        _flue(BACK_X - 0.16, zc, y1, 0.065)
+        tube([(BACK_X - 0.06, 0.25, zr - 0.06), (BACK_X - 0.06, y0 + 0.05, zr - 0.06)], 0.016, mat("gas_pipe", "#d4a72c", rough=0.4, metal=0.3), name="gas_pipe")
+        box((0.05, 0.03, 0.03), (BACK_X - 0.06, 0.45, zr - 0.06), mat("valve", "#e0b23a", rough=0.4, metal=0.3), bevel=0.006, name="gas_valve")
+    # the badge over the mouth: black enamel, red letters
+    bz = zc - (0.08 if gas else 0.0)
+    badge("TERMOFORNO", (xf - 0.002, y + h + (y1 - y - h) * 0.55, bz), (0, -90, 0), 0.26, 0.045, plate_col="#1c1e20", text_col="#e0533a", metal_text=False)
+    # louvres on the side you see from the counter, vents along the top
+    for i in range(4):
+        box((min(0.3, d * 0.6), 0.012, 0.01), (mx + d * 0.45, y - 0.02 + 0.03 + i * 0.045, zl - 0.004), black(), bevel=0, name="louvre")
+    for i in range(5):
+        box((0.26, 0.004, 0.018), (mx + d * 0.55, y1 + 0.002, zc - w / 2 + 0.08 + i * (w - 0.16) / 4), black(), bevel=0, name="vent")
+
+
+@model("oven_door.electric", key="electric")
+@model("oven_door.electric2", key="electric2")
+@model("oven_door.gas", key="gas")
+def oven_door_deck(key):
+    """the door that shuts a deck oven's mouth between services (room coordinates, like the oven)"""
+    deck_door(DECKS[key])
 
 
 def _half_dome(m, rx, ry, rz, y0, name="dome"):

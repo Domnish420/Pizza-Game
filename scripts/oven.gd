@@ -33,6 +33,18 @@ const WOOD_SLOTS := {
 		Vector2(293, 190), Vector2(191, 202)]],
 }
 
+## a deck oven's deck is real size too (FPWorld.DECK_S metres a unit, the same 3.26 mm each way, so a pizza of radius 46
+## is its real 30 cm): the compact electric bakes 2 side by side on a deck 680 x 385 mm, the twin-deck 2 x 2 on its
+## 680 x 705 mm working deck, the gas deck 3 x 2 on 920 x 705 mm. Each: [the deck (its front edge on the mouth line),
+## the slots, the front row first]
+const DECK_SLOTS := {
+	2: [Rect2(96, 132, 208, 118), [Vector2(150, 192), Vector2(250, 192)]],
+	4: [Rect2(96, 34, 208, 216), [Vector2(150, 192), Vector2(250, 192), Vector2(150, 92), Vector2(250, 92)]],
+	6: [Rect2(59, 34, 282, 216), [Vector2(106, 192), Vector2(200, 192), Vector2(294, 192), Vector2(106, 92), Vector2(200, 92),
+		Vector2(294, 92)]],
+}
+const DECK_PRAD := 46.0
+
 const HEAT_R := 37.8        # the edge a wood oven's flames are measured to (the radius its heat was tuned on)
 
 var tier: Dictionary
@@ -74,6 +86,10 @@ func _init(t: Dictionary) -> void:
 	if def.feeds and WOOD_SLOTS.has(slots):
 		prad = WOOD_SLOTS[slots][0]
 		pos.assign(WOOD_SLOTS[slots][1])
+	elif not (def.feeds or kind == "rotary") and DECK_SLOTS.has(slots):
+		area = DECK_SLOTS[slots][0]
+		prad = DECK_PRAD
+		pos.assign(DECK_SLOTS[slots][1])
 	for p in pos: far = max(far, p.distance_to(fire_pos))
 
 # ---------- the deck ----------
@@ -81,6 +97,13 @@ func free_slot() -> int:
 	for i in slots:
 		if item_in(i) == null: return i
 	return -1
+
+## the free spot nearest p (a pizza slid in there goes to it), or -1 when the deck is full
+func free_slot_near(p: Vector2) -> int:
+	var best := -1
+	for i in slots:
+		if item_in(i) == null and (best < 0 or p.distance_to(pos[i]) < p.distance_to(pos[best])): best = i
+	return best
 
 func item_in(slot: int):
 	for o in items:
@@ -113,10 +136,10 @@ func spot_ok(p: Vector2, except = null) -> bool:
 	return true
 
 ## a circle of radius r at p lies on the deck: inside a dome oven's elliptical floor (or the tunnel in front of it),
-## or inside a deck oven's rectangle; never past the mouth
+## or on a deck oven's deck (its middle at least half its radius in from the edges); never past the mouth
 func on_floor(p: Vector2, r: float) -> bool:
 	if p.x < r + 8.0 or p.x > 383.0 - r or p.y < 14.0 + r or p.y > MOUTH - r * 0.5: return false
-	if not (def.feeds or kind == "rotary"): return true
+	if not (def.feeds or kind == "rotary"): return area.grow(-r * 0.5).has_point(p)
 	if p.y >= TUNNEL.z and p.x >= TUNNEL.x + r and p.x <= TUNNEL.y - r: return true
 	var q := (p - FLOOR_C) / (FLOOR_R - Vector2(r, r) * 0.85)
 	return q.length_squared() <= 1.0

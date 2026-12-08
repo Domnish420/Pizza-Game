@@ -31,18 +31,35 @@ var STATIONS := {}                     # station -> Vector2(yaw, pitch), worked 
 const CLOSED_AT := {"prep": Vector3(-1.38, 0.98, -0.5), "oven": Vector3(1.04, 1.05, 0.2)}
 const CLOSED_LEAN := {"prep": Vector3(-0.55, -0.1, -0.3), "oven": Vector3(0.42, -0.3, 0.2)}
 ## the oven in service: its 400 x 320 deck map (OvenView) lies on the deck, the map's mouth line at the oven's mouth;
-## pizzas waiting sit out on the landing. A deck oven's map is 2.35 mm a unit each way, its mouth at x 1.04 and its
-## deck 0.80 high. A dome oven (wood, rotary: tools/models/common.py, DXM/DYD/DR) is built into the right wall: the
-## map's floor ellipse is its round deck, 1.2 m across, so a unit is longer into the oven than across it; its mouth is
-## at x 1.35 and its deck 1.05 high, over the landing (_oven_place)
+## pizzas waiting sit out on the landing. Every oven is its real size. A deck oven (DECKS, as built in
+## tools/models/fixtures.py) stands against the right wall: its map is DECK_S metres a unit each way, so the Oven's
+## pizzas (Oven.DECK_PRAD) are a real 30 cm, on a deck its real size (Oven.DECK_SLOTS). A dome oven (wood, rotary:
+## tools/models/common.py, DXM/DYD/DR) is built into the right wall: the map's floor ellipse is its round deck, 1.2 m
+## across, so a unit is longer into the oven than across it; its mouth is at x 1.35 and its deck 1.05 high, over the
+## landing (_oven_place)
 var ov_sx := 0.00235                   # metres a map unit into the oven (the map's y)
 var ov_sz := 0.00235                   # and across it (the map's x, the room's z)
 var ov_z0 := -0.27                     # the map's x = 0, in the room's z
 var ov_xm := 1.04                      # the mouth line, in the room's x
 var ov_y := 0.80                       # the deck's height
+var ov_zc := 0.2                       # the middle of the mouth, across the room (z)
+var ov_h := 0.27                       # the mouth's height over the deck
+var ov_w := 0.52                       # and its width
 var shelf3d := [Vector2(130, 307), Vector2(270, 307)]          # where pizzas wait, by the mouth (map units)
 var shelf_y := 0.79
 var dome_oven := false
+var oven_key := "electric"             # the oven's model: its type ("electric2" for the twin-deck electric)
+var peel_x := 0.84                     # where the peels stand, leaning back clear of the landing (in a headset)
+## the deck ovens as built: the mouth line (x), the middle across (z), the deck's height, and the chamber's height,
+## width (z) and depth (x). Between the side counter (z -0.28) and the freezer (z 0.72): the compact electric (2 pizzas
+## side by side) in the van, the twin-deck (2 x 2 on its upper deck, the lower one shut) and the gas deck (3 x 2), whose
+## decks are deeper, standing further out into the room
+const DECK_S := 0.15 / 46.0
+const DECKS := {
+	"electric": {"mx": 1.08, "zc": 0.12, "y": 0.95, "h": 0.17, "w": 0.68, "d": 0.385},
+	"electric2": {"mx": 0.79, "zc": 0.12, "y": 0.96, "h": 0.17, "w": 0.68, "d": 0.705},
+	"gas": {"mx": 0.79, "zc": 0.22, "y": 0.95, "h": 0.2, "w": 0.92, "d": 0.705},
+}
 const DOME_R := 0.6                    # a dome oven's deck: its radius, the mouth line, its height (as built)
 const DOME_XM := 1.35
 const DOME_Y := 1.05
@@ -223,7 +240,7 @@ var snd_hand: Node3D
 const HAND_SOUNDS := ["tap", "slap", "sprinkle", "scoop", "plop", "cut"]
 func _sound_places() -> void:
 	var front := Vector3(0, 1.25, -2.6 if dine else -1.8)
-	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, 0.2), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
+	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, ov_zc), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
 		"front": [front, ["murmur", "ding", "cash", "rain"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
 		"clock": [CLOCK_AT, ["punch"]], "rail": [Vector3(0, 1.9, -1.0), ["ticket"]]}
 	for k in spots:
@@ -507,9 +524,31 @@ func _mk_side(r: Node3D) -> void:
 ## where the oven's deck is, for the oven you have: a deck oven stands in front of the right wall; a dome oven (wood,
 ## rotary, in the dining-room kitchen) is built into it, its deck 1.2 m across behind the mouth, its landing in front
 func _oven_place() -> void:
-	var kind: String = Game.tier("oven").type
+	var t: Dictionary = Game.tier("oven")
+	var kind: String = t.type
 	dome_oven = kind == "wood" or kind == "rotary"
-	if not dome_oven: return
+	oven_key = kind + ("2" if kind == "electric" and int(t.slots) > 2 else "")
+	if not dome_oven:
+		var d: Dictionary = DECKS[oven_key]
+		ov_sz = DECK_S
+		ov_sx = DECK_S
+		ov_xm = d.mx
+		ov_y = d.y
+		ov_zc = d.zc
+		ov_z0 = d.zc - 200.0 * DECK_S
+		ov_h = d.h
+		ov_w = d.w
+		shelf_y = d.y - 0.022                       # the landing in front of the mouth, a little under the deck
+		shelf3d = [_deck2d(Vector3(d.mx - 0.165, 0, d.zc - 0.17)), _deck2d(Vector3(d.mx - 0.165, 0, d.zc + 0.17))]
+		peel_x = d.mx - 0.44
+		# the mouth is low: you look in from half a metre out, your eyes low enough to see the back of the deck
+		var eye: float = d.y + d.h + d.h / d.d * 0.5 * 0.85
+		station_at.oven = Vector3(d.mx + d.d * 0.5, d.y, d.zc)
+		station_lean.oven = Vector3(d.mx - 0.5, eye - EYE, d.zc)
+		closed_at.oven = Vector3(d.mx, d.y + d.h * 0.5, d.zc)
+		closed_lean.oven = Vector3(d.mx - 0.62, -0.28, d.zc)
+		return
+	ov_h = 0.27
 	ov_sz = DOME_R / Oven.FLOOR_R.x
 	ov_sx = DOME_R / Oven.FLOOR_R.y
 	ov_xm = DOME_XM
@@ -524,11 +563,11 @@ func _oven_place() -> void:
 
 ## where you let go of a log for it to go on the fire: at the mouth (a dome's fire is at the back, out of reach)
 func _oven_mouth() -> Vector3:
-	return Vector3(ov_xm - 0.03, ov_y + 0.12, 0.2)
+	return Vector3(ov_xm - 0.03, ov_y + 0.12, ov_zc)
 
 func _oven() -> void:
 	var kind: String = Game.tier("oven").type
-	_prop("oven." + kind, Vector3.ZERO, _mk_oven.bind(kind))
+	_prop("oven." + oven_key, Vector3.ZERO, _mk_oven.bind(kind))
 	if not dome_oven: _prop("wall.patch" + ("" if dine else "_van"), Vector3.ZERO, func(_r: Node3D): pass)     # (the dome's opening in the wall, filled)
 	if Game.tier("oven").type == "wood":       # the logs, stacked in the store under the landing
 		var logs := _prop("logs", Vector3(ov_xm + 0.08, 0.12, 0.2), _mk_logs)
@@ -538,14 +577,14 @@ func _oven() -> void:
 	if svc == null:
 		# between services: the door closes a cold oven; a wood oven lit this morning stands open with its fire going
 		# (a deck oven's is stainless with a window; a dome's is a riveted iron plate with two wooden handles)
-		var dh: float = 0.33 if dome_oven else 0.66              # (the door's height and width, over the deck)
-		var dw: float = 0.62 if dome_oven else 0.82
-		oven_door = _prop("oven_door." + ("iron" if dome_oven else "steel"), Vector3.ZERO, func(r: Node3D):
-			_box(Vector3(0.025, dh, dw), Vector3(ov_xm - 0.02, ov_y + dh / 2.0, 0.2), Color("2f2d2b"), r, 0.5, 0.3)
-			var hb := _cyl(0.014, 0.34, Vector3(ov_xm - 0.05, ov_y + dh * 0.7, 0.2), Color("c3c9cc"), r, 0.3)
+		var dh: float = 0.33 if dome_oven else ov_h + 0.07       # (the door's height and width, over the deck)
+		var dw: float = 0.62 if dome_oven else ov_w + 0.1
+		oven_door = _prop("oven_door." + ("iron" if dome_oven else oven_key), Vector3.ZERO, func(r: Node3D):
+			_box(Vector3(0.025, dh, dw), Vector3(ov_xm - 0.04, ov_y + dh / 2.0, ov_zc), Color("2f2d2b"), r, 0.5, 0.3)
+			var hb := _cyl(0.014, dw * 0.8, Vector3(ov_xm - 0.07, ov_y + dh * 0.7, ov_zc), Color("c3c9cc"), r, 0.3)
 			hb.rotation_degrees.x = 90)
 		var spot := Node3D.new()
-		spot.position = Vector3(ov_xm - 0.04, ov_y + dh / 2.0, 0.2)
+		spot.position = Vector3(ov_xm - 0.04, ov_y + dh / 2.0, ov_zc)
 		add_child(spot)
 		_job("oven", spot, Vector3(0.12, dh + 0.04, dw + 0.08), Vector3.ZERO, Vector3(-0.04, dh / 2.0 + 0.1, 0))     # its label over the door
 		if Data.OVENS[kind].feeds:
@@ -586,8 +625,9 @@ var fire_oven: Oven                    # between services: the wood oven's fire 
 ## the light of the fire or the elements inside, the flames, the logs and coals, and the peels
 func _oven_inside(kind: String, ov: Oven) -> void:
 	oven_light = OmniLight3D.new()
-	oven_light.position = Vector3(1.85, 1.25, 0.2) if dome_oven else Vector3(1.38, 1.15, 0.2)
-	oven_light.omni_range = 0.85 if dome_oven else 0.62
+	var dk: Dictionary = DECKS.get(oven_key, {})
+	oven_light.position = Vector3(1.85, 1.25, 0.2) if dome_oven else Vector3(ov_xm + dk.d * 0.5, ov_y + ov_h * 0.75, ov_zc)
+	oven_light.omni_range = 0.85 if dome_oven else maxf(dk.d, dk.w) * 0.8 + 0.1
 	oven_light.light_color = {"electric": Color("ff9a5a"), "gas": Color("ffc08a"), "wood": Color("ff8a3a"), "rotary": Color("ff9a4a")}.get(kind, Color("ff9a5a"))
 	oven_light.light_energy = 1.4
 	add_child(oven_light)
@@ -1028,7 +1068,7 @@ func _back_of_house() -> void:
 	var th := _prop("thermometer", Vector3(-0.43, 1.45, 0.44), _mk_thermo)
 	_job("temp_fridge", th, Vector3(0.14, 0.14, 0.08), Vector3.ZERO, Vector3(0, 0.16, -0.05))
 	if Stock.store_cap("freezer") > 0:
-		var fz := _prop("freezer", Vector3(1.25, 0, 0.98), _mk_freezer)
+		var fz := _prop("freezer", Vector3(1.25, 0, 1.0), _mk_freezer)
 		_job("temp_freezer", fz, Vector3(0.74, 0.88, 0.58), Vector3(0, 0.44, 0), Vector3(0, 1.05, 0))
 	# the dry store shelves
 	var dry := _prop("drystore", Vector3(0.42, 0, 1.045), _mk_dry)
@@ -3213,8 +3253,8 @@ func _peel_carry_at() -> Vector3:
 ## in a headset, the launching peel standing by the oven, to take by its handle (made the first time it is needed)
 func _make_peel_stand() -> void:
 	if peel_stand != null or svc == null: return
-	peel_stand = _stand("peel", Vector3(0.84, 0.0, -0.2))          # (leaning on the front of the oven, or its landing)
-	if Equip.has("turner"): turner_stand = _stand("turner", Vector3(0.84, 0.0, 0.66))
+	peel_stand = _stand("peel", Vector3(peel_x, 0.0, -0.2))          # (leaning on the front of the oven, or its landing)
+	if Equip.has("turner"): turner_stand = _stand("turner", Vector3(peel_x, 0.0, 0.66))
 	job_labels.peel = _small_label("Peel", Vector3(-0.06, 0.1, 0), peel_stand)
 	if turner_stand != null: job_labels.turner = _small_label("Turning peel", Vector3(-0.06, 0.1, 0), turner_stand)
 
@@ -3308,7 +3348,7 @@ func _xr_peel(i: int, h: Dictionary, dt: float) -> void:
 				if peel_carry.from == "board": svc.board.append(pz)
 				return
 		else:
-			var slot := ov.free_slot()
+			var slot := ov.free_slot_near(dp)
 			if slot < 0:
 				Kit.main.toast("The oven is full", true)
 				if peel_carry.from == "board": svc.board.append(pz)

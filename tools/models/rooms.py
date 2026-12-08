@@ -9,27 +9,30 @@ G = -0.42      # the street is this far below the van floor
 
 def _canopy():
     """the extraction canopy over the oven (Aera): a stainless hood with a sloped front, a grease gutter round its
-    lower edge, baffle filters set at an angle inside, a vapour-proof light and a maker's plate"""
+    lower edge, baffle filters set at an angle inside, a vapour-proof light and a maker's plate. It reaches 920 mm out
+    from the wall, so it overhangs the front of the deepest deck oven (fixtures.DECKS: the twin-deck and the gas deck
+    stand out to x 0.77) as a canopy must"""
     s = steel()
     z0, z1 = -0.37, 0.95                     # along the right wall
-    x_in, x_out, y_lo, y_hi = 1.62, 0.95, 1.92, 2.25
+    x_in, x_out, y_lo, y_hi = 1.62, 0.70, 1.92, 2.25
+    xl = x_out + 0.09                        # the lip, where the slope meets the gutter
     # the front: upright from the ceiling, then sloping in to the lip
     box((0.012, 0.19, z1 - z0), (x_out + 0.006, 2.155, (z0 + z1) / 2), s, name="hood_front")
-    L = math.hypot(1.04 - x_out, 2.06 - y_lo)
-    a = math.degrees(math.atan2(1.04 - x_out, 2.06 - y_lo))      # leaning in from upright
-    box((0.012, L, z1 - z0), ((x_out + 1.04) / 2 + 0.006, (2.06 + y_lo) / 2, (z0 + z1) / 2), s, rot=(0, 0, a), name="hood_slope")
+    L = math.hypot(xl - x_out, 2.06 - y_lo)
+    a = math.degrees(math.atan2(xl - x_out, 2.06 - y_lo))        # leaning in from upright
+    box((0.012, L, z1 - z0), ((x_out + xl) / 2 + 0.006, (2.06 + y_lo) / 2, (z0 + z1) / 2), s, rot=(0, 0, a), name="hood_slope")
     # the ends
     for z in (z0, z1):
-        slab([(x_in, y_lo), (x_in, y_hi), (x_out, y_hi), (x_out, 2.06), (1.04, y_lo)], 0.012, (0, 0, z - 0.006), s, name="hood_end")
+        slab([(x_in, y_lo), (x_in, y_hi), (x_out, y_hi), (x_out, 2.06), (xl, y_lo)], 0.012, (0, 0, z - 0.006), s, name="hood_end")
     # the gutter along the lip and the drain tap at its end
-    box((0.05, 0.03, z1 - z0), (1.05, y_lo - 0.012, (z0 + z1) / 2), s, name="gutter")
-    cyl(0.008, 0.04, (1.05, y_lo - 0.04, z1 - 0.04), chrome(), seg=10, name="drain_tap")
+    box((0.05, 0.03, z1 - z0), (xl + 0.01, y_lo - 0.012, (z0 + z1) / 2), s, name="gutter")
+    cyl(0.008, 0.04, (xl + 0.01, y_lo - 0.04, z1 - 0.04), chrome(), seg=10, name="drain_tap")
     # inside: the plenum (where the filters lean), seen from below
-    box((x_in - 1.08, 0.01, z1 - z0 - 0.02), ((x_in + 1.08) / 2, y_hi - 0.03, (z0 + z1) / 2), steel_dark(), name="hood_top_in")
+    box((x_in - xl - 0.04, 0.01, z1 - z0 - 0.02), ((x_in + xl + 0.04) / 2, y_hi - 0.03, (z0 + z1) / 2), steel_dark(), name="hood_top_in")
     # baffle filters, 495 wide x 48 deep, leaning back at 45 degrees from the gutter to the wall
     n = 2
     fw = (z1 - z0 - 0.06) / n
-    fx0, fy0, fx1, fy1 = 1.1, y_lo + 0.02, 1.5, 2.17
+    fx0, fy0, fx1, fy1 = 1.1, y_lo + 0.02, 1.5, 2.17                  # (the filters stay over the oven's middle)
     fl = math.hypot(fx1 - fx0, fy1 - fy0)
     fa = math.degrees(math.atan2(fy1 - fy0, fx1 - fx0))
     frame = mat("baffle_frame", "#b9bdbf", rough=0.3, metal=1.0)
@@ -45,8 +48,8 @@ def _canopy():
         box((0.02, 0.012, 0.1), (hx, hy, zc), chrome(), rot=(0, 0, fa), name="baffle_handle")
     box((x_in - fx1, 0.012, z1 - z0 - 0.02), ((x_in + fx1) / 2, fy1, (z0 + z1) / 2), steel_dark(), name="filter_back")
     # the vapour-proof light in the plenum, near the front
-    box((0.09, 0.05, 0.6), (1.2, y_hi - 0.06, 0.29), mat("lamp_body", "#d8dcdc", rough=0.4), bevel=0.01, name="hood_lamp")
-    box((0.07, 0.006, 0.56), (1.2, y_hi - 0.087, 0.29), emit_cool(), name="hood_lamp_diffuser")
+    box((0.09, 0.05, 0.6), (xl + 0.12, y_hi - 0.06, 0.29), mat("lamp_body", "#d8dcdc", rough=0.4), bevel=0.01, name="hood_lamp")
+    box((0.07, 0.006, 0.56), (xl + 0.12, y_hi - 0.087, 0.29), emit_cool(), name="hood_lamp_diffuser")
     # the maker's plate on the front
     box((0.004, 0.035, 0.11), (x_out - 0.002, 2.2, 0.6), mat("plate_black", "#1c1e20", rough=0.4), name="aera_plate")
     text("AERA", (x_out - 0.0045, 2.2, 0.6), mat("plate_text", "#d9dcdd", rough=0.3, metal=1.0), size=0.022, depth=0.001, rot=(0, -90, 0), name="aera_text")

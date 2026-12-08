@@ -168,8 +168,11 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       30 cm pizzas fit round the fire as in a real one
 - [x] Real food in the topping rail: sauces a glossy surface, grated cheese shredded, everything else heaped in
       the pieces it has on a pizza (basil leaves, pepperoni slices, mushroom caps), sinking as the pan empties
-- [ ] The rest of the kitchen remodelled life-size to the reference sheet (the deck ovens at their real size with
-      30 cm pizzas, the remaining props), baked lighting for the Quest
+- [x] The deck ovens at their real size, 30 cm pizzas in them: the compact electric (2 side by side on 680 x 385),
+      the twin-deck (2 x 2 on its upper deck, the lower one shut), the gas deck (3 x 2 on 920 x 705); a low real
+      mouth you bend to look into, the landing in front, each with its own door
+- [ ] The rest of the kitchen remodelled life-size to the reference sheet (the remaining props), baked lighting for
+      the Quest
 - [ ] The people remodelled in higher definition (on the same skeleton, so the moves carry over)
 - [x] The morning and evening in the same 3D kitchen: every job a prop you tap (deliveries, prep, wash-up, counter,
       dough, cleaning, traps, boxes, temperatures, stores, checklist, open / lock up); management on a phone

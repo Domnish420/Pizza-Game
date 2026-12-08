@@ -46,9 +46,22 @@ Sizes are width x depth x height in millimetres unless said; "game" is where ART
   flue, the badge and a thermometer; the iron door cut to the mouth. The game's deck map is stretched onto the round
   deck (fp_world `_oven_place`), so pizzas are their real 28-30 cm in it.
 
-### Electric deck oven (Termoforno), the van's
+### Deck ovens (Termoforno): the compact and twin-deck electric, the gas deck
 - Real: a single deck for 2-4 pizzas is about 950 x 950 x 400 (deck 620 x 620), stainless or black enamel front, a
   drop-down door with a glass window and a long bar handle, thermostat dials (deck and top), a power lamp; on a stand.
+  A pizza deck's chamber is 140-200 mm tall (electric 150-180, gas 180-220), so the mouth is low and you bend to see
+  in. Decks are sized in 30 cm pizzas: 2 side by side 680 x 385, 2 x 2 680 x 705, 3 x 2 920 x 705 (or 2 x 3 deep).
+  Twin-deck ovens stack two decks about 400 mm apart; gas decks have their burners under the deck (and a row at the
+  back on many), the controls and a flame window in a panel under the door, and a flue.
+- Ours (`tools/models/fixtures.py` `deck_oven`, sizes in `common.py` DECKS): the compact electric for the van, a
+  deck 680 x 385 at 950 mm, the chamber 170 tall; the twin-deck, its upper deck 680 x 705 at 960 (the game works it;
+  the lower deck stays shut, its door closed); the gas deck, 920 x 705 at 950, 200 tall, a burner along the back,
+  in charcoal enamel with a flue into the hood. Each: a hollow stainless cabinet, the mouth framed in stainless, the
+  control column on the right (thermometer, display, top and deck knobs, power lamp) or the gas panel under the
+  landing, a 280 mm landing shelf in front, a steel stand on castors with a tray shelf, the black badge with red
+  letters, and its own door (`oven_door.<key>`). They fit the right wall between the side counter and the freezer
+  (the gas deck's side walls are thin to fit its 920 deck). The game lays its deck map on the deck at 0.15/46 m a
+  unit (fp_world `DECKS`), so pizzas are a real 30 cm in all three.
 
 ### Refrigerated pizza counter (Gelida)
 - Real: 1450-1600 x 800 x 1000-1040 with two doors (Coldline TZ13/1M 1450 x 800 x 1040, Tefcold PT1200 1510 x 800 x
