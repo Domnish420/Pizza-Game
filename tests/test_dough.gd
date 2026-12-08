@@ -260,8 +260,8 @@ func run() -> void:
 		await process_frame
 	touch(0, p, false)
 	await frames(3)
-	check(b.sticky() and m.toast_label.text.begins_with("It is sticking") and w.job_labels.flour.modulate != Color.WHITE,
-		"worked a while, the flour is used up: it sticks to the marble, and the flour is pointed out", [snappedf(b.flour, 0.01), k, m.toast_label.text])
+	check(b.sticky() and m.toast_label.text.begins_with("It is sticking"),
+		"worked a while, the flour is used up: it sticks to the marble (and you are told)", [snappedf(b.flour, 0.01), k, m.toast_label.text])
 	var dry = b.get_script().new(pz.d)
 	var floured = b.get_script().new(pz.d)
 	for q in [dry, floured]:

@@ -386,7 +386,12 @@ def _deck_column(x, y0, y1, z0, z1, panel_m, knob_m, top=True):
         ky = y1 - 0.26
         cyl(0.024, 0.03, (x - 0.02, ky, zz), knob_m, axis="x", seg=16, bevel=0.008, name="knob")
         box((0.005, 0.018, 0.006), (x - 0.0365, ky + 0.008, zz), white(), name="knob_mark")
-    sphere(0.009, (x - 0.004, y1 - 0.32, zc), mat("lamp_green", "#3cff6a", emit="#3cff6a", emit_k=2.5) if top else mat("lamp_off", "#2a5a34", rough=0.4), seg=10, rings=6, name="power")
+    # the lamps: power (green) and heating (amber, lit while the elements are on), dark lenses the game lights at
+    # 'lamp_power' and 'lamp_heat' (the working deck's)
+    for k, (nm, off) in enumerate((("power", "#2a5a34"), ("heat", "#5a3a16"))):
+        zz = zc - 0.025 + k * 0.05
+        sphere(0.009, (x - 0.004, y1 - 0.32, zz), mat("lamp_off_" + nm, off, rough=0.4), seg=10, rings=6, name="lamp_" + nm + "_lens")
+        if top: empty("lamp_" + nm, (x - 0.008, y1 - 0.32, zz))
 
 
 def _deck_stand(x0, x1, z0, z1, top):
@@ -451,19 +456,22 @@ def deck_oven(key):
         # the elements glowing under the ceiling, across the chamber
         glow = mat("element", "#ff7a3a", rough=0.5, emit="#ff5a1a", emit_k=2.2)
         n = max(2, int(round(d / 0.16)))
+        els = []
         for i in range(n):
             ex = mx + d * (i + 0.5) / n
-            tube([(ex, y + h - 0.014, zc - w / 2 + 0.03), (ex, y + h - 0.014, zc + w / 2 - 0.03)], 0.006, glow, name="element")
+            els.append(tube([(ex, y + h - 0.014, zc - w / 2 + 0.03), (ex, y + h - 0.014, zc + w / 2 - 0.03)], 0.006, glow, name="element"))
             for s in (-1, 1):
                 box((0.016, 0.02, 0.01), (ex, y + h - 0.006, zc + s * (w / 2 - 0.04)), steel_dark(), bevel=0, name="element_clip")
+        lib.join(els, "elements")                  # (the game lights them while they heat)
     else:
         # the burner along the back of the deck, its row of blue flames (so the back bakes first)
         bx = mx + d - 0.03
         box((0.03, 0.02, w - 0.06), (bx, y + 0.01, zc), black(), bevel=0, name="burner")
         flame_in = mat("gas_flame_in", "#4aa8ff", rough=0.4, emit="#3a9cff", emit_k=3.5)
         n = int((w - 0.08) / 0.06)
+        fl = []
         for i in range(n):
-            cyl(0.009, 0.032, (bx - 0.004, y + 0.036, zc - (w - 0.1) / 2 + i * (w - 0.1) / (n - 1)), flame_in, seg=8, r2=0.002, name="burner_flame")
+            fl.append(cyl(0.009, 0.032, (bx - 0.004, y + 0.036, zc - (w - 0.1) / 2 + i * (w - 0.1) / (n - 1)), flame_in, seg=8, r2=0.002, name="burner_flame"))
         # the control panel under the landing: two burner knobs, the igniter, the flame window
         py = (y0 + y - 0.06) / 2
         box((0.006, y - 0.08 - y0 - 0.04, w - 0.1), (xf - 0.003, py, zc), steel_dark(), bevel=0.003, name="gas_panel")
@@ -474,7 +482,8 @@ def deck_oven(key):
         box((0.004, 0.05, 0.3), (xf - 0.007, py - 0.04, zc + 0.18), mat("slot", "#141617", rough=0.6), bevel=0, name="flame_window")
         flame = mat("gas_flame", "#4aa8ff", rough=0.4, emit="#3a9cff", emit_k=3.5)
         for i in range(6):
-            cyl(0.008, 0.026, (xf - 0.01, py - 0.045, zc + 0.06 + i * 0.048), flame, seg=8, r2=0.002, name="flame")
+            fl.append(cyl(0.008, 0.026, (xf - 0.01, py - 0.045, zc + 0.06 + i * 0.048), flame, seg=8, r2=0.002, name="flame"))
+        lib.join(fl, "flames")                     # (the game shows them while it burns)
         # the thermometer over the mouth, the flue up from the back into the hood, the gas pipe from the wall
         _dial(xf - 0.002, y + h + 0.085, zc + w / 2 - 0.12, steel(), live=True)
         _flue(BACK_X - 0.16, zc, y1, 0.065)
@@ -658,6 +667,11 @@ def dome_oven(kind):
         fx, fz = DFIRE
         cyl(0.15, 0.008, (fx, DYD + 0.004, fz), mat("ash", "#8a8580", rough=0.95), seg=20, name="ash")
         blobs([("ellipsoid", (fx, DYD + 0.012, fz), 0.11, (1.0, 0.22, 0.9))], mat("embers", "#ff6a1a", rough=0.6, emit="#ff4a0a", emit_k=2.2), res=0.012, name="embers", tris=200)
+        # the ash the fires leave, raked to the side of the bed: a part of its own the game grows with the ash in the
+        # oven (the point 'ash_heap' on the deck, the heap 'ash_heap_mesh' round it) and hides when it is raked out
+        heap = empty("ash_heap", (fx + 0.06, DYD, fz + 0.13))
+        hm = sphere(0.1, (0, 0, 0), mat("ash_heap", "#8f8b86", rough=0.95), seg=18, rings=8, scale=(1.0, 0.32, 0.85), name="ash_heap_mesh")
+        hm.parent = heap
         char = mat("charred", "#2a1d16", rough=0.95)
         for (ang, dy, dz) in ((6, 0.03, -0.04), (-8, 0.03, 0.03), (3, 0.075, -0.005)):
             cyl(0.03, 0.3, (fx, DYD + dy, fz + dz), char, axis="x", seg=10, rot=(0, ang, 0), name="charred_log")
@@ -680,8 +694,8 @@ def dome_oven(kind):
 
 
 # the inside-out chamber stays its own part, so the checks can tell it is meant to be inside out
-deck_oven.keep = ("chamber", "temp_needle_mesh")
-dome_oven.keep = ("chamber", "temp_needle_mesh")
+deck_oven.keep = ("chamber", "temp_needle_mesh", "elements", "flames")
+dome_oven.keep = ("chamber", "temp_needle_mesh", "ash_heap_mesh")
 dome_oven.after = _soot
 
 

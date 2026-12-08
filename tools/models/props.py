@@ -30,9 +30,13 @@ def fridge():
     for i in range(8):
         box((0.46, 0.008, 0.004), (0.07, 1.845 + i * 0.016, zf - 0.056), mat("louvre_slot", "#151718", rough=0.7), bevel=0, name="louvre")
     box((0.11, 0.045, 0.01), (-0.24, 1.94, zf - 0.06), black(), bevel=0.002, name="controller")
-    text("3.0", (-0.256, 1.943, zf - 0.0655), mat("led_green", "#5cff8a", emit="#4cff7a", emit_k=2.0), size=0.022, depth=0.001, rot=(0, 180, 0), name="controller_led")
+    # its display on the left as you face it (a dark window: the game writes the cabinet's temperature on it in red LED
+    # figures, at the point 'temp_display'), its three buttons on the right
+    box((0.046, 0.024, 0.001), (-0.215, 1.941, zf - 0.0655), mat("led_window", "#0b0b0c", rough=0.15), bevel=0, name="led_window")
+    empty("temp_display", (-0.215, 1.941, zf - 0.0662))
+    empty("coil", (0.07, 1.869, zf - 0.059))                     # (the condenser coil behind the grille: the game shows its dust)
     for i in range(3):
-        cyl(0.005, 0.004, (-0.22 - i * 0.014, 1.937, zf - 0.066), mat("btn_grey", "#8d9294", rough=0.5), axis="z", seg=10, name="controller_btn")
+        cyl(0.005, 0.004, (-0.256 - i * 0.013, 1.941, zf - 0.066), mat("btn_grey", "#8d9294", rough=0.5), axis="z", seg=10, name="controller_btn")
     badge("GELIDA", (0.07, 1.975, zf - 0.0605), (0, 180, 0), 0.16, 0.034, plate_col="#eef0f1", text_col="#1f4f9a", metal_text=False)
 
 
@@ -45,8 +49,15 @@ def thermometer():
     for i in range(9):
         a = math.radians(-120 + i * 30)
         box((0.002, 0.009, 0.001), (math.sin(a) * 0.036, math.cos(a) * 0.036, -0.0125), black(), rot=(0, 0, -math.degrees(a)), name="tick")
-    box((0.003, 0.034, 0.001), (0.006, 0.012, -0.013), red(), rot=(0, 0, -25), name="needle")
-    cyl(0.005, 0.003, (0, 0, -0.013), black(), axis="z", seg=10, name="pivot")
+    # the needle is a part of its own that the game turns (the point 'temp_needle', the needle up its +Y, turned about
+    # +Z): -30 °C at the lower left as you face it (the blue band), round the top to +50 °C at the lower right
+    root = empty("temp_needle", (0, 0, -0.013))
+    nd = box((0.003, 0.034, 0.001), (0, 0.012, 0), red(), bevel=0, name="temp_needle_mesh")
+    nd.parent = root
+    cyl(0.005, 0.003, (0, 0, -0.0135), black(), axis="z", seg=10, name="pivot")
+
+
+thermometer.keep = ("temp_needle_mesh",)
 
 
 @model("freezer")
@@ -65,6 +76,9 @@ def freezer():
     box((0.26, 0.012, 0.012), (0, 0.79, -D / 2 - 0.02), mat("handle_dark", "#232527", rough=0.6), bevel=0, name="handle_grip")
     cyl(0.01, 0.01, (0.2, 0.8, -D / 2 - 0.004), chrome(), axis="z", seg=12, name="lock")
     badge("POLARIA", (-0.22, 0.828, -D / 2 - 0.001), (0, 180, 0), 0.12, 0.022, plate_col="#f1f2f0", text_col="#6d7377", metal_text=False)
+    # the controller on the front: its display shows the cabinet's temperature (the game writes it at 'temp_display')
+    box((0.1, 0.04, 0.012), (0.24, 0.66, -D / 2 - 0.004), black(), bevel=0.002, name="controller")
+    empty("temp_display", (0.252, 0.66, -D / 2 - 0.0106))
     # the right end: thermostat dial and lamps
     cyl(0.022, 0.01, (W / 2 + 0.005, 0.2, -0.12), grey, axis="x", seg=16, name="thermostat")
     box((0.004, 0.006, 0.03), (W / 2 + 0.011, 0.2, -0.12), black(), name="thermostat_mark")
@@ -330,6 +344,8 @@ def mixer():
     box((0.004, 0.012, 0.004), (0.242, 0.575, -0.04), white(), name="timer_mark")
     for k, c in enumerate(("#2fb35a", "#c8352b")):
         cyl(0.012, 0.012, (0.23, 0.53 + 0.03 * k, 0.04), mat("btn_" + c, c, rough=0.35), axis="x", seg=12, name="button")
+    sphere(0.006, (0.226, 0.578, 0.0), mat("lamp_red_off", "#4a1a16", rough=0.4), seg=10, rings=6, name="fault_lens")
+    empty("fault_lamp", (0.229, 0.578, 0.0))
     badge("IMPASTO", (0.0, 0.565, 0.1205), (0, 0, 0), 0.14, 0.03, plate_col="#6f7477", text_col="#f2f2ee", metal_text=False)
     # the bowl (stainless, 260 x 200) on the base, the dough in it
     bx = 0.085
@@ -778,6 +794,25 @@ def pizza_wheel():
 
 
 pizza_wheel.keep = ("wheel_mesh",)
+
+
+@model("ir_gun")
+def ir_gun():
+    """an infrared thermometer, the pistol kind (about 130 mm long): its lens at the front (-Z), a pistol grip sloping
+    back under it with the trigger, and on the back, facing you (+Z), the LCD where the game writes the reading (the
+    point 'lcd'); the laser comes out under the lens (the point 'laser')"""
+    body = mat("ir_body", "#e2ad22", rough=0.45)
+    dark = mat("ir_dark", "#26292b", rough=0.6)
+    box((0.04, 0.048, 0.13), (0, 0.0, 0), body, bevel=0.01, name="body")
+    box((0.032, 0.09, 0.036), (0, -0.062, 0.038), dark, bevel=0.008, rot=(-15, 0, 0), name="grip")
+    box((0.01, 0.022, 0.012), (0, -0.034, 0.004), dark, bevel=0.003, name="trigger")
+    cyl(0.015, 0.012, (0, 0.004, -0.068), dark, axis="z", seg=16, name="lens_ring")
+    cyl(0.01, 0.002, (0, 0.004, -0.0745), mat("ir_lens", "#4a2a5c", rough=0.15, metal=0.3), axis="z", seg=16, name="lens")
+    sphere(0.003, (0.0, -0.016, -0.066), mat("ir_laser", "#ff2a1a", emit="#ff2a1a", emit_k=1.5), seg=8, rings=6, name="laser_exit")
+    box((0.034, 0.03, 0.004), (0, 0.008, 0.066), dark, bevel=0.002, name="screen_bezel")
+    box((0.028, 0.021, 0.001), (0, 0.008, 0.0685), mat("ir_lcd", "#b4c8a2", rough=0.4), bevel=0, name="lcd_glass")
+    empty("lcd", (0, 0.008, 0.0693))
+    empty("laser", (0, -0.016, -0.069))
 
 
 @model("peel.turning")

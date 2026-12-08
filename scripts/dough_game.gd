@@ -281,6 +281,7 @@ func _finish() -> void:
 	var per_ball: float = _spent_total() / max(1, balls)
 	var tray_room := Equip.dough_room()
 	var fitted := Stock.add_dough(style, balls, q, speed, grade, per_ball)
+	Upkeep.used_mixer()
 	var mins: float = ceil(15.0 + 6.0 * kg / c.knead)
 	var notes := Day.spend(mins)
 	if fitted < balls: Stock.log_waste("dough:" + style, balls - fitted, (balls - fitted) * per_ball, "no room for the dough")

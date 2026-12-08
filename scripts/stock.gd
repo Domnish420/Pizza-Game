@@ -453,7 +453,7 @@ func vent_need(store: String) -> float:
 ## fridge temperature in degrees C
 func fridge_temp() -> float:
 	var f := fill("fridge")
-	return 3.5 + (vent_need("fridge") - vent("fridge")) * 2.0 + max(0.0, f - 0.9) * 30.0
+	return 3.5 + (vent_need("fridge") - vent("fridge")) * 2.0 + max(0.0, f - 0.9) * 30.0 + Upkeep.fridge_warm()
 
 ## dry store relative humidity in %
 func dry_humidity() -> float:
@@ -607,7 +607,7 @@ func night() -> Dictionary:
 			for l in prepped_lots(id): l.x -= lost
 		if rail_chilled():
 			for pan in rail(): pan.x -= lost * 0.5
-		out.notes.append("The fridge ran at %.1f °C overnight: chilled food lost %.1f days of life. Open the vents or take stock out." % [temp, lost])
+		out.notes.append("The fridge ran at %.1f °C overnight: chilled food lost %.1f days of life. %s" % [temp, lost, "Get the engineer in." if Upkeep.broken("fridge") else "Open the vents or take stock out."])
 	elif temp < 0.5:
 		var hit := []
 		for id in Game.s.stock:

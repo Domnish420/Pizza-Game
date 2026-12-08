@@ -85,7 +85,7 @@ func _ready() -> void:
 				var t := Checks.record(st)
 				var notes := Day.spend(1)
 				Game.save_game()
-				Kit.main.toast("%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], t, "" if st == "freezer" or (t >= 1.0 and t <= 5.0) else ". OUT OF RANGE: adjust the vents"], st == "fridge" and (t < 1.0 or t > 5.0))
+				Kit.main.toast("%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], t, "" if st == "freezer" or (t >= 1.0 and t <= 5.0) else ". OUT OF RANGE: " + ("the fridge is not cooling" if Upkeep.broken("fridge") else "adjust the vents")], st == "fridge" and (t < 1.0 or t > 5.0))
 				if notes.size() > 0: Kit.main.message("Meanwhile", "\n".join(notes), "OK")
 				hub.render(), "ghost", 15)
 			b.disabled = Checks.logged(st) or not Equip.thermo_for(st)
@@ -128,6 +128,28 @@ func _ready() -> void:
 				lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				lc[1].add_child(lb)
 	add_child(lc[0])
+
+	# the kit: the fridge's condenser coil, the mixer's service, the engineer
+	if Upkeep.has("fridge") or Upkeep.has("mixer"):
+		var kc = Kit.card("The kit")
+		for mm in Upkeep.MACHINES:
+			if not Upkeep.has(mm): continue
+			kc[1].add_child(Kit.label(Upkeep.status(mm), 15, Kit.TOMATO if Upkeep.broken(mm) else (Kit.CHEESE if Upkeep.due(mm) else Kit.MUTED), true))
+			var kh := Kit.hbox(8)
+			if mm == "fridge" and not Upkeep.broken(mm):
+				var cb := Kit.button("Clean the condenser coil · %d min" % Upkeep.COIL_MIN, func():
+					_do(Upkeep.COIL_MIN, func(): Upkeep.clean_coil(), "The coil is clean: the fridge breathes again"), "ghost", 15)
+				cb.disabled = int(G.s.upkeep.coil) == G.s.day
+				kh.add_child(cb)
+			if (Upkeep.broken(mm) or mm == "mixer") and not Upkeep.coming(mm):
+				var cost: int = int(Upkeep.fault(mm).cost) if Upkeep.broken(mm) else Upkeep.service_cost()
+				kh.add_child(Kit.button(("Call the engineer · %s" if Upkeep.broken(mm) else "Book the mixer's service · %s") % Kit.money(cost), func():
+					var r := Upkeep.call_engineer(mm)
+					Game.save_game()
+					Kit.main.toast(r.text, not r.ok)
+					hub.render(), "ghost" if not Upkeep.broken(mm) else "primary", 15))
+			if kh.get_child_count() > 0: kc[1].add_child(kh)
+		add_child(kc[0])
 
 	# senior: tomorrow's prep list for the junior
 	if Story.role() == "senior" and not morning:

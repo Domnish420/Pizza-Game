@@ -22,7 +22,8 @@ func stores_to_log() -> Array:
 	return ["fridge", "freezer"] if Stock.store_cap("freezer") > 0 else ["fridge"]
 
 func temp_of(store: String) -> float:
-	return Stock.fridge_temp() if store == "fridge" else -18.0 + randf_range(-1.0, 1.0)
+	if store == "fridge": return Stock.fridge_temp()
+	return -18.0 + 0.9 * sin(float(Game.s.clock) * 0.05 + float(Game.s.day) * 1.3)
 
 ## write today's reading in the log (takes a minute). Returns the reading.
 func record(store: String) -> float:
@@ -54,6 +55,9 @@ func items(kind: String) -> Array:
 			for st in stores_to_log():
 				out.append(_item("temp_" + st, "Record the %s temperature" % Data.STORE_NAME[st].to_lower(), logged(st, -1, "am"), "Jobs: temperature log"))
 			out.append(_item("deliveries", "Check in today's deliveries before opening", Game.s.dock.is_empty() and not Day.pending().any(func(o): return o.eta < Day.open_time()), "Jobs: back door"))
+			var cleaned: bool = Upkeep.has("fridge") and int(Game.s.upkeep.coil) == Game.s.day
+			if cleaned or Upkeep.due("fridge"):
+				out.append(_item("coil", "Clean the fridge's condenser coil (a month of flour dust)", cleaned, "The fridge"))
 			out.append(_item("traps", "Check and reset the traps", Hygiene.sprung() == 0 and Hygiene.laid() >= Hygiene.traps_wanted(), "Jobs: pest control"))
 			var lit: Dictionary = Game.s.get("oven_lit", {})
 			if Data.OVENS[Game.tier("oven").type].feeds:

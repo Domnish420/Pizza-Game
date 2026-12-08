@@ -124,6 +124,20 @@ func run() -> void:
 	await shot("leopard-in-oven")
 	var a: Dictionary = pz.assess(svc.c)
 	check(a.notes.has("Leopard spots all round the crust") and a.leopard > 0.4, "and the review says so", a.notes)
+	# with an infrared thermometer, moving the pizza on the deck: it is out in your left hand, its LCD reading the deck
+	# under its red dot; let go of the pizza and it is put away
+	E.add("ir_thermo", 1)
+	ovv._down(o.at)
+	ovv._move(o.at + Vector2(25, 10))
+	await frames(3)
+	var dp: Vector2 = ovv.drag.pos if ovv.drag != null else o.at
+	check(ovv.drag != null and ovv.drag.mode == "move" and w.ir_gun != null and w.ir_gun.visible and w.ir_lcd.text == "%d°C" % roundi(ov.deck_at(dp)),
+		"moving it, the infrared thermometer is out in your left hand: %s on its LCD" % (w.ir_lcd.text if w.ir_lcd != null else "-"), roundi(ov.deck_at(dp)))
+	check(w.ir_dot != null and w.ir_dot.visible and w.ir_dot.global_position.distance_to(w._deck3d(dp)) < 0.01, "its red dot on the deck where it reads")
+	await shot("ir")
+	ovv._up(dp)
+	await frames(3)
+	check(not w.ir_gun.visible and not w.ir_dot.visible, "let go, it is put away")
 	# a close look on the cutting board
 	svc.oven_pull(o)
 	svc.set_view("board")

@@ -90,7 +90,9 @@ func run() -> void:
 	var item = root.get_node("Checks").items("open").filter(func(it): return it.id == "oven")
 	check(item.size() == 1 and not item[0].done and String(item[0].text).begins_with("Switch the oven on"), "switching the oven on is on the opening checklist", item)
 	fw._sync_jobs()
-	check(fw.job_labels.oven.text.begins_with("Oven off"), "its label: off, tap to switch it on", fw.job_labels.oven.text)
+	check(fw.oven_lamps.has("lamp_power") and not fw.oven_lamps.lamp_power.visible and not fw.oven_lamps.lamp_heat.visible, "it is off: its power and heat lamps are dark",
+		[fw.oven_lamps.keys(), fw.oven_lamps.get("lamp_power").visible if fw.oven_lamps.has("lamp_power") else null])
+	check(fw.oven_elements != null and fw.oven_elements.material_override == null, "and its elements cold", fw.oven_elements)
 	check(fw.oven_display != null and fw.oven_display.text == "", "the electric's display is dark", fw.oven_display.text if fw.oven_display != null else null)
 	check(fw.oven_needle != null and absf(fw.oven_needle.rotation_degrees.x - needle(Ov.ROOM)) < 0.5, "its dial's needle rests at room heat, at the bottom of the scale", fw.oven_needle.rotation_degrees.x if fw.oven_needle != null else null)
 	var clock0: float = G.s.clock
@@ -103,14 +105,18 @@ func run() -> void:
 	fw._sync_jobs()
 	await frames(2)
 	var shown := int(fw.oven_display.text)
-	check(shown > 230 and shown < 280 and fw.job_labels.oven.text.ends_with("heating"), "twenty minutes on, its display reads about 250 °C, heating", [fw.oven_display.text, fw.job_labels.oven.text])
+	check(shown > 230 and shown < 280, "twenty minutes on, its display reads about 250 °C", fw.oven_display.text)
+	check(fw.oven_lamps.lamp_power.visible and fw.oven_lamps.lamp_heat.visible and fw.oven_elements.material_override != null
+		and fw.oven_elements.material_override.emission_energy_multiplier > 1.0, "its power lamp on, the heat lamp lit and the elements glowing: heating",
+		[fw.oven_lamps.lamp_power.visible, fw.oven_lamps.lamp_heat.visible, fw.oven_elements.material_override])
 	check(absf(fw.oven_needle.rotation_degrees.x - needle(shown)) < 1.0 and absf(fw.oven_needle.rotation_degrees.x) < 15.0, "and the dial's needle with it, near the top of the scale", snappedf(fw.oven_needle.rotation_degrees.x, 0.1))
 	fw.goto("oven")
 	await wait(1.2)
 	await shot("display")
 	Dy.spend(40)
 	fw._sync_jobs()
-	check(int(fw.oven_display.text) > int(e_set) - 15 and fw.job_labels.oven.text.ends_with("ready"), "an hour on, it is ready", [fw.oven_display.text, fw.job_labels.oven.text])
+	check(int(fw.oven_display.text) > int(e_set) - 15 and fw.oven_lamps.lamp_power.visible and not fw.oven_lamps.lamp_heat.visible,
+		"an hour on, it is ready: up to heat, the heat lamp out", [fw.oven_display.text, fw.oven_lamps.lamp_heat.visible])
 
 	# opening: the oven as it was left
 	for row in Dy.prep_list(): Dy.do_prep(row.id, row.raw)

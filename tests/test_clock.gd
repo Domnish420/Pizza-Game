@@ -15,6 +15,10 @@ func tap_clock() -> void:
 func hands() -> Array:
 	return w.clock_hands.map(func(h): return fposmod(-rad_to_deg(h.rotation.z), 360.0))
 
+## the words written on or by a node (Label3D under it)
+func words(n: Node) -> Array:
+	return n.find_children("*", "Label3D", true, false).map(func(l): return l.text)
+
 func reads(mins: float) -> bool:
 	var want := [fposmod(mins, 720.0) / 2.0, fposmod(mins, 60.0) * 6.0]
 	var got := hands()
@@ -31,8 +35,7 @@ func run() -> void:
 	check(w.clock_hands.size() == 2 and w.clock_hands.all(func(h): return h != null), "the clock above the hatch has its hands")
 	check(reads(Dy.now()), "they show the time (%s)" % D.hhmm(Dy.now()), hands())
 	check(not (k.clock_l is Button) and k.clock_l.text.ends_with("open at 11:30"), "the time on the screen is only a readout", k.clock_l.text)
-	check(w.job_labels.open.visible and w.job_labels.open.text == "Clock in · open at 11:30", "the clock says what tapping it does",
-		w.job_labels.open.text)
+	check(words(w.job_nodes.open).is_empty(), "nothing written by the clock: it is just a clock you tap", words(w.job_nodes.open))
 	check(w.sign_text.text == "OPEN AT\n11:30", "the sign tells the customers when you open", w.sign_text.text)
 	await shot("morning")
 
@@ -51,8 +54,7 @@ func run() -> void:
 	await frames(10)
 	check(not (svc.top_lbl.time is Button) and svc.top_lbl.time.text.contains(":"), "in service the time on screen is a readout", svc.top_lbl.time.text)
 	check(reads(svc.minute()), "the hands keep the service's time (%s)" % D.hhmm(svc.minute()), hands())
-	check(w.sign_text.text == "OPEN" and not w.job_labels.open.visible, "the sign says OPEN; the clock just keeps time",
-		[w.sign_text.text, w.job_labels.open.visible])
+	check(w.sign_text.text == "OPEN", "the sign says OPEN; the clock just keeps time", w.sign_text.text)
 	await shot("service")
 
 	# clock out early: it asks first
@@ -76,8 +78,7 @@ func run() -> void:
 	await frames(10)
 	k = m.screen()
 	w = k.world
-	check(w.job_labels.open.text == "Clock out · lock up" and w.sign_text.text == "CLOSED", "at night the clock says clock out; the sign says CLOSED",
-		[w.job_labels.open.text, w.sign_text.text])
+	check(w.sign_text.text == "CLOSED", "at night the sign says CLOSED", w.sign_text.text)
 	await shot("evening")
 	var day0: int = G.s.day
 	tap_clock()

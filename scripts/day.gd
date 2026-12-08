@@ -133,6 +133,7 @@ func start_morning() -> Array:
 	if Game.s.clock > START: notes.append("You worked late, so you are not in until %s." % Data.hhmm(Game.s.clock))
 	Game.s.staff_left = {"prep": _staff_minutes("prep"), "porter": _staff_minutes("porter")}
 	Hygiene.roll_visit()
+	notes.append_array(Upkeep.tick())
 	notes.append_array(arrivals())
 	notes.append_array(staff_prep())
 	notes.append_array(Story.morning())
@@ -142,7 +143,8 @@ func start_morning() -> Array:
 ## spend the player's time. Returns notes about anything that happened meanwhile
 func spend(minutes: float) -> Array:
 	Game.s.clock = int(round(Game.s.clock + minutes))
-	var notes := arrivals()
+	var notes := Upkeep.tick()
+	notes.append_array(arrivals())
 	if morning(): notes.append_array(staff_prep())
 	return notes
 
@@ -310,6 +312,7 @@ func set_up_counter() -> Dictionary:
 func start_evening() -> Array:
 	var notes := []
 	Game.s.clock = int(close_time()) + 15
+	notes.append_array(Upkeep.tick())
 	for e in Game.s.dock.duplicate():      # anything still at the back door gets shoved in at close
 		var res := Stock.put_away(e, false, now())
 		notes.append("%s's delivery was still at the back door at close. It was stacked in front of the old stock.%s" % [Data.SUP[e.sup].name, _waste_text(res)])

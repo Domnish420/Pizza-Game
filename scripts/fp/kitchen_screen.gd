@@ -390,7 +390,9 @@ func job(name: String, act: Dictionary) -> void:
 			if pan.is_empty() or pan.ing == "": Kit.main.toast("That pan is not used tonight")
 			elif Stock.refill_source(pan.ing) <= 0.5: Kit.main.toast(("Prep some %s first (the tubs on the prep counter)" % Data.ING[pan.ing].name.to_lower()) if Data.needs_prep(pan.ing) else ("No %s in stock" % Data.ING[pan.ing].name.to_lower()), true)
 			else: Kit.main.toast("The %s pan is full" % Data.ING[pan.ing].name.to_lower())
+		"coil": _coil_job()
 		"dough":
+			if Upkeep.broken("mixer"): Kit.main.toast("The mixer is broken (%s): you knead by hand, a kilo at a time" % Upkeep.fault("mixer").name, true)
 			if not Equip.can_mix():
 				Kit.main.toast("You need a mixing bowl. Order one from %s." % Equip.SHOP.name, true)
 				return
@@ -425,13 +427,32 @@ func job(name: String, act: Dictionary) -> void:
 				Kit.main.toast("Already logged: %.1f °C" % Checks.temp_of(st))
 				return
 			var tv := Checks.record(st)
-			_spend(1, "%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], tv, "" if st == "freezer" or (tv >= 1.0 and tv <= 5.0) else ". OUT OF RANGE: adjust the vents"], Callable())
+			_spend(1, "%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], tv, "" if st == "freezer" or (tv >= 1.0 and tv <= 5.0) else ". OUT OF RANGE: " + ("the fridge is not cooling" if Upkeep.broken("fridge") else "adjust the vents")], Callable())
 		"stores", "dry":
 			if Story.role() == "pizzaiolo": Kit.main.toast("%s looks after the stores" % Story.BOSS)
 			else: open_phone("stores")
 		"checklist": open_phone("jobs")
 		"oven": _oven_job()
 		"ladle": Kit.main.toast("Ladles hang here ready for service")
+
+## the fridge's condenser grille: clean the coil (a quarter of an hour), or, the fridge broken, call the engineer
+func _coil_job() -> void:
+	if not Upkeep.has("fridge"):
+		Kit.main.toast("%s looks after the fridge" % Story.BOSS if Story.employed() else "An ice cool box has nothing to clean")
+		return
+	if Upkeep.broken("fridge"):
+		if Upkeep.coming("fridge"):
+			Kit.main.toast("The engineer comes at %s" % Upkeep.when("fridge"))
+			return
+		var r := Upkeep.call_engineer("fridge")
+		Game.save_game()
+		Kit.main.toast(r.text, not r.ok)
+		return
+	if int(Game.s.upkeep.coil) == Game.s.day:
+		Kit.main.toast("The condenser coil is clean")
+		return
+	var dusty: bool = Upkeep.coil() >= 0.5
+	_spend(Upkeep.COIL_MIN, "You brush and vacuum %s out of the condenser coil. The fridge breathes again." % ("the flour dust" if dusty else "a little dust"), func(): Upkeep.clean_coil())
 
 ## the oven: a wood oven is lit in the morning, about two hours before opening, and is then kept going; a deck oven
 ## is switched on, three quarters of an hour or so before opening

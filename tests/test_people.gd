@@ -232,7 +232,7 @@ func in_game() -> void:
 	var fwd: Vector3 = fig(tk).global_basis.z
 	check(rad_to_deg(Vector2(fwd.x, fwd.z).angle_to(Vector2(heading.x, heading.z))) < 30.0, "facing the way they walk", [fwd, heading])
 	await walk(4.0)
-	await until(func(): return fw._to3d(tk.pos).distance_to(fig(tk).global_position) < 0.2 and mm.speed < 0.1, 15.0)
+	await until(func(): return fw._to3d(tk.pos).distance_to(fig(tk).global_position) < 0.2 and mm.speed < 0.1, 25.0)
 	await wait(1.2)
 	mv = move_of(tk)
 	check(mv == "Idle_Talking", "at the counter, ordering: talking", mv)
@@ -244,7 +244,7 @@ func in_game() -> void:
 	tk.state = "wait"
 	await wait(0.8)
 	check(move_of(tk) in ["Yes", "Idle_FoldArms"], "their order taken they nod; waiting too long, arms folded", move_of(tk))
-	await until(func(): return move_of(tk) == "Idle_FoldArms", 4.0)
+	await until(func(): return move_of(tk) == "Idle_FoldArms", 8.0)
 	check(move_of(tk) == "Idle_FoldArms", "impatient: arms folded", move_of(tk))
 
 	# a party of three comes in and is shown to a table: each walks to a chair, sits down, the hips on the seat

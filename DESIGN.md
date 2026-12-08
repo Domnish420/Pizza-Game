@@ -154,7 +154,7 @@ instead; the PS2 look lives on as an optional "Retro look" switch on the phone's
 - **The 3D world** (`scripts/fp/`): presentation only. It reads the service state and calls the same methods the 2D
   layout does (`rail_tap`, `claim`, `do_action`, `set_view`); it never changes the rules.
 - **Rules** (autoloads `Data`, `Stock`, `Market`, `Game`, plus `pizza.gd`, `pizza_base.gd`, `oven.gd`,
-  `service.gd`): no drawing at all.
+  `service.gd`, `upkeep.gd`): no drawing at all.
 - **Presentation** (`front_scene.gd`, `bench.gd`, `oven_view.gd`, `pizza_draw.gd`, `hub.gd`, the `*_page.gd`
   files, `kit.gd`): draws the state and turns touches into calls on the rules.
 
@@ -276,7 +276,22 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   clock out early in service, and clock out at night to lock up. Its hands show the game's time. The owner wants a
   clock in each scene for this, rather than buttons on the screen.
 - **The HUD is deliberately sparse**: the time is a readout (no open or close buttons), the recipe card is short
-  unless you ask for More, and labels in the room show only when they matter. Keep it that way.
+  unless you ask for More, and nothing floats in the room (below). Keep it that way.
+- **No floating words in the room** (the owner: "get rid of all the floating signs and words and give them the real
+  world tool that is used, like a red LED number on the fridge to show temp or a temp gauge"). Nothing hangs in the
+  air over the kit, the jobs, the pizzas or the people: `tests/test_indicators.gd` fails on any `Label3D` that turns
+  to face you, keeps its size near or far, or shows through things. How things stand shows on the real thing, as it
+  would in a kitchen: the fridge controller's red figures (blinking HI over 8 °C) and the needle of the dial
+  thermometer on its door (-30 °C at the lower left round to +50 °C at the lower right); the freezer's display; a deck
+  oven's display, its dial, its power lamp (green) and heat lamp (amber, while the elements are on) and the elements
+  glowing in the chamber; a gas deck's flames; a wood oven's fire, its door and the heap of ash on its fire bed; the
+  dust furring the fridge's condenser grille; the mixer's red fault lamp blinking; the boxes folded on the shelf, the
+  balls in the tray, the crates while a delivery waits, the dirt on the floor, the sign at the hatch. The pans' names
+  are in marker on masking tape along the rail's front; each ladle's size is stamped on its grip. In the oven an
+  infrared thermometer (`fp.ir_gun`) comes out in your left hand while you move a pizza, its LCD reading the deck
+  where its laser's red dot is. The customers show what they want by how they stand, wait and look at you. Words go
+  only on things that carry words: tickets, the tablets, the sign, displays, tape and stamps. The one exception for
+  now is the captions in a headset (`VRView._caption`).
 - **The surfaces**: the marble bench, the cutting board, the oven mouth and the prep tablet each show the game's 2D
   control (Bench, OvenView, the prep list) rendered onto a flat quad, with touches projected through. Every mechanic
   already works in 3D this way.
@@ -294,7 +309,7 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     an overlay (`draw3d`, its mouth line at the oven mouth, every oven real size so a pizza is 30 cm), so sliding, turning and pulling work
     exactly as before, and `FPWorld._sync_oven` puts a `Pizza3D` on each deck spot (it browns live: the bake is a
     shader uniform, so a full oven costs no mesh rebuilds). Pizzas waiting sit on the landing shelf out front; the
-    one you are moving rides on a peel; READY / TURN / BURNING float over each pizza; live flames and a flickering
+    one you are moving rides on a peel; you judge each pizza by how it looks (nothing floats over it); live flames and a flickering
     light grow with how well a wood fire is fed. Between services a door closes the mouth.
   - **The wood oven is simulated, and you hold real peels.** Inside the dome is a low firebrick vault over a round
     floor (clean over the fire, sooty toward the mouth), with the fire against the left wall. `oven.gd` runs the fire:
@@ -307,10 +322,10 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     mouth they take about 12 s and colour evenly. You put a pizza anywhere on the floor (not on the fire, not on
     another pizza, not in the wall): it rides in on the launching peel (`fp.peel`), with your hand on the handle and a
     green or red ring where it will land; dragging its edge brings in the turning peel (`fp.peel.turning`). A faint
-    heat haze lies over the deck, and with an infrared thermometer you read "410 °C here" wherever you hover, and the
-    dome and deck on the side card.
-  - **Lighting the oven is a morning job.** Tap the closed oven ("Oven cold · tap to light it"): three logs and ten
-    minutes, then it climbs to about 450 °C over two hours (the label shows how hot it is now), and it burns two
+    heat haze lies over the deck, and with an infrared thermometer its LCD reads the deck wherever you move a pizza
+    (in your left hand, its red laser dot on the deck), and the dome and deck are on the side card.
+  - **Lighting the oven is a morning job.** Tap the closed oven (its door shut on a cold oven): three logs and ten
+    minutes, then it climbs to about 450 °C over two hours (the dial over the mouth shows how hot it is now), and it burns two
     logs an hour from your stock until you open. Light it late and service starts with a cool oven; never light it and
     you start cold and must build the fire with customers waiting. In service the Oven button says FEED THE FIRE when
     it is burning down (it counts a log that is still catching, so you do not pile them on), and an oven tender
@@ -319,7 +334,8 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     fire leaves 0.3-0.4 kg on the hearth. Up to 0.4 kg it does no harm; deeper, the bed chokes the air the fire draws
     (`draught()`: the flames burn lower, by up to a third at about four days' ash) and the oven comes up slower in the
     morning. The ash stays from day to day (`Game.s.oven_ash`) until you rake it out cold, first thing, before
-    lighting: a tap on the oven when its label says "Ash in the oven · tap to rake it out" (five minutes), or the Jobs
+    lighting: a tap on the oven while there is a heap of ash on its fire bed (it grows with the ash: `ash_heap` in the model;
+    five minutes), or the Jobs
     page; it is on the opening checklist when there is enough to matter. Working for the boss, the boss's oven is not
     yours to keep.
   - **The ovens' dial thermometers are live** (the model's `temp_needle`, turned by `fp_world._sync_display`): 0 °C at
@@ -328,9 +344,9 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   - **A deck oven is switched on in the morning, and its deck has a temperature** (`oven.gd`, "a deck oven's heat").
     Each has a thermostat and comes up to it as a real one does ("set" and "warm" in `upgrades.json`): the electric
     decks to 330 °C in about 45 minutes, the gas deck to 320 °C in half an hour, the rotating hearth to 400 °C in an
-    hour. Tap the closed oven ("Oven off · tap to switch it on", a minute; on the phone, the Jobs page; on the
-    opening checklist); its label shows the heat, and the electric's own display (the model's point `temp_display`)
-    reads it in red figures, dark while it is off. Everything bakes at (heat - 100) / (set - 100) of its proper speed,
+    hour. Tap the closed oven (a minute; on the phone, the Jobs page; on the opening checklist): its green power
+    lamp comes on and the amber heat lamp stays lit while it heats, its dial shows the heat, and the electric's own
+    display (the model's point `temp_display`) reads it in red figures, dark while it is off. Everything bakes at (heat - 100) / (set - 100) of its proper speed,
     so a cold oven barely colours a pizza. Never switched on, you open cold (it goes on then, and the day's notes say
     so); working for the boss, or on a training day, it was on before you came in. Each cold pizza draws the deck
     down while its base is raw (two going in take it down some 5 °C in their first minute), and it climbs back as it
@@ -374,7 +390,7 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
 - **Your hands** change pose with what you hold: `fp.hand.<side>` open (shaping dough), `.pinch` (a topping), `.grip`
   (the ladle; the peel in the oven). They rest low in the frame and reach to wherever you touch.
 - **Between services** (`scripts/fp/kitchen_screen.gd`): the morning and evening happen in the same 3D kitchen with
-  no service running. Every job is a prop with a live label: the delivery crates, prep tubs, sink with dirty tubs,
+  no service running. Every job is a prop that shows how it stands, with nothing floating over it: the delivery crates, prep tubs, sink with dirty tubs,
   pans on the rail, mixer or bowl, proving trays, mop and bucket, spray, box of traps, pizza boxes on the shelf, the
   fridge with its thermometer, the freezer, the dry store shelves, the checklist clipboard and the OPEN / LOCK UP sign.
   Tapping one runs the job (`KitchenScreen.job`).
@@ -558,6 +574,20 @@ filling up (with frost when the vents are too open and condensation when too clo
 (new stock behind old), a prep bench with knife work for slicing and grating, mops and spray, traps to set by hand.
 The data each scene needs is already there: lots per shelf with dates and the in-front flag, fill level, temperature
 and humidity, cleanliness per area, pest level, traps down and sprung.
+
+**Looking after the kit** (`scripts/upkeep.gd`). A fridge with a compressor (not the van's ice cool box) has its
+condenser coil on top behind the louvred grille, and flour dust clogs it in about a month: clean it (the grille in 3D,
+the Jobs page's kit card, the opening checklist when it is due; a quarter of an hour). Past the month the fridge runs
+1.5 °C warmer for every month more, and any night it may stop (one in a hundred at first, one in twenty a month later):
+the condenser fan motor, the thermostat, or after two months the compressor. You see it on the fridge: the dust
+grows on the grille, and the controller's display reads the cabinet (it blinks HI over 8 °C). A mixer (not the bowl) wants the
+engineer's service every three months; overdue, on a night after it has kneaded a batch it may give out (the shear pin
+or a gear of a planetary, the belt or bearings of a spiral). Kept up, neither breaks. Broken, the fridge warms toward
+the kitchen (its food loses days of life overnight, and the log reads out of range) and the mixer leaves you kneading by
+hand, a kilo at a time (its red fault lamp blinks). The engineer comes three hours after you call him (first thing the next morning if that is past
+seven in the evening), for the call-out ($45) and the part (a share of what the machine cost), and cleans the coil or
+services the mixer while he is there. A new fridge or mixer starts clean. While you work for the boss, the kit is the
+boss's.
 
 ### 5a. KitBox, the equipment website
 

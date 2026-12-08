@@ -8,7 +8,8 @@
 		{
 			"name":"Scene",
 			"nodes":[
-				0
+				0,
+				2
 			]
 		}
 	],
@@ -16,6 +17,21 @@
 		{
 			"mesh":0,
 			"name":"model"
+		},
+		{
+			"mesh":1,
+			"name":"temp_needle_mesh"
+		},
+		{
+			"children":[
+				1
+			],
+			"name":"temp_needle",
+			"translation":[
+				0,
+				0,
+				-0.013000000268220901
+			]
 		}
 	],
 	"materials":[
@@ -80,7 +96,12 @@
 					},
 					"indices":14,
 					"material":2
-				},
+				}
+			]
+		},
+		{
+			"name":"temp_needle_mesh",
+			"primitives":[
 				{
 					"attributes":{
 						"COLOR_0":15,
@@ -139,14 +160,14 @@
 		{
 			"bufferView":5,
 			"componentType":5123,
-			"count":303,
+			"count":302,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":6,
 			"componentType":5126,
-			"count":303,
+			"count":302,
 			"max":[
 				0.04399999976158142,
 				0.04399999976158142,
@@ -162,13 +183,13 @@
 		{
 			"bufferView":7,
 			"componentType":5126,
-			"count":303,
+			"count":302,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":303,
+			"count":302,
 			"type":"VEC2"
 		},
 		{
@@ -191,12 +212,12 @@
 			"max":[
 				0.04050000011920929,
 				0.04050000011920929,
-				-0.011500000022351742
+				-0.012000000104308128
 			],
 			"min":[
 				-0.04050000011920929,
 				-0.021116025745868683,
-				-0.014500000514090061
+				-0.015000000596046448
 			],
 			"type":"VEC3"
 		},
@@ -230,14 +251,14 @@
 			"componentType":5126,
 			"count":24,
 			"max":[
-				0.014543971046805382,
-				0.028041161596775055,
-				-0.012500000186264515
+				0.001500000013038516,
+				0.029000001028180122,
+				0.0005000000819563866
 			],
 			"min":[
-				-0.0025439709424972534,
-				-0.004041161388158798,
-				-0.013500000350177288
+				-0.001500000013038516,
+				-0.005000000819563866,
+				-0.0005000000819563866
 			],
 			"type":"VEC3"
 		},
@@ -293,98 +314,98 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":2424,
+			"byteLength":2416,
 			"byteOffset":9224,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3636,
-			"byteOffset":11648,
+			"byteLength":3624,
+			"byteOffset":11640,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3636,
-			"byteOffset":15284,
+			"byteLength":3624,
+			"byteOffset":15264,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2424,
-			"byteOffset":18920,
+			"byteLength":2416,
+			"byteOffset":18888,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1680,
-			"byteOffset":21344,
+			"byteOffset":21304,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":2144,
-			"byteOffset":23024,
+			"byteOffset":22984,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3216,
-			"byteOffset":25168,
+			"byteOffset":25128,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3216,
-			"byteOffset":28384,
+			"byteOffset":28344,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2144,
-			"byteOffset":31600,
+			"byteOffset":31560,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":888,
-			"byteOffset":33744,
+			"byteOffset":33704,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":192,
-			"byteOffset":34632,
+			"byteOffset":34592,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":288,
-			"byteOffset":34824,
+			"byteOffset":34784,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":288,
-			"byteOffset":35112,
+			"byteOffset":35072,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":192,
-			"byteOffset":35400,
+			"byteOffset":35360,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":72,
-			"byteOffset":35592,
+			"byteOffset":35552,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":35664,
+			"byteLength":35624,
 			"uri":"fp-thermometer.bin"
 		}
 	]

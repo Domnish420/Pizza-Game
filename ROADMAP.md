@@ -88,7 +88,15 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] Ash in the wood oven: every log leaves some, a deep bed chokes the fire and slows the morning; raked out cold
       before lighting (the oven, the Jobs page, the checklist)
 - [x] The ovens' dial thermometers are live: the needle reads the dome or the deck
-- [ ] Maintenance; fridges and mixers breaking down
+- [x] Looking after the kit: a fridge's condenser coil clogs with flour dust in a month (clean it, a quarter of an
+      hour), the mixer wants a service every three months; neglected, the fridge runs warm and may stop in the night
+      and the mixer may give out after a batch; the engineer you call mends it three hours later for the call-out and
+      the part (the Jobs page, the fridge's grille, the checklist)
+- [x] No floating words in the room: the kit shows how it stands as real kit does (the fridge's red LED figures, the
+      door thermometer's needle, the freezer's display, a deck oven's lamps and glowing elements, the dust on the coil,
+      the mixer's fault lamp, the ash in the wood oven, an infrared thermometer in your hand), the pans' names on tape
+      on the rail, the ladles' sizes stamped on their grips; nothing over the pizzas or the people
+- [ ] More of the kit wearing out: oven elements and thermocouples, the dishwasher, the freezer's seals
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business
@@ -110,7 +118,7 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] The pizza in 3D on the bench and the board, built live from its data: dough ball to stretched base with a
       puffy rim, glossy sauce, cheese shreds that melt and blister, toppings, browning with leopard spots, cuts, steam
 - [x] The pizza in 3D in the oven: hollow ovens with a visible deck and their heat source, the deck map laid on
-      it, real pizzas browning as they bake, a peel, live flames, READY / TURN labels
+      it, real pizzas browning as they bake, a peel, live flames
 - [x] A title screen from the owner's painting: smoke, sparks, fairy lights, the oven's glow, a shine on the sign;
       a chalkboard menu (Continue, New game, Settings, Quit)
 - [x] A real wood fire: lit in the morning two hours before opening, logs that catch, burn down and leave coals, a

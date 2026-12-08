@@ -26,7 +26,7 @@ func new_game() -> void:
 		"clock": Day.START, "late_start": 0, "staff_left": {}, "dock": [], "prepped": {}, "rail": [], "washup": {"2": 0, "4": 0}, "notes": [], "folded": 0, "folded_c": 0.0,
 		"regulars": [], "critic_next": randi_range(8, 16), "buzz": {"until": 0, "mult": 1.0},
 		"templog": [], "checklog": [], "story": {"stage": "free"}, "equip": Equip.starter("van"), "kit_orders": [], "kit_basket": {}, "view3d": true, "gyro": true, "extra_off": {}, "app": {"on": false, "paused": false, "rating": 4.4, "orders": 0},
-		"vent": {"fridge": 2, "dry": 2}, "clean": {"boh": 85.0, "foh": 85.0},
+		"vent": {"fridge": 2, "dry": 2}, "clean": {"boh": 85.0, "foh": 85.0}, "upkeep": Upkeep.fresh(1),
 		"pests": {"level": 8.0, "traps": [], "seen": {"0": 1.0}}, "hygiene": {"rating": -1, "day": 0, "notes": [], "next": randi_range(6, 12), "at": -1.0},
 		"book": new_book(), "books": [],
 		"menu_id": "classics", "next_menu": "", "offers": [], "cycle_start": 1, "off": {}, "price": 1,
@@ -61,6 +61,7 @@ func normalise() -> void:
 		"seed": randi() % 1000000}
 	for k in added:
 		if not s.has(k): s[k] = added[k]
+	if not s.has("upkeep"): s.upkeep = Upkeep.fresh(int(s.day))
 	for k in Data.UPG: s.upg[k] = int(s.upg.get(k, 0))
 	for k in ["day", "level", "venue", "pitch", "tables", "price", "sid", "oid", "cycle_start", "ratings", "xp", "house_grade", "clock", "late_start"]:
 		s[k] = int(s[k])
@@ -306,6 +307,9 @@ func calc() -> Dictionary:
 	c.bake = oven.bake * (0.9 if c.fornaio else 1.0)
 	c.batch = tier("mixer").batch
 	c.knead = tier("mixer").knead
+	if Upkeep.broken("mixer"):          # (kneading by hand until the engineer has been)
+		c.batch = Data.UPG.mixer.tiers[0].batch
+		c.knead = Data.UPG.mixer.tiers[0].knead
 	c.manager = not staff_of("manager").is_empty()
 	c.prep_speed = 1.0 + tier("prep").speed + staff_of("prep").size() * 0.08 + (0.1 if c.manager else 0.0)
 	c.prep_q = tier("prep").q
@@ -392,6 +396,7 @@ func auto_dough() -> int:
 			cost += t.cost
 			gw += t.g * t.got
 			w += t.got
+		Upkeep.used_mixer()
 		made += Stock.add_dough(st, balls, clamp(52 + sk * 7 + tier("proofer").q + Equip.dough_q_bonus(), 0, 100), 0, gw / w if w > 0 else 2.0, cost / balls)
 	return made
 
@@ -405,7 +410,9 @@ func close_book() -> void:
 ## the night: the stores' climate and pests do their work, out-of-date stock is binned, the books close,
 ## and the next morning starts (deliveries, invoices, the prep cook)
 func nightfall() -> Dictionary:
+	var broke := Upkeep.night()           # (first: a fridge that stops tonight is warm all night)
 	var st := Stock.night()
+	st.notes = broke + st.notes
 	var out := {"binned": st.binned, "notes": st.notes, "dough_lost": Stock.dough_night(), "rotated": false, "pitch_reset": false}
 	out.notes.append_array(Hygiene.night())
 	Day.sleep()
@@ -434,6 +441,7 @@ func buy_upgrade(id: String) -> bool:
 	if t == null or s.venue < t.v or s.cash < t.c: return false
 	s.cash -= t.c
 	s.upg[id] += 1
+	if id in Upkeep.MACHINES: Upkeep.new_machine(id)
 	return true
 
 func table_cost() -> int:

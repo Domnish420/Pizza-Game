@@ -235,9 +235,9 @@ func run() -> void:
 	var bds: Vector2 = w.STATIONS.board
 	XR.test.head = Transform3D(Basis.from_euler(Vector3(deg_to_rad(bds.y), deg_to_rad(bds.x - w.t_yaw), 0.0)), Vector3(0, 1.6, 0))
 	await until(func(): return svc.view == "board", 3.0)
-	await until(func(): return w.job_labels.has("wheel") and w.job_labels.wheel.visible, 3.0)
+	await until(func(): return w.wheel_rest != null and w.wheel_rest.visible, 3.0)
 	var rest = body_at("wheel")
-	check(rest != null and svc.board.has(pz) and w.job_labels.wheel.visible, "a pizza wheel lies by the board", [rest != null, svc.board.size(), svc.board.has(pz), w.job_labels.has("wheel") and w.job_labels.wheel.visible])
+	check(rest != null and svc.board.has(pz) and w.wheel_rest.visible, "a pizza wheel lies by the board", [rest != null, svc.board.size(), svc.board.has(pz), w.wheel_rest != null and w.wheel_rest.visible])
 	var grip_pt: Vector3 = w.wheel_rest.global_transform * Vector3(-0.13, 0.0, 0.09)
 	await right_at(grip_pt, 0.0)
 	await right_at(grip_pt, 1.0)

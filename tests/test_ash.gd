@@ -51,7 +51,7 @@ func run() -> void:
 	var k = m.screen()
 	var fw = k.world
 	fw._sync_jobs()
-	check(fw.job_labels.oven.text.begins_with("Ash in the oven"), "the cold oven's label: ash in it, tap to rake it out", fw.job_labels.oven.text)
+	check(fw.ash_heap != null and fw.ash_heap.visible and fw.ash_heap.scale.x > 1.3, "a heap of ash on the cold oven's fire bed (0.9 kg)", [fw.ash_heap != null and fw.ash_heap.visible, fw.ash_heap.scale.x if fw.ash_heap != null else null])
 	var item = root.get_node("Checks").items("open").filter(func(it): return it.id == "ash")
 	check(item.size() == 1 and not item[0].done, "raking out the ash is on the opening checklist", item)
 	var clock0: float = G.s.clock
@@ -63,7 +63,7 @@ func run() -> void:
 	item = root.get_node("Checks").items("open").filter(func(it): return it.id == "ash")
 	check(item.size() == 1 and item[0].done, "ticked off", item)
 	fw._sync_jobs()
-	check(fw.job_labels.oven.text.begins_with("Oven cold"), "now: cold, tap to light it", fw.job_labels.oven.text)
+	check(not fw.ash_heap.visible and fw.oven_door.visible, "now the bed is clean, the door shut on a cold oven", [fw.ash_heap.visible, fw.oven_door.visible])
 	k._oven_job()
 	await frames(2)
 	check(int(G.s.get("oven_lit", {}).get("day", -1)) == G.s.day and S.have("wood") == wood0 - 3.0, "the next tap lights it (three logs)", [G.s.get("oven_lit"), S.have("wood")])

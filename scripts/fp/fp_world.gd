@@ -67,17 +67,12 @@ var station_at := STATION_AT.duplicate()
 var station_lean := STATION_LEAN.duplicate()
 var closed_at := CLOSED_AT.duplicate()
 var closed_lean := CLOSED_LEAN.duplicate()
-## which jobs' labels show at which station (the rest stay hidden so the view is not cluttered)
-const JOBS_AT := {"front": ["open", "checklist", "clean_foh"], "bench": ["dough_trays", "boxes", "clean_foh"], "board": ["boxes", "dough_trays"], "oven": [],
-	"prep": ["wash", "dough", "clean_boh"], "stores": ["stores", "temp_fridge", "temp_freezer", "dry", "traps", "crates", "clean_boh"]}
-## (the oven's own label shows at the oven station: see _sync_jobs)
 const SNAP := 18.0                     # let go of a free look within this many degrees of a station and you settle on it
 
 var svc: ServiceScreen                 # the day's trading, or null between services
 var kitchen = null                     # the KitchenScreen between services: it runs the jobs you tap
 var view_closed := "front"             # where you are looking between services
 var ctrls: Dictionary
-var job_labels := {}                   # job -> Label3D saying how that job stands
 # the paperwork rack on the left wall, between the prep tablet and the back door (fp.pigeonholes): each cell is one of
 # the pages you run the place with, two across, top row first. On a screen it opens that page on the phone; in a
 # headset you take the paper out and read it in your hand (VRView)
@@ -188,19 +183,17 @@ var t_fov := 74.0
 var last_view := ""
 var surfaces := {}                     # station -> FPSurface
 var pizza3d := {}                      # "bench" / "board" -> Pizza3D, the pizza being worked on there, in 3D
-var people := {}                       # party id -> {root, figs, lbl, seated}
+var people := {}                       # party id -> {root, figs, who, p}
 var table_nodes := []                  # [{root, plates, dirt}]
-var pan_nodes := []                    # [{fill, ring, label, i, depth}]
+var pan_nodes := []                    # [{root, fill, top, ring, i}] (its name on tape on the rail)
 var pan_sig := ""
 var ladle_root: Node3D
 var ladle_sig := ""
-var ladle_lbls := []                    # the "2 oz" labels over the ladles
 var ticket_root: Node3D
 var ticket_sig := ""
 var ticket_bars := []                  # [{bar, tk}]
 var crates: Node3D
 var mouse_node: Node3D
-var float_labels := []
 var hands := []                        # [{node, rest, target}]
 var held: MeshInstance3D               # what is in your right hand
 var marker: Node3D                     # the training-day marker bobbing over the thing to touch
@@ -321,7 +314,8 @@ func _cyl(r: float, h: float, pos: Vector3, col: Color, parent: Node = null, met
 	(parent if parent != null else self).add_child(mi)
 	return mi
 
-func _label(text: String, pos: Vector3, px: int, col: Color, parent: Node = null, billboard: bool = false, pixel: float = 0.0012) -> Label3D:
+## words on something real (a screen, a ticket, the sign, a stamp, a strip of tape): never floating in the air
+func _label(text: String, pos: Vector3, px: int, col: Color, parent: Node = null, pixel: float = 0.0012) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
 	l.position = pos
@@ -329,10 +323,6 @@ func _label(text: String, pos: Vector3, px: int, col: Color, parent: Node = null
 	l.pixel_size = pixel
 	l.modulate = col
 	l.outline_size = 0
-	if billboard:
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.outline_size = 10
-		l.no_depth_test = true
 	(parent if parent != null else self).add_child(l)
 	return l
 
@@ -448,23 +438,15 @@ func _counter() -> void:
 	var pass_n := _prop("pass", PASS_AT, _mk_pass)
 	job_nodes.pass = pass_n
 	_tappable(pass_n, Vector3(0.3, 0.2, 0.4), Vector3(0, 0.1, 0), {"kind": "pass"})
-	job_labels.pass = _small_label("Pass", Vector3(-0.05, 0.24, 0), pass_n)
-	job_labels.pass.no_depth_test = true          # shown only when it is what you need next, so always readable
 	var bin_n := _prop("bin", Vector3(-0.62, 0.92, -0.78), _mk_bin)
 	job_nodes.bin = bin_n
 	_tappable(bin_n, Vector3(0.18, 0.2, 0.18), Vector3(0, 0.08, 0), {"kind": "bin"})
-	job_labels.bin = _small_label("Bin", Vector3(0, 0.22, 0), bin_n)
-	job_labels.bin.no_depth_test = true          # shown only when it is what you need next, so always readable
 	var fl := _prop("flour_tub", Vector3(-0.38, 0.92, -0.4), _mk_flour_tub)
 	job_nodes.flour = fl
 	_tappable(fl, Vector3(0.16, 0.14, 0.16), Vector3(0, 0.05, 0), {"kind": "flour"})
-	job_labels.flour = _small_label("Flour", Vector3(0, 0.16, 0), fl)
-	job_labels.flour.no_depth_test = true
 	if float(Game.tier("roller").auto) > 0.0:
 		var sh := _prop("sheeter", Vector3(-0.62, 0.92, -0.45), _mk_sheeter)
 		_tappable(sh, Vector3(0.42, 0.5, 0.3), Vector3(0, 0.25, 0), {"kind": "sheeter"})
-		job_labels.sheeter = _small_label("Sheeter", Vector3(0, 0.58, 0), sh)
-		job_labels.sheeter.no_depth_test = true      # shown only when it is what you need next, so always readable
 	if svc == null: return
 	var s := FPSurface.new()
 	s.setup("bench", ctrls.bench, Vector2i(640, 640), Vector2(0.6, 0.6), true, true)
@@ -494,12 +476,6 @@ func _pizza_on(station: String, s: FPSurface, at: Vector3, unit: float) -> void:
 	p.set_meta("y0", at.y)
 	add_child(p)
 	pizza3d[station] = p
-
-func _small_label(text: String, at: Vector3, parent: Node3D) -> Label3D:
-	var l := _label(text, at, 34, Color.WHITE, parent, true, 0.0009)
-	l.fixed_size = true
-	l.no_depth_test = false
-	return l
 
 func _mk_logs(r: Node3D) -> void:
 	for i in 5:
@@ -602,12 +578,18 @@ func _oven() -> void:
 		oven_display.rotation_degrees.y = -90.0            # (facing the room, -X)
 		dp.add_child(oven_display)
 	oven_needle = om.find_child("temp_needle", true, false) as Node3D
+	# a deck oven's two lamps on its column (power green, heat amber while the elements are on), its elements (they
+	# glow while heating) and a gas deck's flames (only while it is lit); a wood oven's heap of ash on the fire bed
+	for k in ["lamp_power", "lamp_heat"]:
+		var lp := om.find_child(k, true, false) as Node3D
+		if lp != null: oven_lamps[k] = _lamp(lp, Color("3cff6a") if k == "lamp_power" else Color("ffb02a"))
+	oven_elements = om.find_child("elements", true, false) as MeshInstance3D
+	oven_flames = om.find_child("flames", true, false) as Node3D
+	ash_heap = om.find_child("ash_heap", true, false) as Node3D
 	if not dome_oven: _prop("wall.patch" + ("" if dine else "_van"), Vector3.ZERO, func(_r: Node3D): pass)     # (the dome's opening in the wall, filled)
 	if Game.tier("oven").type == "wood":       # the logs, stacked in the store under the landing
 		var logs := _prop("logs", Vector3(ov_xm + 0.08, 0.12, 0.2), _mk_logs)
 		_tappable(logs, Vector3(0.2, 0.3, 0.26), Vector3(0, 0.15, 0), {"kind": "log"})
-		job_labels.logs = _small_label("Logs", Vector3(-0.2, 0.42, 0), logs)        # in front of the store, under the landing
-		job_labels.logs.no_depth_test = true          # the landing would clip it; it only shows at the oven (_sync_jobs)
 	if svc == null:
 		# between services: the door closes a cold oven; a wood oven lit this morning stands open with its fire going
 		# (a deck oven's is stainless with a window; a dome's is a riveted iron plate with two wooden handles)
@@ -620,7 +602,7 @@ func _oven() -> void:
 		var spot := Node3D.new()
 		spot.position = Vector3(ov_xm - 0.04, ov_y + dh / 2.0, ov_zc)
 		add_child(spot)
-		_job("oven", spot, Vector3(0.12, dh + 0.04, dw + 0.08), Vector3.ZERO, Vector3(-0.04, dh / 2.0 + 0.1, 0))     # its label over the door
+		_job("oven", spot, Vector3(0.12, dh + 0.04, dw + 0.08), Vector3.ZERO)
 		if Data.OVENS[kind].feeds:
 			fire_oven = Oven.new(Game.tier("oven"))
 			fire_oven.tempo = Day.oven_slow(fire_oven.kind)
@@ -644,7 +626,13 @@ func _deck3d(p: Vector2, y: float = ov_y) -> Vector3:
 	return Vector3(ov_xm + (OvenView.MOUTH_Y - p.y) * ov_sx, y, ov_z0 + p.x * ov_sz)
 
 var oven_nodes := {}                   # "p<pizza id>" / "s<ticket id>" -> the pizza in or at the oven, in 3D
-var oven_labels := {}
+var oven_lamps := {}                   # "lamp_power" / "lamp_heat" -> a deck oven's lamp (_lamp)
+var oven_elements: MeshInstance3D      # a deck oven's heating elements (they glow while heating)
+var oven_flames: Node3D                # a gas deck's burner flames
+var ash_heap: Node3D                   # the ash on a wood oven's fire bed, as much as there is
+var ir_gun: Node3D                     # the infrared thermometer in your left hand, reading the deck where you point it
+var ir_lcd: Label3D
+var ir_dot: MeshInstance3D             # its laser's red dot on the deck
 var oven_light: OmniLight3D
 var flames := []                       # [{node, base, ph, w, h}]
 var log_nodes := []                    # the logs burning on the fire bed
@@ -756,17 +744,56 @@ func _staff_pizza(key: String, r: float, p: float) -> Node3D:
 	node.get_child(0).material_override = _mat(Color("e3c48e").lerp(Color("b5702e"), clamp(p, 0.0, 1.0)))
 	return node
 
-func _oven_label(key: String, at: Vector3, text: String, col: Color) -> void:
-	if not oven_labels.has(key):
-		var l := _label("", Vector3.ZERO, 34, Color.WHITE, null, true, 0.0009)
-		l.fixed_size = true
-		l.no_depth_test = true
-		oven_labels[key] = l
-	var lb: Label3D = oven_labels[key]
-	lb.position = at + Vector3(0, 0.13, 0)
-	lb.text = text
-	lb.modulate = col
-	lb.visible = text != ""
+## a lamp on a control panel at the point `at`: a small lens that lights up (_lit)
+func _lamp(at: Node3D, col: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.0065
+	sm.height = 0.013
+	sm.radial_segments = 12
+	sm.rings = 6
+	m.mesh = sm
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.albedo_color = col
+	m.material_override = mt
+	m.visible = false
+	at.add_child(m)
+	return m
+
+## the infrared thermometer in your left hand pointed at `spot` on the deck, its LCD reading `t` (null: put away)
+func _sync_ir(spot, t: float = 0.0) -> void:
+	if spot == null:
+		if ir_gun != null: ir_gun.visible = false
+		if ir_dot != null: ir_dot.visible = false
+		return
+	if ir_gun == null:
+		ir_gun = _prop("ir_gun", Vector3.ZERO, _mk_ir_gun)
+		var lcd := ir_gun.find_child("lcd", true, false) as Node3D
+		ir_lcd = _label("", Vector3(0, 0, 0.0004), 40, Color("1d2a1a"), lcd if lcd != null else ir_gun, 0.00023)
+		ir_dot = _cyl(0.004, 0.001, Vector3.ZERO, Color("ff2a1a"), self)
+		var dm := StandardMaterial3D.new()
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dm.albedo_color = Color("ff2a1a")
+		ir_dot.material_override = dm
+	# in your left hand: the real one in a headset (the grip in your fist), or low on the left of the frame
+	var vh = xr_hands[1] if XRRig.active else null
+	var hand: Node3D = vh if vh is VRHand and vh.visible else (hands[1].node if hands.size() > 1 else cam)
+	var at: Vector3 = hand.global_transform * (Vector3(0, 0.06, -0.04) if hand is VRHand else Vector3(0.0, 0.07, -0.03))
+	ir_gun.visible = true
+	ir_gun.global_position = at
+	if not at.is_equal_approx(spot): ir_gun.look_at(spot, Vector3.UP)
+	ir_lcd.text = "%d°C" % roundi(t)
+	ir_dot.visible = true
+	ir_dot.global_position = spot + Vector3(0, 0.002, 0)
+
+func _mk_ir_gun(r: Node3D) -> void:
+	_box(Vector3(0.04, 0.048, 0.13), Vector3.ZERO, Color("e2ad22"), r)
+	_box(Vector3(0.032, 0.09, 0.036), Vector3(0, -0.062, 0.038), Color("26292b"), r)
+	var lcd := Node3D.new()
+	lcd.name = "lcd"
+	lcd.position = Vector3(0, 0.008, 0.066)
+	r.add_child(lcd)
 
 ## everything in and at the oven, each frame: the pizzas on the deck and the landing, their states, the peels in your
 ## hand, the fire
@@ -781,6 +808,8 @@ func _sync_oven() -> void:
 	turner.visible = false
 	grip_at = null
 	var ir: bool = Equip.has("ir_thermo") and ov.def.feeds
+	var ir_at = null                     # where your infrared thermometer is pointed (the spot a pizza is moving to)
+	var ir_t := 0.0
 	for o in ov.items:
 		var at := _deck3d(o.at)
 		if o.owner == "me":
@@ -807,20 +836,14 @@ func _sync_oven() -> void:
 				else:
 					n.position.y += 0.12
 					_hold(turner, n.position - Vector3(0, 0.008, 0), 0.8, 0.0)
-			var st: String = ("%s has it" % Story.BOSS if Story.stage() == "pizzaiolo" else "your fornaio has it") if o.auto else ov.status(o)
-			var col := Color.WHITE
-			if st == "READY": col = Kit.BASIL
-			elif st == "TURN": col = Kit.CHEESE
-			elif st == "BURNING" or st == "OVERDONE": col = Kit.TOMATO
-			var txt := "" if st == "baking" else st
-			if moving and ir: txt = "%d °C here" % ov.deck_at(dg.pos)
-			_oven_label(key, at, txt, col)
+			if moving and ir:
+				ir_at = _deck3d(dg.pos)                 # (its dot on the deck under the pizza you are moving)
+				ir_t = ov.deck_at(dg.pos)
 			if moving: _hold(peel, at, r_m * 1.15 / 0.165, 0.0)
 		else:
 			var key := "s%d" % o.tk.id
 			seen[key] = true
 			_staff_pizza(key, r_m * 0.92, o.p).position = at
-			_oven_label(key, at, str(o.tk.owner), Color(1, 1, 1, 0.8))
 	for i in ov.shelf.size():
 		var pz: Pizza = ov.shelf[i]
 		var key := "p%d" % pz.id
@@ -828,14 +851,14 @@ func _sync_oven() -> void:
 		var n := _oven_pizza(key, u)
 		var at := _deck3d(shelf3d[min(i, shelf3d.size() - 1)], shelf_y)
 		if peel_carry != null and pz == peel_carry.pz: at = _peel_carry_at()      # (on your peel)
-		var txt := ""
 		if dg != null and dg.pz == pz and dg.mode == "move":
 			at = _deck3d(dg.pos, ov_y + 0.025)
 			_hold(peel, at, r_m * 1.15 / 0.165, 0.0)
-			if ir and dg.pos.y < OvenView.MOUTH_Y: txt = "%d °C here" % ov.deck_at(dg.pos)
+			if ir and dg.pos.y < OvenView.MOUTH_Y:
+				ir_at = _deck3d(dg.pos)
+				ir_t = ov.deck_at(dg.pos)
 		n.position = at
 		n.show_pizza(pz)
-		_oven_label(key, at, txt, Color.WHITE)
 	if peel_carry != null and peel_carry.from == "board":
 		# a pizza you have peeled out of the oven, on its way to the board
 		var key := "p%d" % peel_carry.pz.id
@@ -848,9 +871,7 @@ func _sync_oven() -> void:
 		if not seen.has(key):
 			oven_nodes[key].queue_free()
 			oven_nodes.erase(key)
-			if oven_labels.has(key):
-				oven_labels[key].queue_free()
-				oven_labels.erase(key)
+	_sync_ir(ir_at, ir_t)
 	_sync_fire(ov)
 	_sync_display(ov.dome if ov.def.feeds else ov.deck_t, ov.def.feeds)
 
@@ -924,7 +945,6 @@ func _sync_closed_oven() -> void:
 	var lit: bool = int(L.get("day", -1)) == Game.s.day and Game.s.phase == "morning"
 	if Story.role() == "pizzaiolo" and Game.s.phase == "morning": lit = true
 	oven_door.visible = not lit
-	if job_labels.has("oven"): job_labels.oven.position = Vector3(-0.07, 0.26 if lit else 0.08, 0)      # over the door, or above the fire
 	oven_light.visible = lit
 	for f in flames: f.node.visible = lit
 	for n in log_nodes: n.visible = false
@@ -953,7 +973,7 @@ func _prep() -> void:
 	else:
 		# between services the tablet shows the day's prep list (in service it is the live prep surface)
 		# (top-aligned, from just inside the top of what the morning prep view takes in, so no line is cut off)
-		prep_screen = _label("", Vector3(-1.597, 1.47, -0.42), 26, Color("f3efe4"), self, false, 0.001)
+		prep_screen = _label("", Vector3(-1.597, 1.47, -0.42), 26, Color("f3efe4"), self, 0.001)
 		prep_screen.rotation_degrees.y = 90
 		prep_screen.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		prep_screen.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -962,8 +982,6 @@ func _prep() -> void:
 		prep_screen.line_spacing = 2
 	crates = _prop("crates", CRATES_AT, _mk_crates)
 	_tappable(crates, Vector3(0.66, 0.7, 0.42), Vector3(-0.085, 0.35, 0), {"kind": "job", "job": "crates"})     # (clear of the fridge's)
-	job_labels.crates = _label("Delivery", Vector3(0, 0.8, 0), 30, Color.WHITE, crates, true, 0.0009)
-	job_labels.crates.fixed_size = true
 
 ## the prep list as the tablet shows it: what is left to prep for today (or, in the evening, for tomorrow)
 func _prep_text(morning: bool) -> String:
@@ -1066,8 +1084,7 @@ func _dining_room() -> void:
 		_cyl(0.13, 0.02, Vector3(0.1, 0.78, 0.1), Color("c9c2b0"), dirt)
 		_box(Vector3(0.08, 0.02, 0.05), Vector3(-0.15, 0.79, -0.1), Color("8a7a60"), dirt)
 		_tappable(root, Vector3(1.0, 0.9, 1.0), Vector3(0, 0.45, 0), {"kind": "table", "i": tb.i})
-		var tl := _label("Table %d" % (tb.i + 1), Vector3(0, 1.0, 0), 30, Color(1, 1, 1, 0.55), root, true, 0.0028)
-		table_nodes.append({"root": root, "plates": plates, "dirt": dirt, "tb": tb, "lbl": tl})
+		table_nodes.append({"root": root, "plates": plates, "dirt": dirt, "tb": tb})
 
 func _mk_dining(r: Node3D) -> void:
 	_box(Vector3(14, 0.1, 13), Vector3(0, -0.05, -7.6), Color("8a6a4a"), r)                     # floor
@@ -1096,32 +1113,41 @@ func _closed_tables() -> Array:
 	return out
 
 # ---------- the back of house: everything you do between services is something in the room ----------
-## A job you tap: a StaticBody3D with {"kind": "job", "job": <name>} and a label above it saying how it stands.
-## Between services the KitchenScreen runs the job (KitchenScreen.job); during service most of them wait.
-func _job(job: String, node: Node3D, size: Vector3, offset: Vector3, label_at: Vector3) -> void:
+## A job you tap: a StaticBody3D with {"kind": "job", "job": <name>}. Nothing floats over it: how it stands shows on the
+## thing itself (_sync_jobs). Between services the KitchenScreen runs the job (KitchenScreen.job); during service most
+## of them wait.
+func _job(job: String, node: Node3D, size: Vector3, offset: Vector3) -> void:
 	_tappable(node, size, offset, {"kind": "job", "job": job})
-	var l := _label("", label_at, 40, Color.WHITE, node, true, 0.001)
-	l.fixed_size = true                     # the same size on screen near or far
-	l.no_depth_test = false
-	job_labels[job] = l
 	job_nodes[job] = node
 
 func _back_of_house() -> void:
 	# the fridge, with its thermometer, against the back wall
 	var fr := _prop("fridge", Vector3(-0.6, 0, 0.855), _mk_fridge)
-	_job("stores", fr, Vector3(0.7, 2.0, 0.82), Vector3(0, 1.0, 0), Vector3(0, 1.7, -0.46))
+	_job("stores", fr, Vector3(0.7, 2.0, 0.82), Vector3(0, 1.0, 0))
+	# its condensing unit on top, behind the louvred grille: the coil you clean (Upkeep)
+	var grille := Node3D.new()
+	grille.name = "CoilGrille"
+	grille.position = Vector3(0.07, 1.87, -0.39)
+	fr.add_child(grille)
+	_job("coil", grille, Vector3(0.48, 0.1, 0.06), Vector3.ZERO)
+	# the controller's display on top of the door (the cabinet's temperature in red figures) and the dust on the coil
+	fridge_led = _led(fr.find_child("temp_display", true, false) as Node3D)
+	var cp := fr.find_child("coil", true, false) as Node3D
+	coil_dust = _dust(cp if cp != null else grille)
 	var th := _prop("thermometer", Vector3(-0.43, 1.45, 0.44), _mk_thermo)
-	_job("temp_fridge", th, Vector3(0.14, 0.14, 0.08), Vector3.ZERO, Vector3(0, 0.16, -0.05))
+	_job("temp_fridge", th, Vector3(0.14, 0.14, 0.08), Vector3.ZERO)
+	thermo_needle = th.find_child("temp_needle", true, false) as Node3D
 	if Stock.store_cap("freezer") > 0:
 		var fz := _prop("freezer", Vector3(1.25, 0, 1.0), _mk_freezer)
-		_job("temp_freezer", fz, Vector3(0.74, 0.88, 0.58), Vector3(0, 0.44, 0), Vector3(0, 1.05, 0))
+		_job("temp_freezer", fz, Vector3(0.74, 0.88, 0.58), Vector3(0, 0.44, 0))
+		freezer_led = _led(fz.find_child("temp_display", true, false) as Node3D)
 	# the dry store shelves
 	var dry := _prop("drystore", Vector3(0.42, 0, 1.045), _mk_dry)
-	_job("dry", dry, Vector3(0.95, 1.9, 0.47), Vector3(0, 0.95, 0), Vector3(0, 1.75, -0.24))
+	_job("dry", dry, Vector3(0.95, 1.9, 0.47), Vector3(0, 0.95, 0))
 	# cleaning: the kitchen's mop bucket in the back corner by the door, under the extinguisher; the spray for the front
 	# by the hatch
 	var mop := _prop("mop", MOP_AT, _mk_mop)
-	_job("clean_boh", mop, Vector3(0.58, 0.84, 0.34), Vector3(0, 0.42, 0), Vector3(0.12, 0.95, -0.1))
+	_job("clean_boh", mop, Vector3(0.58, 0.84, 0.34), Vector3(0, 0.42, 0))
 	var mp := mop.find_child("mop", true, false) as Node3D
 	if mp != null: mop_rest = {"node": mp, "parent": mp.get_parent(), "xform": mp.transform}
 	# the dirt on the floor (as dirty as the kitchen is), mopped up with the mop in a headset
@@ -1130,10 +1156,10 @@ func _back_of_house() -> void:
 	add_child(floor_dirt)
 	floor_dirt.sync(Hygiene.level("boh"), int(Game.s.day))
 	var spray := _prop("spray", Vector3(0.72, 0.92, -0.42), _mk_spray)
-	_job("clean_foh", spray, Vector3(0.14, 0.26, 0.14), Vector3(0, 0.12, 0), Vector3(0, 0.36, 0))
+	_job("clean_foh", spray, Vector3(0.14, 0.26, 0.14), Vector3(0, 0.12, 0))
 	# pest control: the carton of traps on the floor by the back door's hinge, where mice come in
 	var trap := _prop("trapbox", TRAPS_AT, _mk_trapbox)
-	_job("traps", trap, Vector3(0.28, 0.2, 0.13), Vector3(0, 0.09, 0), Vector3(0.05, 0.32, 0))
+	_job("traps", trap, Vector3(0.28, 0.2, 0.13), Vector3(0, 0.09, 0))
 	# pizza boxes: the folded ones on the shelf over the side counter, in two columns (as many as you have folded, one
 	# on another), the flat ones in their bundle on edge by the dry store (thicker the more you have)
 	var bx := _prop("boxes", BOXES_AT, _mk_boxshelf)
@@ -1144,22 +1170,24 @@ func _back_of_house() -> void:
 		if one != null and c0 != null and c1 != null: job_nodes.boxes_folded = _stack(one, [c0, c1], BOX_H, BOX_COL)
 	var bun := _prop("box_bundle", BUNDLE_AT, _mk_bundle)
 	job_nodes.boxes_flat = bun
-	_job("boxes", bx, Vector3(0.72, 0.66, 0.36), Vector3(0, 0.33, 0), Vector3(0, 0.72, 0.1))
+	_job("boxes", bx, Vector3(0.72, 0.66, 0.36), Vector3(0, 0.33, 0))
 	# the sink, with the dirty tubs in it
 	var sink := Node3D.new()
 	sink.position = Vector3(-1.32, 0.93, 0.0)
 	add_child(sink)
-	_job("wash", sink, Vector3(0.55, 0.3, 0.45), Vector3.ZERO, Vector3(0, 0.4, 0))
+	_job("wash", sink, Vector3(0.55, 0.3, 0.45), Vector3.ZERO)
 	# the prep tubs and what is left to prep
 	var tubs := Node3D.new()
 	tubs.position = Vector3(-1.38, 0.92, -0.68)
 	add_child(tubs)
-	_job("prep", tubs, Vector3(0.3, 0.3, 0.7), Vector3(0, 0.12, 0), Vector3(0, 0.42, 0))
+	_job("prep", tubs, Vector3(0.3, 0.3, 0.7), Vector3(0, 0.12, 0))
 	# the dough: the mixer (or bowl) and the proving trays
 	var mx := _prop("mixer" if int(Game.s.upg.mixer) > 0 else "bowl", Vector3(-1.325, 0.92, -0.93), _mk_mixer.bind(int(Game.s.upg.mixer) > 0))
-	_job("dough", mx, Vector3(0.36, 0.55, 0.36), Vector3(0, 0.25, 0), Vector3(0, 0.66, 0))
+	_job("dough", mx, Vector3(0.36, 0.55, 0.36), Vector3(0, 0.25, 0))
+	var fl := mx.find_child("fault_lamp", true, false) as Node3D
+	mixer_lamp = _lamp(fl, Color("ff2a1a")) if fl != null else null
 	var trays := _prop("dough_trays", TRAYS_AT, _mk_trays)
-	_job("dough_trays", trays, Vector3(0.3, 0.32, 0.4), Vector3(0, 0.16, 0), Vector3(0, 0.42, 0))
+	_job("dough_trays", trays, Vector3(0.3, 0.32, 0.4), Vector3(0, 0.16, 0))
 	# the box open on the bench: the balls ready to use are in it (six to a box)
 	var tray := _prop("dough_tray", TRAY_AT, _mk_tray)
 	job_nodes.dough_tray = tray
@@ -1174,7 +1202,7 @@ func _back_of_house() -> void:
 	var cb := _prop("clipboard", Vector3(-0.98, 1.55, -1.08), _mk_clipboard)
 	if dine:            # a restaurant is open above the counters: the clipboard hangs from the pass's header on strings
 		for x in [-0.08, 0.08]: _string(cb, Vector3(x, 0.15, -0.004), Vector3(x * 0.7, 0.42, -0.004))
-	_job("checklist", cb, Vector3(0.26, 0.34, 0.06), Vector3.ZERO, Vector3(0, 0.27, 0.05))
+	_job("checklist", cb, Vector3(0.26, 0.34, 0.06), Vector3.ZERO)
 	# the paperwork rack on the left wall, above the sink by the back door: one cell for each page you run the place with
 	var ph := _prop("pigeonholes", PAPERS_AT, _mk_pigeonholes)
 	ph.rotation_degrees.y = 90.0
@@ -1189,16 +1217,53 @@ func _back_of_house() -> void:
 	app_tablet = _prop("apptablet", TABLET_AT, _mk_apptablet)
 	app_tablet.rotation_degrees.y = -90.0
 	_tappable(app_tablet, Vector3(0.27, 0.2, 0.06), Vector3(0, 0, 0.02), {"kind": "tablet"})
-	tablet_text = _label("", Vector3(0, 0.0, 0.022), 30, Color("9ff0b0"), app_tablet, false, 0.0008)
+	tablet_text = _label("", Vector3(0, 0.0, 0.022), 30, Color("9ff0b0"), app_tablet, 0.0008)
 	tablet_text.width = 280
 	tablet_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var sign := _prop("sign", Vector3(0.58, 1.66, -1.06), _mk_sign)
-	sign_text = _label("", Vector3(0, 0.0, 0.04), 44, Color("f4c64f"), sign, false, 0.0016)
+	sign_text = _label("", Vector3(0, 0.0, 0.04), 44, Color("f4c64f"), sign, 0.0016)
 	# the clock above the pass: tap it to clock in (open up), to clock out early in service, and to clock out at night
 	var clk := _prop("timeclock", CLOCK_AT, _mk_clock)
-	_job("open", clk, Vector3(0.3, 0.3, 0.1), Vector3(0, 0, 0.04), Vector3(0.17, 0, 0.06))
-	job_labels.open.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT       # beside the clock, clear of the marker under it
+	_job("open", clk, Vector3(0.3, 0.3, 0.1), Vector3(0, 0, 0.04))
 	clock_hands = [clk.find_child("hand_h", true, false), clk.find_child("hand_m", true, false)]
+
+var fridge_led: Label3D                 # the fridge controller's display
+var freezer_led: Label3D                # the freezer's
+var thermo_needle: Node3D               # the needle of the dial thermometer on the fridge door
+var coil_dust: MeshInstance3D           # the dust on the fridge's condenser coil
+var mixer_lamp: MeshInstance3D          # the mixer's red fault lamp
+
+## a controller's display at the point `at` (its face toward -Z): red seven-segment-ish figures, dark when off
+func _led(at: Node3D) -> Label3D:
+	if at == null: return null
+	var l := _label("", Vector3(0, 0, -0.0005), 30, Color("ff3a2a"), at, 0.0007)
+	l.rotation_degrees.y = 180.0
+	l.double_sided = false
+	return l
+
+## the dust on a condenser coil's grille at `at` (facing -Z): fluff in the slots, thicker the longer since it was cleaned
+func _dust(at: Node3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.46, 0.075)
+	m.mesh = q
+	m.position = Vector3(0, 0, -0.003)
+	m.rotation_degrees.y = 180.0
+	var mt := StandardMaterial3D.new()
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var nz := NoiseTexture2D.new()
+	nz.width = 192
+	nz.height = 32
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.16
+	nz.noise = fn
+	mt.albedo_texture = nz
+	mt.albedo_color = Color(0.86, 0.83, 0.76, 0.0)
+	mt.roughness = 1.0
+	m.material_override = mt
+	m.visible = false
+	at.add_child(m)
+	return m
 
 func _mk_fridge(r: Node3D) -> void:
 	_box(Vector3(0.66, 1.86, 0.66), Vector3(0, 0.93, 0), Color("eef1f2"), r, 0.3, 0.2)
@@ -1585,11 +1650,12 @@ func _mk_sign(r: Node3D) -> void:
 func _ok_col(ok: bool, warn: bool = false) -> Color:
 	return Kit.BASIL if ok else (Kit.CHEESE if warn else Kit.TOMATO)
 
-## the labels over the jobs, and the props that show how things stand
+## how things stand, shown on the things themselves: the displays, needles and lamps on the kit, the boxes folded,
+## the balls in the tray, the crates of a delivery, the sign at the hatch
 func _sync_jobs() -> void:
 	var G := Game
 	var morning: bool = G.s.phase == "morning"
-	var L := job_labels
+	var blink: bool = int(time / 0.4) % 2 == 0
 	if floor_dirt != null: floor_dirt.sync(Hygiene.level("boh"), int(G.s.day))
 	if svc == null and (oven_display != null or oven_needle != null):
 		var on: Dictionary = G.s.get("oven_lit", {})
@@ -1598,121 +1664,73 @@ func _sync_jobs() -> void:
 		var okind: String = G.tier("oven").type
 		if Data.OVENS[okind].feeds: _sync_display(Oven.warm_dome(mins, float(G.s.get("oven_ash", 0.0))) if on_now else Oven.ROOM, true)
 		else: _sync_display(Oven.warm_deck(okind, mins) if on_now else -1.0)
+	_sync_oven_kit(blink)
 	if prep_screen != null: prep_screen.text = _prep_text(morning)
-	if L.has("temp_fridge"):
-		var logged := Checks.logged("fridge")
-		L.temp_fridge.text = "%.1f °C%s" % [Checks.temp_of("fridge"), "" if logged or svc != null else "\ntap to log it"]
-		L.temp_fridge.modulate = _ok_col(logged or svc != null)
-	if L.has("temp_freezer"):
-		var lz := Checks.logged("freezer")
-		L.temp_freezer.text = "Freezer %.0f °C%s" % [Checks.temp_of("freezer"), "" if lz or svc != null else " · log it"]
-		L.temp_freezer.modulate = _ok_col(lz or svc != null)
-	L.stores.text = "Fridge %d%% full" % (Stock.fill("fridge") * 100.0)
-	L.dry.text = "Dry store %d%% full" % (Stock.fill("dry") * 100.0)
-	L.clean_boh.text = "Kitchen %d%% clean" % Hygiene.level("boh")
-	L.clean_boh.modulate = _ok_col(Hygiene.level("boh") >= 80.0, Hygiene.level("boh") >= 55.0)
-	L.clean_foh.text = "%s %d%%" % ["Front" if dine else "Hatch", Hygiene.level("foh")]
-	L.clean_foh.modulate = _ok_col(Hygiene.level("foh") >= 80.0, Hygiene.level("foh") >= 55.0)
-	L.traps.text = "Traps %d/%d%s" % [Hygiene.laid(), Hygiene.traps_wanted(), (" · %d sprung" % Hygiene.sprung()) if Hygiene.sprung() > 0 else ""]
-	L.traps.modulate = _ok_col(Hygiene.laid() >= Hygiene.traps_wanted() and Hygiene.sprung() == 0, true)
-	L.boxes.text = "%d folded · %d flat" % [Stock.folded(), int(Stock.have("box"))]
-	L.boxes.modulate = _ok_col(Stock.folded() >= min(Stock.boxes_needed(), Stock.fold_cap()), Stock.have("box") >= 1)
+	# the fridge: its display reads the cabinet (blinking HI over 8 °C), the needle on the door the same; the coil's dust
+	var ft := Checks.temp_of("fridge")
+	if fridge_led != null: fridge_led.text = "HI" if ft > 8.0 and not blink else "%.1f" % ft
+	if thermo_needle != null: thermo_needle.rotation_degrees.z = 3.0 * (clampf(ft, -30.0, 50.0) + 30.0) - 120.0
+	if freezer_led != null: freezer_led.text = "%d" % roundi(Checks.temp_of("freezer"))
+	if coil_dust != null:
+		var dust := clampf((Upkeep.coil() - 0.15) / 0.85, 0.0, 1.0) if Upkeep.has("fridge") else 0.0
+		coil_dust.visible = dust > 0.0
+		(coil_dust.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.7 * dust
+	if mixer_lamp != null: mixer_lamp.visible = Upkeep.broken("mixer") and blink
 	if job_nodes.has("boxes_folded"):
 		var mm: MultiMesh = job_nodes.boxes_folded.multimesh
 		mm.visible_instance_count = mini(Stock.folded(), mm.instance_count)
 	if job_nodes.has("boxes_flat"):           # the bundle on edge: 3 mm a box, 100 mm at scale 1
 		job_nodes.boxes_flat.visible = Stock.have("box") >= 1
 		job_nodes.boxes_flat.scale.x = clampf(Stock.have("box") * BLANK_T / 0.1, 0.03, 2.2)
-	var dirty := Stock.dirty_tubs()
-	L.wash.text = ("%d dirty tubs" % dirty) if dirty > 0 else "Sink"
-	L.wash.modulate = _ok_col(dirty == 0, dirty < 6)
-	var mins := 0.0
-	for row in Day.prep_list(): mins += row.minutes
-	L.prep.text = ("Prep: %d min to do" % ceil(mins)) if mins > 0.5 else "Prep done"
-	L.prep.modulate = _ok_col(mins <= 0.5, true)
-	var plan := G.dough_plan()
-	var need := 0
-	for st in plan: need += int(plan[st])
 	var ready := 0
 	for st in G.menu_doughs(G.menu_now()): ready += Stock.dough_ready(st)
-	L.dough.text = ("Make dough: %d balls for tomorrow" % need) if need > 0 else "Dough"
-	L.dough.modulate = _ok_col(need <= 0, not morning)
-	L.dough_trays.text = "%d balls ready · %d proving" % [ready, max(0, Stock.dough_count() - ready)]
 	if job_nodes.has("dough_balls"):
 		var bm: MultiMesh = job_nodes.dough_balls.multimesh
 		bm.visible_instance_count = mini(ready, bm.instance_count)
-	L.crates.text = "%d deliver%s to put away" % [G.s.dock.size(), "y" if G.s.dock.size() == 1 else "ies"]
 	crates.visible = G.s.dock.size() > 0
-	var items := Checks.items("open" if morning else "close")
-	var done := items.filter(func(x): return x.done).size()
-	L.checklist.text = "%s checklist %d/%d" % ["Opening" if morning else "Closing", done, items.size()]
-	L.checklist.modulate = _ok_col(done == items.size(), true)
 	var closed_today: bool = G.s.hygiene.get("closed_day", -1) == G.s.day
-	var late: bool = morning and Day.now() > Day.open_time()
-	if svc != null: L.open.text = ""
-	elif closed_today and morning: L.open.text = "Closed today"
-	elif late: L.open.text = "Clock in · open now"
-	elif morning: L.open.text = "Clock in · %s %s" % ["service at" if Story.employed() else "open at", Data.hhmm(Day.open_time())]
-	else: L.open.text = "Clock out · %s" % ("go home" if Story.employed() else "lock up")
-	L.open.modulate = Kit.CHEESE
 	if sign_text != null:
 		if svc != null: sign_text.text = "OPEN"
 		elif closed_today or not morning: sign_text.text = "CLOSED" + ("\ntoday" if closed_today and morning else "")
 		else: sign_text.text = "OPEN AT\n%s" % Data.hhmm(max(Day.now(), Day.open_time()))
 		sign_text.modulate = Kit.BASIL if svc != null else Color("f4c64f")
-	if L.has("oven"):
-		var wood: bool = Data.OVENS[G.tier("oven").type].feeds
+
+## the oven's own kit: a deck oven's power lamp (on while it is switched on), its heat lamp and glowing elements (while
+## the elements are heating: below the set heat), a gas deck's flames; a wood oven's heap of ash
+func _sync_oven_kit(blink: bool) -> void:
+	var G := Game
+	var okind: String = G.tier("oven").type
+	var on := false
+	var t := Oven.ROOM
+	var set_t: float = float(Data.OVENS[okind].get("set", 330))
+	if svc != null:
+		on = svc.oven.on
+		t = svc.oven.deck_t
+		set_t = svc.oven.set_t()
+	elif G.s.phase == "morning":
 		var lt: Dictionary = G.s.get("oven_lit", {})
-		var lit_today: bool = int(lt.get("day", -1)) == G.s.day
-		if not wood:
-			var okind: String = G.tier("oven").type
-			if Story.role() == "pizzaiolo" or not morning or svc != null: L.oven.text = ""
-			elif lit_today:
-				var tt := Oven.warm_deck(okind, float(G.s.clock) - float(lt.at))
-				var hot: bool = tt >= float(Data.OVENS[okind].get("set", 330)) - 15.0
-				L.oven.text = "Oven %d °C%s" % [roundi(tt), " · ready" if hot else " · heating"]
-				L.oven.modulate = _ok_col(hot, true)
-			else:
-				L.oven.text = "Oven off · tap to switch it on"
-				L.oven.modulate = Kit.TOMATO
-		elif Story.role() == "pizzaiolo": L.oven.text = "%s lit the oven" % Story.BOSS if morning else ""
-		elif not morning: L.oven.text = ""
-		elif lit_today:
-			var dm := Oven.warm_dome(float(G.s.clock) - float(lt.at), float(G.s.get("oven_ash", 0.0)))
-			L.oven.text = "Oven about %d °C%s" % [dm, " · ready" if dm >= 430.0 else " · heating"]
-			L.oven.modulate = _ok_col(dm >= 430.0, true)
-		elif float(G.s.get("oven_ash", 0.0)) >= Oven.ASH_OK:
-			L.oven.text = "Ash in the oven (%.1f kg) · tap to rake it out" % G.s.oven_ash
-			L.oven.modulate = Kit.CHEESE
+		on = int(lt.get("day", -1)) == G.s.day or Story.role() == "pizzaiolo"
+		if on: t = Oven.warm_deck(okind, 150.0 if Story.role() == "pizzaiolo" else float(G.s.clock) - float(lt.get("at", G.s.clock)))
+	var heating: bool = on and t < set_t - 10.0
+	if oven_lamps.has("lamp_power"): oven_lamps.lamp_power.visible = on
+	if oven_lamps.has("lamp_heat"): oven_lamps.lamp_heat.visible = heating
+	if oven_elements != null:
+		var glow: float = 0.0 if not on else (1.0 if heating else (0.45 if blink else 0.3))
+		if glow <= 0.0: oven_elements.material_override = null
 		else:
-			L.oven.text = "Oven cold · tap to light it"
-			L.oven.modulate = Kit.TOMATO
-	if L.has("logs"): L.logs.text = "Logs (%d) · tap to feed" % int(Stock.have("wood")) if svc != null else "Logs (%d)" % int(Stock.have("wood"))
-	if L.has("pass"):
-		var on_pass: int = svc.tickets.filter(func(tk): return tk.state == "pass").size() if svc != null else 0
-		L.pass.text = ("Pass · tap to send it out" if svc != null and svc.board.size() > 0 else "Pass") + ((" · %d ready" % on_pass) if on_pass > 0 else "")
-		L.pass.modulate = Kit.CHEESE if svc != null and svc.board.size() > 0 else Color.WHITE
-	var here: Array = JOBS_AT.get(cur_view(), [])
-	for j in L:
-		if j in ["open", "pass", "bin", "sheeter", "logs", "flour", "peel", "turner", "wheel"]:
-			match j:
-				"open": L[j].visible = svc == null          # the clock's label; in service the clock just keeps time
-				"logs": L[j].visible = svc != null and cur_view() == "oven"
-				"pass": L[j].visible = svc != null and (svc.board.size() > 0 or svc.tickets.any(func(tk): return tk.state == "pass"))
-				"bin": L[j].visible = svc != null and cur_view() in ["bench", "board"] and (svc.bench != null or svc.board.size() > 0)
-				"sheeter": L[j].visible = svc != null and cur_view() == "bench" and svc.bench != null
-				"peel": L[j].visible = svc != null and peel_stand != null and peel_stand.visible and cur_view() in ["bench", "oven", "board"]
-				"turner": L[j].visible = svc != null and turner_stand != null and turner_stand.visible and cur_view() == "oven"
-				"wheel": L[j].visible = svc != null and wheel_rest != null and wheel_rest.visible and cur_view() == "board" and svc.board.size() > 0
-				"flour":
-					L[j].visible = svc != null and cur_view() == "bench" and svc.bench != null and svc.bench.stage == "shape" and svc.bench.base.method == "hand"
-					L[j].modulate = Kit.CHEESE if L[j].visible and svc.bench.base.sticky() else Color.WHITE
-			continue
-		if j == "oven":
-			L[j].visible = svc == null and cur_view() == "oven" and L[j].text != ""
-			continue
-		if svc != null: L[j].visible = j == "crates" and G.s.dock.size() > 0       # during service only a delivery needs you
-		else: L[j].visible = here.has(j) and (j != "crates" or G.s.dock.size() > 0)
+			var em := oven_elements.material_override as StandardMaterial3D
+			if em == null:
+				em = StandardMaterial3D.new()
+				em.albedo_color = Color("3a1a10")
+				em.emission_enabled = true
+				em.emission = Color("ff4a12")
+				oven_elements.material_override = em
+			em.emission_energy_multiplier = 1.6 * glow
+	if oven_flames != null: oven_flames.visible = on
+	if ash_heap != null:
+		var ash: float = svc.oven.ash if svc != null else float(G.s.get("oven_ash", 0.0))
+		ash_heap.visible = ash > 0.02
+		ash_heap.scale = Vector3.ONE * clampf(sqrt(ash / Oven.ASH_OK), 0.35, 1.6)
 
 func _camera() -> void:
 	head = Node3D.new()
@@ -1922,23 +1940,11 @@ func _sync_people(dt: float) -> void:
 		var at_table: bool = tb != null and p.pos.distance_to(tb.pos) < 6
 		var kind: String = acts.get(p.id, "")
 		_party(e, p, tb, _to3d(tb.pos if at_table else p.pos), kind, dt)
-		var lbl: Label3D = e.lbl
-		if kind != "":
-			var b: Array = FrontScene.BUBBLE[kind]
-			var frac: float = clamp(p.pat / max(1.0, p.max), 0.0, 1.0)
-			lbl.text = b[0]
-			lbl.modulate = Color(b[1]).lerp(Color("e2553c"), 1.0 - frac) if frac < 0.5 else Color(b[1])
-			lbl.visible = true
-		else:
-			lbl.visible = p.state in ["wait", "queue", "door"]
-			lbl.text = "..." if p.state == "wait" else ""
-			lbl.modulate = Color(1, 1, 1, 0.7)
 	# gone from the service (out of the door, or the rider with the bags): they walk on out of the room, then are gone
 	var out := _to3d(svc.L.spawn)
 	for id in people.keys():
 		if seen.has(id): continue
 		var e: Dictionary = people[id]
-		e.lbl.visible = false
 		e.gone = float(e.get("gone", 0.0)) + dt
 		_party(e, e.p, null, out, "", dt)
 		var there: bool = e.figs.all(func(f): return f.global_position.distance_to(out) < 0.6)
@@ -1969,7 +1975,7 @@ func _person(p: Dictionary) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _to3d(p.pos)
-	var e := {"root": root, "figs": [], "who": [], "lbl": null, "speed": 0.0, "hold": 0.0, "p": p}
+	var e := {"root": root, "figs": [], "who": [], "speed": 0.0, "hold": 0.0, "p": p}
 	var app: bool = p.get("app", false)
 	var looks := []
 	for i in int(p.n) if not app else 1: looks.append((int(p.look) + i) % 6)
@@ -1988,8 +1994,6 @@ func _person(p: Dictionary) -> Dictionary:
 		e.figs.append(fig)
 		e.who.append(m)
 	_tappable(root, Vector3(0.6 + 0.4 * (e.figs.size() - 1), 2.05, 0.6), Vector3(0, 1.02, 0), {"kind": "party", "id": p.id})
-	e.lbl = _label("", Vector3(0, 2.3, 0), 64, Color.WHITE, root, true, 0.004)          # above the hair (the tallest is about 2.05 m)
-	if p.has("reg") or app: _label(p.get("reg", Data.APP.name), Vector3(0, 2.16, 0), 40, Color("f4c64f") if not app else Color("4fc7a8"), root, true, 0.003)
 	return e
 
 # ---------- people moving ----------
@@ -2238,8 +2242,15 @@ func _sync_tables() -> void:
 		var tb: Dictionary = e.tb
 		e.plates.visible = tb.party != null and tb.party.state in ["eat", "bill"]
 		e.dirt.visible = tb.dirty
-		# a table's name only when it needs you: dirty, or free while people wait at the door to be seated
-		e.lbl.visible = tb.dirty or (svc != null and tb.party == null and svc.door.size() > 0)
+
+## a strip of masking tape at `at` (facing +Z) with `text` on it in black marker, no wider than `w`
+func _tape(text: String, at: Vector3, w: float, parent: Node3D) -> void:
+	var t := text.left(14)
+	var px: float = minf(0.00062, (w * 0.86) / (maxf(4.0, t.length()) * 30.0 * 0.56))
+	var tw: float = minf(w * 0.92, t.length() * 30.0 * 0.56 * px + 0.012)
+	_box(Vector3(tw, 0.026, 0.0006), at, Color("e9dfc0"), parent)
+	var l := _label(t, at + Vector3(0, 0, 0.0006), 30, Color("1c1c1c"), parent, px)
+	l.double_sided = false
 
 func _sync_pans() -> void:
 	var r := Stock.rail()
@@ -2262,18 +2273,12 @@ func _sync_pans() -> void:
 			var food := _pan_food(root, id, pw)
 			var ring := _box(Vector3(pw * 0.96, 0.005, 0.22), Vector3(0, 0.035, 0), Color(0.96, 0.78, 0.31), root)
 			var nm: String = "" if id == "" else Data.ING[id].name
-			# on a long rail every other name sits a step further forward, so each can be two pans wide
-			var wide := 2.0 if per > 8 else 1.0
-			var step := 0.06 if wide > 1.0 and col % 2 == 1 else 0.0
-			var lb := _label(nm.left(14), Vector3(0, 0.05 - step * 0.4, 0.13 + step), 26, Color.WHITE, root, false, min(0.0011, pw * wide * 0.92 / (14.0 * 26.0 * 0.55)))
-			lb.rotation_degrees.x = -55
-			lb.outline_size = 6
-			lb.no_depth_test = true                 # (shown only at the counter: never hidden behind the bin)
+			# its name in marker pen on a strip of masking tape stuck on the rail's front wall under it (the wall's face
+			# at z -0.87, y 0.92 to 1.0); a second row's tape goes under the first row's
+			if nm != "": _tape(nm, Vector3(0, -0.012 - row * 0.034 - row * 0.07, 0.131 + row * 0.05), pw, root)
 			_tappable(root, Vector3(pw * 0.95, 0.12, 0.24), Vector3.ZERO, {"kind": "pan", "i": i})
-			pan_nodes.append({"root": root, "fill": food.bed, "top": food.top, "ring": ring, "i": i, "lbl": lb})
-	var at_bench := cur_view() == "bench"
+			pan_nodes.append({"root": root, "fill": food.bed, "top": food.top, "ring": ring, "i": i})
 	for e in pan_nodes:
-		e.lbl.visible = at_bench                        # the pans' names only at the counter, where you pick from them
 		var pan: Dictionary = r[e.i]
 		var frac: float = 0.0 if pan.ing == "" else clamp(pan.q / max(1.0, Stock.pan_cap(pan.ing)), 0.0, 1.0)
 		e.fill.scale.y = max(0.02, frac)
@@ -2361,11 +2366,6 @@ func _mk_mouse(r: Node3D) -> void:
 	_box(Vector3(0.1, 0.05, 0.05), Vector3(0, 0.025, 0), Color("6d6a66"), r)
 
 func _sync_ladles() -> void:
-	# the sizes only matter while there is a pizza to sauce; then they are a constant size on screen, so they are never
-	# huge when the rail is right beside you (at the board) and never in the way otherwise
-	var want := svc != null and svc.bench != null
-	for l in ladle_lbls:
-		if is_instance_valid(l): l.visible = want
 	var sizes := Data.LADLES.filter(func(oz): return Game.ladles(oz) > 0)
 	var held: int = svc.ladle_oz if svc != null else 0
 	var in_hand := 0                                  # a ladle in your real hand: its hook is empty
@@ -2375,17 +2375,14 @@ func _sync_ladles() -> void:
 	if sig == ladle_sig: return
 	ladle_sig = sig
 	for c in ladle_root.get_children(): c.queue_free()
-	ladle_lbls = []
 	for i in sizes.size():
 		var oz: int = sizes[i]
-		var on: bool = oz == held
 		var root := _prop("ladle.%d" % oz, Vector3(LADLE_X.get(oz, 0.86 + i * 0.08), 1.3, -1.02), _mk_ladle.bind(oz), ladle_root)
 		root.visible = oz != in_hand
-		var ll := _label("%d oz" % oz, Vector3(0, 0.05, 0.01), 26, Color("f4c64f") if on else Color.WHITE, root, false, 0.0009)
-		ll.fixed_size = true
-		ll.outline_size = 6
-		ll.visible = want
-		ladle_lbls.append(ll)
+		# its size stamped on the grip, reading down it (the grip's face is at z 0.017, from y -0.035 to -0.105)
+		var ll := _label("%d oz" % oz, Vector3(0, -0.07, 0.0175), 24, Color(1, 1, 1, 0.9), root, 0.00042)
+		ll.rotation_degrees.z = -90.0
+		ll.double_sided = false
 		_tappable(root, Vector3(0.1, 0.36, 0.1), Vector3(0, -0.16, 0), {"kind": "ladle", "oz": oz})
 
 func _sync_tickets() -> void:
@@ -2410,7 +2407,7 @@ func _sync_tickets() -> void:
 			var lines := "#%d %s\n%s\n%s" % [tk.id, tk.rec.name, ti.where, ti.kind]
 			if ti.note != "": lines += "\n" + ti.note.to_upper()
 			lines += "\n" + (why if why != "" else ti.status)
-			var l := _label(lines, Vector3(-0.088, 0.09, 0.003), 30, Color("1b2a1f"), root, false, 0.00085)
+			var l := _label(lines, Vector3(-0.088, 0.09, 0.003), 30, Color("1b2a1f"), root, 0.00085)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2443,18 +2440,6 @@ func _sync_misc(_dt: float) -> void:
 	elif mouse_node != null:
 		mouse_node.queue_free()
 		mouse_node = null
-	# floating words over customers: "4.5 stars  +$12.00"
-	while float_labels.size() < svc.floats.size():
-		float_labels.append(_label("", Vector3.ZERO, 48, Color.WHITE, null, true, 0.004))
-	for i in float_labels.size():
-		var l: Label3D = float_labels[i]
-		if i < svc.floats.size():
-			var f: Dictionary = svc.floats[i]
-			l.visible = true
-			l.text = f.text
-			l.modulate = f.col
-			l.position = _to3d(f.pos) + Vector3(0, 2.1 + (1.8 - float(f.t)) * 0.3, 0)
-		else: l.visible = false
 
 # ---------- the training-day marker ----------
 ## point at something (or null for nothing)
@@ -2521,12 +2506,14 @@ func _sync_hands(dt: float) -> void:
 		var want := "open"
 		if tool != "" and i == th: want = "grip" if Data.ING[tool].kind == "sauce" else "pinch"
 		elif i == 0 and grip_at != null: want = "grip"
+		elif i == 1 and ir_gun != null and ir_gun.visible: want = "grip"      # (the infrared thermometer in your fist)
 		_pose(hands[i], want)
 	for i in hands.size():
 		var h: Dictionary = hands[i]
 		var goal: Vector3 = h.rest
 		if h.target != null: goal = cam.to_local(h.target) + Vector3(0.02 * (1 if i == 0 else -1), 0.02, 0.05)
 		if i == 0 and grip_at != null: goal = cam.to_local(grip_at) + Vector3(0.0, 0.035, 0.07)      # round the peel's handle
+		if i == 1 and ir_gun != null and ir_gun.visible: goal = h.rest + Vector3(0.05, 0.06, 0.0)   # up into view, pointing it
 		h.node.position = h.node.position.lerp(goal, 1.0 - exp(-dt * 14.0))
 
 func _pose(h: Dictionary, want: String) -> void:
@@ -3405,8 +3392,6 @@ func _make_peel_stand() -> void:
 	if peel_stand != null or svc == null: return
 	peel_stand = _stand("peel", Vector3(peel_x, 0.0, -0.2))          # (leaning on the front of the oven, or its landing)
 	if Equip.has("turner"): turner_stand = _stand("turner", Vector3(peel_x, 0.0, 0.66))
-	job_labels.peel = _small_label("Peel", Vector3(-0.06, 0.1, 0), peel_stand)
-	if turner_stand != null: job_labels.turner = _small_label("Turning peel", Vector3(-0.06, 0.1, 0), turner_stand)
 
 ## a peel leaning on the front of the oven beside the mouth: its blade on the floor, its handle up at your hand (the
 ## stand's origin is the end of the handle, where you take hold)
@@ -3420,8 +3405,6 @@ func _make_wheel_rest() -> void:
 	wh.rotation_degrees.x = 90.0                        # on its side, the handle toward you, clear of the board
 	wheel_rest.add_child(wh)
 	_tappable(wheel_rest, Vector3(0.14, 0.06, 0.08), Vector3(-0.13, 0.0, 0.09), {"kind": "wheel"})
-	job_labels.wheel = _small_label("Pizza wheel", Vector3(-0.06, 0.08, 0), wheel_rest)
-	job_labels.wheel.no_depth_test = true
 
 func _stand(kind: String, at: Vector3) -> Node3D:
 	var pl := _peel_node(kind)
