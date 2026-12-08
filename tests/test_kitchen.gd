@@ -77,6 +77,24 @@ func run() -> void:
 	check(fw.env.tonemap_mode != Environment.TONE_MAPPER_LINEAR, "a filmic tonemap", fw.env.tonemap_mode)
 	check(not fw.env.adjustment_enabled or fw.env.adjustment_saturation <= 1.0, "colours as they are", fw.env.adjustment_saturation)
 
+	# the topping rail holds food: sauce as a glossy bed, everything else heaped in pieces of its shape
+	var heaped := 0
+	var pieces := 0
+	var wet := 0
+	for e in fw.pan_nodes:
+		var id: String = S.rail()[e.i].ing
+		if id == "": continue
+		if e.top != null and e.top.visible:
+			heaped += 1
+			pieces += e.top.multimesh.instance_count
+		elif e.fill.visible and D.ING[id].cat == "sauce": wet += 1
+	check(heaped >= 3 and pieces >= 60, "the rail's pans hold their toppings in pieces", [heaped, pieces])
+	check(wet >= 1, "and the sauce as a glossy bed", wet)
+	fw.goto("bench")
+	await wait(1.2)
+	await look_at_point(Vector3(0.0, 0.99, -1.0), 55.0)
+	await shot("rail")
+
 	for st in ["front", "bench", "board", "oven", "prep", "stores"]:
 		fw.goto(st)
 		await wait(1.2)

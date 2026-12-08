@@ -166,8 +166,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] A real-size wood oven (Ardente) built into the wall: a round deck 1.2 m across at 1.05 m, the mouth 520 mm,
       the vault behind the wall, a log store in its base, a marble landing; the oven's deck map laid on it, so five
       30 cm pizzas fit round the fire as in a real one
-- [ ] The rest of the kitchen remodelled life-size to the reference sheet (the deck ovens, the remaining props,
-      the topping rail's food), baked lighting for the Quest
+- [x] Real food in the topping rail: sauces a glossy surface, grated cheese shredded, everything else heaped in
+      the pieces it has on a pizza (basil leaves, pepperoni slices, mushroom caps), sinking as the pan empties
+- [ ] The rest of the kitchen remodelled life-size to the reference sheet (the deck ovens at their real size with
+      30 cm pizzas, the remaining props), baked lighting for the Quest
 - [ ] The people remodelled in higher definition (on the same skeleton, so the moves carry over)
 - [x] The morning and evening in the same 3D kitchen: every job a prop you tap (deliveries, prep, wash-up, counter,
       dough, cleaning, traps, boxes, temperatures, stores, checklist, open / lock up); management on a phone

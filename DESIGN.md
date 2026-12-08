@@ -322,7 +322,7 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   wherever." So the pizza has no stages. An empty hand shapes (two empty hands stretch), a held topping goes on where
   the holding hand goes, turning to the oven carries the pizza on the peel, and the pass, bin, sheeter and log stack are
   objects in the room. Keep it that way: no buttons for steps.
-- **Tappable 3D objects**: the pass, the bin, the dough sheeter and the logs beside a wood oven; the gastro pans on the rail (fill level, the topping in your hand highlighted), the portion
+- **Tappable 3D objects**: the pass, the bin, the dough sheeter and the logs beside a wood oven; the gastro pans on the rail (their food: a sauce's glossy surface, grated cheese shredded, other toppings heaped in the pieces they have on a pizza, `Pizza3D.piece_mesh`, one MultiMesh a pan; the fill level; the topping in your hand highlighted), the portion
   ladles on their rack, the paper tickets on the ticket rail (with a patience strip), customers with their markers,
   tables, delivery-app riders and the delivery crates by the back door. Each is a StaticBody3D with an `act` meta;
   keep that when you swap in a model.

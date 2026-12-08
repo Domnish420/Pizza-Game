@@ -33,7 +33,6 @@ var _since := 1.0
 var _mi: MeshInstance3D
 var _mat: ShaderMaterial
 var _tops: Node3D
-var _shape_mesh := {}
 var _top_mat: StandardMaterial3D
 var _pan: Node3D
 var _steam: CPUParticles3D
@@ -321,8 +320,19 @@ func _height(p: Vector2, h0: float, melted: bool) -> float:
 	var ca := _amt(pz.cheese_amt, p) if pz.cheese != "" else 0.0
 	return h + min(sa, 2.0) * 0.55 + min(ca, 2.0) * (0.75 if melted else 1.3)
 
-func _mesh_for(shape: String) -> Mesh:
-	if _shape_mesh.has(shape): return _shape_mesh[shape]
+## a topping piece's mesh by its shape, in the pizza's units (its colour from the instance), shared by every pizza
+## and the rail's pans ("shred" is grated or torn cheese, in the pans)
+static var _pieces := {}
+static var _piece_mat: StandardMaterial3D
+
+static func piece_mesh(shape: String) -> Mesh:
+	if _pieces.has(shape): return _pieces[shape]
+	if _piece_mat == null:
+		_piece_mat = StandardMaterial3D.new()
+		_piece_mat.vertex_color_use_as_albedo = true
+		_piece_mat.vertex_color_is_srgb = true
+		_piece_mat.roughness = 0.68
+		_piece_mat.metallic_specular = 0.3
 	var m: Mesh
 	match shape:
 		"disc":
@@ -330,9 +340,9 @@ func _mesh_for(shape: String) -> Mesh:
 			c.top_radius = 9.0; c.bottom_radius = 9.0; c.height = 1.8; c.radial_segments = 14; c.rings = 1
 			m = c
 		"leaf", "blob", "grain":
-			var s := SphereMesh.new()
-			s.radius = 1.0; s.height = 2.0; s.radial_segments = 10; s.rings = 6
-			m = s
+			var sp := SphereMesh.new()
+			sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 10; sp.rings = 6
+			m = sp
 		"cap":
 			var c := CylinderMesh.new()
 			c.top_radius = 1.0; c.bottom_radius = 1.0; c.height = 1.0; c.radial_segments = 12; c.rings = 1
@@ -351,13 +361,36 @@ func _mesh_for(shape: String) -> Mesh:
 			var pr := PrismMesh.new()
 			pr.size = Vector3(14, 12, 2.2)
 			m = pr
+		"shred":
+			var bx := BoxMesh.new()
+			bx.size = Vector3(9, 1.3, 1.8)
+			m = bx
 		_:
 			var bx := BoxMesh.new()
 			bx.size = Vector3(20, 1.2, 6)
 			m = bx
-	m.surface_set_material(0, _top_mat)
-	_shape_mesh[shape] = m
+	m.surface_set_material(0, _piece_mat)
+	_pieces[shape] = m
 	return m
+
+## where a topping piece's mesh goes, at p (the pizza's units) on a surface at height y, turned by a: one transform,
+## or three for a pinch of grains; `cup` lifts a disc's edge (pepperoni cupping in the oven)
+static func piece_at(shape: String, p: Vector2, y: float, a: float, cup := 1.0) -> Array:
+	var rot := Basis(Vector3.UP, -a)
+	match shape:
+		"leaf": return [Transform3D(rot * Basis.from_scale(Vector3(10, 1.1, 5)), Vector3(p.x, y + 0.8, p.y))]
+		"blob": return [Transform3D(rot * Basis.from_scale(Vector3(6, 3.2, 5.5)), Vector3(p.x, y + 1.6, p.y))]
+		"cap": return [Transform3D(rot * Basis.from_scale(Vector3(8, 1.6, 6)), Vector3(p.x, y + 0.8, p.y))]
+		"grain":
+			var out := []
+			for o in [Vector2(-3, -1), Vector2(3, 0), Vector2(0, 3)]:
+				var q: Vector2 = p + o.rotated(a)
+				out.append(Transform3D(Basis.from_scale(Vector3(2.3, 1.6, 2.3)), Vector3(q.x, y + 1.0, q.y)))
+			return out
+		"tri": return [Transform3D(rot * Basis(Vector3.RIGHT, -PI / 2.0), Vector3(p.x, y + 1.1, p.y))]
+		"disc": return [Transform3D(rot * Basis.from_scale(Vector3(1, cup, 1)), Vector3(p.x, y + 0.9, p.y))]
+		"shred": return [Transform3D(rot, Vector3(p.x, y + 0.7, p.y))]
+	return [Transform3D(rot, Vector3(p.x, y + 0.9, p.y))]
 
 ## each topping piece where it was put: a MultiMesh per shape
 func _build_toppings(h0: float, baked: bool, mid_b: float, melted: bool) -> void:
@@ -376,25 +409,13 @@ func _build_toppings(h0: float, baked: bool, mid_b: float, melted: bool) -> void
 			var y := _height(p, h0, melted)
 			var col := Color(Data.ING[tp.t].col)
 			if baked and not tp.get("after", false): col = col.darkened(0.22 * clamp(mid_b, 0.0, 1.2))
-			var rot := Basis(Vector3.UP, -float(tp.a))
-			match shape:
-				"leaf": pieces.append([Transform3D(rot * Basis.from_scale(Vector3(10, 1.1, 5)), Vector3(p.x, y + 0.8, p.y)), col])
-				"blob": pieces.append([Transform3D(rot * Basis.from_scale(Vector3(6, 3.2, 5.5)), Vector3(p.x, y + 1.6, p.y)), col])
-				"cap": pieces.append([Transform3D(rot * Basis.from_scale(Vector3(8, 1.6, 6)), Vector3(p.x, y + 0.8, p.y)), col])
-				"grain":
-					for o in [Vector2(-3, -1), Vector2(3, 0), Vector2(0, 3)]:
-						var q: Vector2 = p + o.rotated(float(tp.a))
-						pieces.append([Transform3D(Basis.from_scale(Vector3(2.3, 1.6, 2.3)), Vector3(q.x, y + 1.0, q.y)), col])
-				"tri": pieces.append([Transform3D(rot * Basis(Vector3.RIGHT, -PI / 2.0), Vector3(p.x, y + 1.1, p.y)), col])
-				"disc":
-					# pepperoni and friends cup a little in the oven
-					var cup: float = 1.0 + (0.25 * clamp(mid_b, 0.0, 1.0) if baked else 0.0)
-					pieces.append([Transform3D(rot * Basis.from_scale(Vector3(1, cup, 1)), Vector3(p.x, y + 0.9, p.y)), col])
-				_: pieces.append([Transform3D(rot, Vector3(p.x, y + 0.9, p.y)), col])
+			# (pepperoni and friends cup a little in the oven)
+			var cup: float = 1.0 + (0.25 * clamp(mid_b, 0.0, 1.0) if baked and shape == "disc" else 0.0)
+			for t in piece_at(shape, p, y, float(tp.a), cup): pieces.append([t, col])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = _mesh_for(shape)
+		mm.mesh = piece_mesh(shape)
 		mm.instance_count = pieces.size()
 		for i in pieces.size():
 			mm.set_instance_transform(i, pieces[i][0])

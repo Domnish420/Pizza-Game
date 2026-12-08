@@ -2078,7 +2078,7 @@ func _sync_pans() -> void:
 			var id: String = r[i].ing
 			var root := _prop("pan", pos, _mk_pan.bind(pw))
 			if Art.has_model("fp.pan"): root.get_child(0).scale.x = pw * 0.96 / 0.1
-			var fill := _box(Vector3(pw * 0.84, 0.05, 0.17), Vector3(0, 0.0, 0), Color(Data.ING[id].col) if id != "" else Color("777777"), root)
+			var food := _pan_food(root, id, pw)
 			var ring := _box(Vector3(pw * 0.96, 0.005, 0.22), Vector3(0, 0.035, 0), Color(0.96, 0.78, 0.31), root)
 			var nm: String = "" if id == "" else Data.ING[id].name
 			# on a long rail every other name sits a step further forward, so each can be two pans wide
@@ -2089,7 +2089,7 @@ func _sync_pans() -> void:
 			lb.outline_size = 6
 			lb.no_depth_test = true                 # (shown only at the counter: never hidden behind the bin)
 			_tappable(root, Vector3(pw * 0.95, 0.12, 0.24), Vector3.ZERO, {"kind": "pan", "i": i})
-			pan_nodes.append({"root": root, "fill": fill, "ring": ring, "i": i, "lbl": lb})
+			pan_nodes.append({"root": root, "fill": food.bed, "top": food.top, "ring": ring, "i": i, "lbl": lb})
 	var at_bench := cur_view() == "bench"
 	for e in pan_nodes:
 		e.lbl.visible = at_bench                        # the pans' names only at the counter, where you pick from them
@@ -2098,7 +2098,54 @@ func _sync_pans() -> void:
 		e.fill.scale.y = max(0.02, frac)
 		e.fill.position.y = -0.025 + 0.025 * frac
 		e.fill.visible = frac > 0.0
+		if e.top != null:
+			e.top.position.y = -0.025 + 0.05 * frac       # (on the bed, as high as the pan is full)
+			e.top.visible = frac > 0.0
 		e.ring.visible = pan.ing != "" and svc != null and svc.tool == pan.ing
+
+## what is in a pan, as it looks: a sauce's glossy surface; anything else heaped in pieces (the shapes its toppings
+## have on a pizza: Pizza3D.piece_mesh) over a bed of the same, all of it sinking as the pan empties
+const PIECE_AREA := {"disc": 250.0, "square": 130.0, "strip": 120.0, "leaf": 160.0, "blob": 100.0, "cap": 150.0, "arc": 180.0,
+	"ring": 200.0, "dot": 30.0, "tri": 84.0, "grain": 40.0, "shred": 25.0}
+func _pan_food(root: Node3D, id: String, pw: float) -> Dictionary:
+	var w: float = pw * 0.84
+	if id == "": return {"bed": _box(Vector3(w, 0.05, 0.17), Vector3.ZERO, Color("777777"), root), "top": null}
+	var it: Dictionary = Data.ING[id]
+	var col := Color(it.col)
+	var wet: bool = it.cat == "sauce"
+	var bed := _box(Vector3(w, 0.05, 0.17), Vector3.ZERO, col if wet else col.darkened(0.18), root, 0.18 if wet else 0.85)
+	if wet: return {"bed": bed, "top": null}
+	var shape: String = it.shape if float(it.piece) > 0.0 else "shred"      # (no pieces: grated or torn, like the mozzarella)
+	var u: float = 0.6 / 320.0                       # the pizza's units (Pizza3D.unit)
+	var hw: float = (w / 2.0 - 0.01) / u
+	var hd: float = 0.075 / u
+	var n: int = clampi(int(4.0 * hw * hd / PIECE_AREA.get(shape, 120.0) * 1.7), 12, 400)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var xf := []
+	for k in n:
+		var p := Vector2(rng.randf_range(-hw, hw), rng.randf_range(-hd, hd))
+		var c: Color = col.darkened(rng.randf() * 0.14).lightened(rng.randf() * 0.06)
+		var axis := Vector3(rng.randf() - 0.5, 0.0, rng.randf() - 0.5).normalized()
+		var tilt := Basis(axis, rng.randf_range(0.0, 0.55))
+		for t in Pizza3D.piece_at(shape, p, rng.randf_range(-3.0, 0.5), rng.randf() * TAU):
+			t.basis = tilt * t.basis
+			xf.append([t, c])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = Pizza3D.piece_mesh(shape)
+	mm.instance_count = xf.size()
+	for k in xf.size():
+		mm.set_instance_transform(k, xf[k][0])
+		mm.set_instance_color(k, xf[k][1])
+	var top := MultiMeshInstance3D.new()
+	top.name = "Food"
+	top.multimesh = mm
+	top.scale = Vector3.ONE * u
+	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(top)
+	return {"bed": bed, "top": top}
 
 ## an open gastronorm pan: a base and four walls, so you can see how full it is
 func _mk_pan(r: Node3D, pw: float) -> void:
