@@ -40,6 +40,7 @@ var kind := "electric"
 var def: Dictionary
 var slots := 2
 var bake_time := 22.0
+var tempo := 1.0           # how many times longer everything in here takes than the bake and fire times below (Day.slow())
 var pos := []              # centre of each deck spot
 var prad := 40.0           # the radius a pizza is drawn at (a wood oven's: its real 15 cm, WOOD_SLOTS)
 var area := Rect2()        # the part of the chamber pizzas sit in
@@ -144,8 +145,10 @@ func add_log(grade: float) -> void:
 	fire = power()
 
 ## move everything on by dt seconds. speed scales bake time (below 1 = faster). Returns staff pizzas that are done.
+## The times in here (bake seconds, logs, coals, the dome and the deck) are the test pace's: `tempo` stretches them.
 func step(dt: float, speed: float) -> Array:
 	var done := []
+	dt /= tempo
 	if def.feeds: _burn(dt)
 	for o in items.duplicate():
 		var t: float = bake_time * speed * o.mult

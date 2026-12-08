@@ -8,14 +8,97 @@ extends Node
 ##   kitchen porter puts deliveries away, cleans the kitchen and resets the traps at close
 ##   servers        clean the front of house at close
 ## Service runs from the venue's opening to closing time (see ServiceScreen).
+##
+## The pace (Settings) sets how long a service lasts and how fast the kitchen works:
+##   real   the oven, the fire, the staff's hands and how long people wait all run in real time; the clock is
+##          squeezed so a day's trading lasts 30 minutes (the van) to 45 (the big rooms)
+##   fast   all of it twice as fast: 15 to 22 minutes
+##   shift  (secret: tap Pace five times) the clock runs 1:1 too, an eight-hour shift up to closing time, as
+##          busy a minute as the real pace
+##   test   the quick pace the bots play at (five-minute days; everything in the kitchen 7.5 times as fast)
+## The kitchen's timings in the code (bake seconds in upgrades.json, the fire, staff and patience) are written for
+## the test pace; `slow()` is how many times longer each takes at this one.
 
 const START := 7 * 60
+const PACES := {
+	"real": {"name": "Real", "slow": 7.5, "mins": [30.0, 45.0]},
+	"fast": {"name": "Fast", "slow": 3.75, "mins": [15.0, 22.5]},
+	"shift": {"name": "Full shift", "slow": 7.5, "hours": 8.0},
+	"test": {"name": "Test", "slow": 1.0, "mins": [5.0, 5.0]},
+}
+var pace_override := ""          # the bots set "test"
+
+func pace_id() -> String:
+	if pace_override != "": return pace_override
+	var p := String(Game.s.get("pace", "real"))
+	return p if PACES.has(p) else "real"
+
+func pace() -> Dictionary:
+	return PACES[pace_id()]
+
+## how many times longer the kitchen's work takes than at the test pace (bakes, the fire, staff, patience)
+func slow() -> float:
+	return float(pace().slow)
+
+## real seconds of trading at 1x
+func trading_secs() -> float:
+	var p := pace()
+	if p.has("hours"): return (close_time() - open_time()) * 60.0
+	return lerp(float(p.mins[0]), float(p.mins[1]), clamp((float(Game.venue().size) - 1.0) / 3.5, 0.0, 1.0)) * 60.0
+
+## the settings button
+func pace_name() -> String:
+	return "Pace: " + String(pace().name)
+
+## a line under it: what the pace means at the venue you have
+func pace_note() -> String:
+	var mins := int(round(trading_secs() / 60.0))
+	match pace_id():
+		"fast": return "Everything twice as fast: about %d minutes a day." % mins
+		"shift": return "The full shift: eight hours on a real clock, up to closing time."
+		"test": return "The test pace."
+	return "Cooking in real time: about %d minutes a day." % mins
+
+## an oven's bake (seconds at the test pace) in words at this pace: "About 2¾ minutes a pizza"
+func bake_words(test_secs: float) -> String:
+	var secs := test_secs * slow()
+	if secs < 100.0: return "About %d seconds a pizza at this pace." % int(round(secs / 5.0) * 5)
+	var q := int(round(secs / 15.0))          # quarter minutes
+	return "About %d%s minutes a pizza at this pace." % [q / 4, ["", "¼", "½", "¾"][q % 4]]
+
+var _taps := []
+## the pace button tapped: Real, Fast (and the full shift, once found). Five quick taps find the full shift:
+## returns true then.
+func tap_pace() -> bool:
+	var now := Time.get_ticks_msec()
+	_taps = _taps.filter(func(x): return now - x < 2500)
+	_taps.append(now)
+	if _taps.size() >= 5 and not Game.s.get("shift_found", false):
+		_taps.clear()
+		Game.s.shift_found = true
+		Game.s.pace = "shift"
+		return true
+	var order := ["real", "fast"]
+	if Game.s.get("shift_found", false): order.append("shift")
+	Game.s.pace = order[(order.find(pace_id()) + 1) % order.size()]
+	return false
+
+const SHIFT_FOUND := "You found the full shift: the clock runs in real time and a day's service is eight hours, up to closing time, as busy every minute as the real pace. Tap Pace to go back."
+
+## the full shift runs as busy a minute as the real pace: that many more people come over the day
+func covers_mult() -> float:
+	var p := pace()
+	if not p.has("hours"): return 1.0
+	var real: Dictionary = PACES.real
+	return float(p.hours) * 60.0 / lerp(float(real.mins[0]), float(real.mins[1]), clamp((float(Game.venue().size) - 1.0) / 3.5, 0.0, 1.0))
 
 func now() -> float:
 	return float(Game.s.clock)
 
 func open_time() -> float:
-	return float(Game.venue().open) * 60.0
+	var o := float(Game.venue().open) * 60.0
+	if pace().has("hours"): o = max(o, close_time() - float(pace().hours) * 60.0)     # the shift: eight hours up to closing
+	return o
 
 func close_time() -> float:
 	return float(Game.venue().close) * 60.0

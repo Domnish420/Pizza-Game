@@ -26,6 +26,7 @@ func _initialize() -> void:
 	G = root.get_node("Game"); S = root.get_node("Stock"); D = root.get_node("Data"); Dy = root.get_node("Day")
 	H = root.get_node("Hygiene"); M = root.get_node("Market"); E = root.get_node("Equip"); St = root.get_node("Story")
 	T = root.get_node("Tutor")
+	Dy.pace_override = "test"       # the quick pace: five-minute days (test_pace plays the real ones)
 	await run()
 	print("%s: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	# leave VR first (its panel and stand-in headset), so quitting is clean

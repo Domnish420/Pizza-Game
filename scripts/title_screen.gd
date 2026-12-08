@@ -370,6 +370,11 @@ func show_page(p: String) -> void:
 		"settings":
 			_heading("Settings")
 			var G := Game
+			_chalk(Day.pace_name(), func():
+				var found := Day.tap_pace()
+				Game.save_game()
+				show_page("settings")
+				if found: Kit.main.message("The full shift", Day.SHIFT_FOUND, "OK"), Day.pace_note(), false, 28)
 			_chalk("Kitchen in 3D: " + ("on" if G.s.get("view3d", true) else "off"), func(): _toggle("view3d", true), "", false, 28)
 			_chalk("Retro look: " + ("on" if G.s.get("retro", false) else "off"), func(): _toggle("retro", false), "", false, 28)
 			_chalk("Sound: " + ("off" if G.s.get("mute", false) else "on"), func(): _toggle("mute", false), "", false, 28)

@@ -344,6 +344,8 @@ func _page_home() -> void:
 	var vh := HFlowContainer.new()
 	vh.add_theme_constant_override("h_separation", 6)
 	vh.add_theme_constant_override("v_separation", 6)
+	vh.add_child(Kit.button(Day.pace_name(), func(): _act(func():
+		if Day.tap_pace(): Kit.main.message("The full shift", Day.SHIFT_FOUND, "OK")), "ghost", 15))
 	vh.add_child(Kit.button("Service in 3D: " + ("on" if G.s.get("view3d", true) else "off"), func(): _act(func(): Game.s.view3d = not Game.s.get("view3d", true)), "ghost", 15))
 	vh.add_child(Kit.button(LookStick.look_name(), func(): _act(LookStick.next_look), "ghost", 15))
 	vh.add_child(Kit.button(ARMode.mode_name(), func(): _act(func():
@@ -625,11 +627,13 @@ func _upg_card(id: String) -> Control:
 	var cd = Kit.card("%s  %d/%d" % [u.name, int(G.s.upg[id]) + 1, u.tiers.size()])
 	cd[1].add_child(Kit.label(cur.n, 19))
 	cd[1].add_child(Kit.label(cur.d, 15, Kit.MUTED, true))
+	if id == "oven": cd[1].add_child(Kit.label(Day.bake_words(float(cur.bake)), 14, Kit.MUTED, true))
 	if nx == null:
 		cd[1].add_child(_tag("Top of the range", Kit.BASIL))
 	else:
 		cd[1].add_child(Kit.label("Next: " + nx.n, 17, Kit.CHEESE, true))
 		cd[1].add_child(Kit.label(nx.d, 15, Kit.MUTED, true))
+		if id == "oven": cd[1].add_child(Kit.label(Day.bake_words(float(nx.bake)), 14, Kit.MUTED, true))
 		if id == "prep" and nx.has("rail"):
 			var pid := "gn13" if float(nx.pan) >= 2.0 else "gn16"
 			cd[1].add_child(Kit.label("Takes %d %ss (%s): you own %d." % [int(nx.rail), Equip.ITEM[pid].short, Equip.SHOP.name, Equip.count(pid)], 14, Kit.TOMATO if Equip.count(pid) < int(nx.rail) else Kit.BASIL, true))
@@ -700,7 +704,7 @@ func _app_card() -> Control:
 	var A0: Dictionary = Data.APP
 	var A: Dictionary = G.s.app
 	var ac = Kit.card("%s delivery app" % A0.name)
-	var gm: float = (Day.close_time() - Day.open_time()) / ServiceScreen.DAY
+	var gm: float = (Day.close_time() - Day.open_time()) / Day.trading_secs() * Day.slow()      # game minutes per test-pace second
 	ac[1].add_child(Kit.label("Orders ping on a tablet during service: accept them in time or they count as missed. A rider is booked to collect each one about %d minutes later and waits up to %d. %s keeps %d%% of every order. Late, missed and cancelled orders drop your rating in the app, and a lower rating means fewer orders." % [int(round(float(A0.prep_secs) * gm / 5.0) * 5), int(round(float(A0.rider_secs) * gm / 5.0) * 5), A0.name, int(float(A0.commission) * 100)], 14, Kit.MUTED, true))
 	if not A.on:
 		if int(G.s.venue) < int(A0.venue): ac[1].add_child(_tag("Needs a fixed address: the " + Data.VENUES[int(A0.venue)].name))

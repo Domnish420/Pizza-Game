@@ -1,5 +1,5 @@
 {
- "_about": "Upgrade tracks. Tier 0 is what you start with. c = cost, v = smallest venue (index) that can fit it. ovens = how each oven type heats: ambient + fire/2 should equal 1.",
+ "_about": "Upgrade tracks. Tier 0 is what you start with. c = cost, v = smallest venue (index) that can fit it. ovens = how each oven type heats: ambient + fire/2 should equal 1. An oven's bake is its seconds at the quick test pace: the pace stretches it (Day.slow(): 7.5 times at Real, so 22 s is about 2.75 minutes and a wood oven's 10 s is 75 s).",
  "ovens": {
   "electric": {"name": "Electric deck", "ambient": 1.0, "fire": 0.0, "soft": 0.5, "feeds": false, "spin": 0.0, "help": "Drag the pizza from the shelf onto the deck. The heat is even, so leave it alone and drag it back out when it is golden."},
   "gas": {"name": "Gas deck", "ambient": 0.85, "fire": 0.3, "soft": 0.8, "feeds": false, "spin": 0.0, "help": "The burners are at the back, so the far side browns first. Spin each pizza half a turn part-way through by dragging its edge."},

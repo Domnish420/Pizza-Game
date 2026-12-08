@@ -7,12 +7,14 @@ extends VBoxContainer
 ## A pizza's journey: ticket (new) -> claimed by you or a pizzaiolo (make) -> oven -> the pass -> handed over.
 ## When a party has everything it ordered it pays, tips and leaves a review (see settle()).
 ##
-## The day runs on a clock from the venue's opening to closing time (DAY seconds at 1x). Toppings come off the
+## The day runs on a clock from the venue's opening to closing time (day_s seconds at 1x, by the pace: see Day). Toppings come off the
 ## makeline, which was prepped in the morning. When something runs out you prep more (which ties you up), a
 ## prep cook or pizzaiolo does it, or you 86 the pizzas that need it. Deliveries can turn up mid-shift at the
 ## back door. The kitchen and dining room get dirtier as you go, and if there are mice, customers may see one.
 
-const DAY := 300.0              # seconds of trading at 1x speed
+var day_s := 300.0              # seconds of trading at 1x speed (Day.trading_secs())
+var k := 1.0                    # the pace: how many times longer the kitchen's work and people's patience take than
+                                # the times written here, which are the test pace's (Day.slow())
 
 var c: Dictionary                # Game.calc() for today
 var L: Dictionary                # layout of the front-of-house scene
@@ -110,13 +112,16 @@ func _ready() -> void:
 		"qsum": 0.0, "xp": 0.0, "walked": 0, "gave_up": 0, "rep0": G.s.rep, "lvl0": G.s.level, "cats": {"look": 0.0, "taste": 0.0, "service": 0.0, "value": 0.0}, "n_rev": 0,
 		"mice": 0, "eighty6": [], "inspect": {}, "closed": false, "boh0": Hygiene.level("boh"), "foh0": Hygiene.level("foh"), "notes": [],
 		"complaints": 0, "refunds": 0.0, "comps": 0.0, "allergy": 0, "missed": 0, "calls": 0, "change_err": 0.0, "regulars": [], "critic": -1.0, "mods": 0}
-	gm = (c.close - c.open) / DAY
+	day_s = Day.trading_secs()
+	k = Day.slow()
+	gm = (c.close - c.open) / day_s
 	# opened late: the start of the day has gone
-	t = clamp((float(G.s.clock) - c.open) / (c.close - c.open), 0.0, 0.9) * DAY
+	t = clamp((float(G.s.clock) - c.open) / (c.close - c.open), 0.0, 0.9) * day_s
 	G.s.phase = "service"
 	training = Tutor.training_service()
-	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * DAY
+	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * day_s
 	oven = Oven.new(G.tier("oven"))
+	oven.tempo = k
 	if oven.def.feeds: _light_for_service()
 	helps = Story.marco_does()
 	if Story.stage() == "pizzaiolo":
@@ -514,13 +519,18 @@ func _speed() -> void:
 	top_lbl.speed.text = "%dx" % speed
 
 # ---------- customers ----------
+## how long a phone rings before the caller gives up
+func ring_secs() -> float:
+	return 10.0 * sqrt(k)
+
+## how long a party waits (secs at the test pace) before they give up
 func set_pat(p: Dictionary, secs: float) -> void:
 	if p.get("training", false):         # practice customers wait as long as you need
 		p.max = 99999.0
 		p.pat = p.max
 		return
 	if p.max > 0: p.waits.append(clamp(p.pat / p.max, 0.0, 1.0))
-	p.max = secs * c.patience * randf_range(0.9, 1.1)
+	p.max = secs * k * c.patience * randf_range(0.9, 1.1)
 	p.pat = p.max
 
 func spawn_party() -> int:
@@ -546,7 +556,7 @@ func spawn_party() -> int:
 		p.critic = true
 		critic_in = true
 	elif type == "take" and randf() < 0.15:
-		phones.append({"n": n, "until": t + 10.0})
+		phones.append({"n": n, "until": t + ring_secs()})
 		r.calls += 1
 		Art.sfx("ring")
 		Art.buzz(220)
@@ -672,7 +682,7 @@ func _plate(tk: Dictionary, skill: float, mine: bool) -> Dictionary:
 ## tickets in the order the kitchen should start them: an app order whose rider is due soon jumps the queue
 func _by_due() -> Array:
 	var out: Array = tickets.duplicate()
-	var due := func(tk): return (float(tk.p.collect_t) - float(Data.APP.prep_secs) - 25.0) if tk.p.get("app", false) else (t - float(tk.age))
+	var due := func(tk): return (float(tk.p.collect_t) - (float(Data.APP.prep_secs) + 25.0) * k) if tk.p.get("app", false) else (t - float(tk.age))
 	out.sort_custom(func(a, b): return due.call(a) < due.call(b))
 	return out
 
@@ -704,7 +714,7 @@ func food_patience(p: Dictionary) -> float:
 	var hands: float = 1.0 + workers.size()
 	var make: float = 45.0 if workers.is_empty() else 14.0
 	var ahead := tickets.filter(func(tk): return tk.p != p and tk.state in ["new", "make"]).size()
-	var expect: float = (float(ahead) / hands + p.n) * make + c.bake * oven_rounds(p.n)
+	var expect: float = (float(ahead) / hands + p.n) * make + c.bake * oven_rounds(p.n)      # (test-pace seconds: set_pat stretches them)
 	var base: float = {"take": 70.0, "dine": 90.0, "deliv": 100.0}.get(p.type, 80.0)
 	return clamp(base + expect * 1.25, 100.0, 480.0)
 
@@ -813,7 +823,7 @@ func act_seat(p: Dictionary) -> bool:
 	tb.party = p
 	p.table = tb.i
 	p.state = "sit"
-	p.timer = 4.0
+	p.timer = 4.0 * k                     # reading the menu
 	set_pat(p, 60)
 	return true
 
@@ -838,7 +848,7 @@ func act_handover(p: Dictionary, by_player: bool = false) -> void:
 	if p.type == "dine":
 		p.waits.append(clamp(p.pat / p.max, 0.0, 1.0))
 		p.state = "eat"
-		p.timer = (12.0 if p.get("dessert_asked", false) else 24.0) * c.turn
+		p.timer = (12.0 if p.get("dessert_asked", false) else 24.0) * c.turn * k
 	else:
 		if settle(p, false, by_player): leave(p)
 
@@ -1169,7 +1179,7 @@ func accept_app() -> void:
 		_app_rate(-0.05)
 		return
 	p.state = "app"
-	p.collect_t = t + float(Data.APP.prep_secs)
+	p.collect_t = t + float(Data.APP.prep_secs) * k
 	p.collect_at = c.open + p.collect_t * gm         # the time on the clock the rider is booked for
 	Game.s.app.orders = int(Game.s.app.get("orders", 0)) + 1
 	r.app_orders = r.get("app_orders", 0) + 1
@@ -1374,14 +1384,14 @@ func step(dt: float) -> void:
 		mouse.t -= dt
 		mouse.pos += mouse.vel * dt
 		if mouse.t <= 0: mouse = {}
-	if t < DAY * 0.94 and not training:
-		acc += c.total / DAY * (0.55 + 0.9 * sin(PI * t / DAY)) / 1.123 / 0.94 * dt
+	if t < day_s * 0.94 and not training:
+		acc += c.total / day_s * (0.55 + 0.9 * sin(PI * t / day_s)) / 1.123 / 0.94 * dt
 		while acc >= 1.0: acc -= spawn_party()
-	if t < DAY * 0.9 and c.app > 0 and not Game.s.app.paused and not training:
-		app_acc += c.app / 1.6 / DAY * (0.4 + 1.0 * sin(PI * t / DAY)) / 1.04 / 0.9 * dt
+	if t < day_s * 0.9 and c.app > 0 and not Game.s.app.paused and not training:
+		app_acc += c.app / 1.6 / day_s * (0.4 + 1.0 * sin(PI * t / day_s)) / 1.04 / 0.9 * dt
 		while app_acc >= 1.0:
 			app_acc -= 1.0
-			tablet.append({"n": [1, 1, 2, 2, 3].pick_random(), "until": t + float(Data.APP.accept_secs)})
+			tablet.append({"n": [1, 1, 2, 2, 3].pick_random(), "until": t + float(Data.APP.accept_secs) * sqrt(k)})
 			Art.sfx("app")
 			dirty = true
 	for o in tablet.duplicate():
@@ -1456,17 +1466,17 @@ func step(dt: float) -> void:
 		if w.cd > 0: continue
 		if phones.size() > 0 and w.role in ["cashier", "host"]:
 			_phone_order(phones.pop_front())
-			w.cd = 3.0
+			w.cd = 3.0 * k
 			continue
 		if tablet.size() > 0 and w.role in ["cashier", "host"] and kitchen_load() < 2.5:      # not when the kitchen is swamped
 			accept_app()
-			w.cd = 1.5
+			w.cd = 1.5 * k
 			continue
 		if w.role in ["cashier", "server", "host", "driver"]:
 			var rd: Array = actionables().filter(func(a): return a.kind == "rider")
 			if rd.size() > 0:
 				do_action(rd[0], false)
-				w.cd = 1.5
+				w.cd = 1.5 * k
 				continue
 		if w.role in ["bartender", "server", "cashier"]:
 			var bt = _bar_ticket()
@@ -1489,11 +1499,11 @@ func step(dt: float) -> void:
 				for p in parties:
 					if p.type == "deliv" and not p.get("app", false) and p.state == "wait" and ready_tks(p).size() > 0:
 						act_handover(p)
-						w.cd = 1.5
+						w.cd = 1.5 * k
 						break
 		if want.size() > 0:
 			do_action(want[0], false)
-			w.cd = {"cashier": 2.6, "server": 3.2, "host": 1.6, "porter": 4.0, "driver": 1.5}[w.role] - 0.32 * w.s.skill
+			w.cd = ({"cashier": 2.6, "server": 3.2, "host": 1.6, "porter": 4.0, "driver": 1.5}[w.role] - 0.32 * w.s.skill) * k
 		elif w.role == "cashier" and Stock.folded() < 8 and Stock.fold(1) > 0:     # a quiet moment at the counter: fold a box
 			w.cd = secs(Stock.FOLD_MIN) * 1.2
 	# pizzaioli
@@ -1518,7 +1528,7 @@ func step(dt: float) -> void:
 			continue
 		if w.job == null and not training:
 			for tk in _by_due():
-				if tk.state != "new" or tk.owner != "" or tk.age <= (40.0 if w.get("backup", false) else 1.2): continue
+				if tk.state != "new" or tk.owner != "" or tk.age <= (40.0 if w.get("backup", false) else 1.2) * k: continue
 				var mk: String = tk.rec.get("make", "pizza")
 				if mk == "bar": continue          # drinks are made out front
 				if mk == "cold":
@@ -1534,7 +1544,7 @@ func step(dt: float) -> void:
 					tk.owner = w.s.name
 					tk.state = "make"
 					w.job = tk
-					w.left = 10.0 * (1.25 - 0.1 * w.s.skill) / c.prep_speed + tk.made.get("extra", 0.0) + 3.0 * (1.0 - Equip.peel_share())   # waiting for a peel
+					w.left = (10.0 * (1.25 - 0.1 * w.s.skill) / c.prep_speed + tk.made.get("extra", 0.0) + 3.0 * (1.0 - Equip.peel_share())) * k   # (the last: waiting for a peel)
 					w.ladle = tk.made.get("ladle", 0)
 					w.ladle_free = w.left * 0.75
 					dirty = true
@@ -1558,7 +1568,7 @@ func step(dt: float) -> void:
 			if o.pz.bake_avg() >= o.pz.bake_target: oven_pull(o, helps.has("oven"))
 	if helps.has("board") and board.size() > 0:
 		marco_board_t += dt
-		if marco_board_t >= 2.5:
+		if marco_board_t >= 2.5 * k:
 			marco_board_t = 0.0
 			_marco_finishes(board[0])
 			serve(true)
@@ -1571,8 +1581,8 @@ func step(dt: float) -> void:
 	var idle: bool = tickets.is_empty() and bench == null and board.is_empty() and oven.items.is_empty() and oven.shelf.is_empty()
 	var anyone := parties.any(func(p): return p.state != "leave")
 	if training: return                 # the training day ends when Marco says so
-	if idle and not anyone and t >= DAY: finish(false)
-	elif tickets.is_empty() and not anyone and t >= DAY + 20.0 and busy.is_empty(): finish(false)     # only pizzas nobody is waiting for are left: they are binned
+	if idle and not anyone and t >= day_s: finish(false)
+	elif tickets.is_empty() and not anyone and t >= day_s + 20.0 * k and busy.is_empty(): finish(false)     # only pizzas nobody is waiting for are left: they are binned
 	elif idle and t > 5 and not anyone and busy.is_empty() and not G.active_recipes().any(func(rc): return sellable(rc)): finish(true)
 
 ## how a pizzaiolo gets the sauce on: {g grams, secs extra time, oz ladle held (0 = none)}.
@@ -2093,8 +2103,8 @@ func _refresh() -> void:
 	var before := spiked.size()
 	spiked = spiked.filter(func(e): return e.until > now_ms)
 	if spiked.size() != before: dirty = true
-	clock.value = clamp(t / DAY, 0, 1)
-	top_lbl.time.text = ("Last orders " if t >= DAY else "") + Data.hhmm(min(minute(), c.close))
+	clock.value = clamp(t / day_s, 0, 1)
+	top_lbl.time.text = ("Last orders " if t >= day_s else "") + Data.hhmm(min(minute(), c.close))
 	top_lbl.cash.text = Kit.money(G.s.cash)
 	top_lbl.phone.visible = phones.size() > 0
 	if phones.size() > 0: top_lbl.phone.modulate.a = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 120.0)
@@ -2451,7 +2461,7 @@ func batch_raw(id: String, pizzas: int = -1) -> float:
 		var users := 0
 		for rc in Game.active_recipes():
 			if rc.spec.has(id) and not eighty6.has(rc.id): users += 1
-		want = max(per_pizza(id) * users * c.total * max(0.1, 1.0 - t / DAY) * 1.1 / all - Stock.prepped(id) - Stock.rail_have(id), per_pizza(id) * 8.0)
+		want = max(per_pizza(id) * users * c.total * max(0.1, 1.0 - t / day_s) * 1.1 / all - Stock.prepped(id) - Stock.rail_have(id), per_pizza(id) * 8.0)
 	return min(min(Stock.have(id), Stock.max_prep_raw(id)), want / y)
 
 ## what it takes to get a topping back on the rail: {kind "refill"/"prep", raw, minutes} or {} if nothing can be done
