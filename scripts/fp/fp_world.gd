@@ -182,6 +182,7 @@ var t_lean := Vector3.ZERO
 var t_fov := 74.0
 var last_view := ""
 var surfaces := {}                     # station -> FPSurface
+var pass_box: MeshInstance3D = null    # a boxed takeaway waiting on the pass
 var pizza3d := {}                      # "bench" / "board" -> Pizza3D, the pizza being worked on there, in 3D
 var people := {}                       # party id -> {root, figs, who, p}
 var table_nodes := []                  # [{root, plates, dirt}]
@@ -438,6 +439,12 @@ func _counter() -> void:
 	var pass_n := _prop("pass", PASS_AT, _mk_pass)
 	job_nodes.pass = pass_n
 	_tappable(pass_n, Vector3(0.3, 0.2, 0.4), Vector3(0, 0.1, 0), {"kind": "pass"})
+	var pp := Pizza3D.new()                             # the first pizza waiting on it, under the strip warmer
+	pp.unit = 0.6 / 320.0
+	pp.position = PASS_AT + Vector3(0, 0.068, 0)
+	pp.steam_on = true
+	add_child(pp)
+	pizza3d.pass = pp
 	var bin_n := _prop("bin", Vector3(-0.62, 0.92, -0.78), _mk_bin)
 	job_nodes.bin = bin_n
 	_tappable(bin_n, Vector3(0.18, 0.2, 0.18), Vector3(0, 0.08, 0), {"kind": "bin"})
@@ -463,6 +470,27 @@ func _mk_counter(r: Node3D) -> void:
 	var glass := _box(Vector3(1.6, 0.01, 0.2), Vector3(0, 1.12, -1.0), Color(0.85, 0.95, 1.0, 0.08), r, 0.05)
 	glass.rotation_degrees.x = 25                                                                   # sneeze guard
 	_box(Vector3(1.7, 0.02, 0.03), Vector3(0, 1.96, -1.06), Color("8d969b"), r, 0.3, 0.8)         # ticket rail
+
+## the first pizza waiting on the heated pass: steaming while it is fresh, not once it has stood long enough to dry
+## under the lamp; a takeaway stands there boxed (one of the folded boxes, closed)
+func _sync_pass() -> void:
+	var first = null
+	for z in svc.on_pass:
+		if z.tk.state == "pass":
+			first = z
+			break
+	var boxed: bool = first != null and first.tk.has("res") and first.tk.res.use.has("box")
+	pizza3d.pass.steam_on = first != null and svc.pass_secs(first.tk) < svc.DRY_S
+	pizza3d.pass.show_pizza(null if boxed else first)
+	if pass_box == null and job_nodes.has("boxes_folded") and job_nodes.boxes_folded is MultiMeshInstance3D:
+		var one: Mesh = (job_nodes.boxes_folded as MultiMeshInstance3D).multimesh.mesh
+		if one != null:
+			pass_box = MeshInstance3D.new()
+			pass_box.mesh = one
+			var bb := one.get_aabb()
+			pass_box.position = PASS_AT + Vector3(0, 0.068, 0) - Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
+			add_child(pass_box)
+	if pass_box != null: pass_box.visible = boxed
 
 ## the pizza at a working surface is a real 3D pizza; the surface itself becomes a see-through overlay drawn on top
 ## (guides, your fingertips, the cut line), still taking the touches exactly where they were
@@ -2049,6 +2077,7 @@ func _process(dt: float) -> void:
 		var on_board = svc.board[0] if svc.board.size() > 0 else null
 		if peel_carry != null and on_board == peel_carry.pz: on_board = null        # (it is on your peel)
 		pizza3d.board.show_pizza(on_board)
+	if pizza3d.has("pass"): _sync_pass()
 	if surfaces.has("oven") and ctrls.oven.draw3d: _sync_oven()
 	_sync_people(dt)
 	_sync_tables()
@@ -4093,8 +4122,8 @@ func _tap(act: Dictionary) -> void:
 		"pilot":
 			svc.relight()
 		"flour":
-			if svc.bench == null or svc.bench.base.method != "hand":
-				Kit.main.toast("Bench flour: for opening a ball by hand")
+			if svc.bench == null or (svc.bench.base.method != "hand" and svc.bench.sauce == ""):
+				Kit.main.toast("Bench flour: for opening a ball by hand, or under the edge of a pizza that is sticking")
 				return
 			svc.set_view("bench")
 			svc.dust()

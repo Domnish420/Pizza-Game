@@ -510,6 +510,25 @@ the balls out on the side. A pizzaiolo, a head chef or a prep cook on your staff
 the boss's crew. At close what is left goes back in the fridge, a little the worse for it (the closing checklist; a
 kitchen porter or the crew does it); left out overnight it is binned.
 
+**Sticking to the peel** (`Pizza.wet`, `soak()`, `stick()`, `drag()`; `Service._soak`, `_launch`). Once the sauce is
+on, it soaks into the raw base underneath (`wet`, counted in real seconds: quicker on the faster paces). A pizza
+dressed and launched straight away slides off the peel; one left sitting, on the bench or on the shelf by the oven,
+goes wet underneath and sticks. The flour under it buys time (`SOAK`: about a minute with none, three to four minutes
+well dusted), and the wet takes the flour up as it sits. The first time one starts to stick you are told, with how to
+save it: flour thrown under the lifted edge (the bench flour, on a sauced pizza of any dough) slides it again. Launched
+stuck you have to jerk the peel back to get it off: the edge nearest you holds on, so the base drags out long that way
+and narrows across, the toppings slide back toward you, and stuck fast it tears where it held (`stuck`, and the
+review: "Stuck to the peel going in"). Not on a training day (Marco talks you through it), and not when somebody else
+launches it (Marco on the first days, a fornaio).
+
+**The heated pass** (`Service.on_pass`, `pass_secs`, `_held`, `_pass_step`). A pizza sent out stands on the pass until
+it is run to the table or collected; in 3D the first one waiting sits on the shelf under the strip warmer, steaming. The
+hot shelf and the infrared lamp keep it hot, but they dry it: after three minutes (`DRY_S`, in real seconds) the cheese
+skins over and the rim goes leathery, two points of taste a minute (and half that of look) up to twenty, and the bell
+goes again once so somebody runs it; it has stopped steaming by then. A boxed takeaway keeps its heat but steams itself
+soft after four minutes (`SOFT_S`, a point and a half a minute up to fifteen). What it is when it is handed over is what
+they eat, and the review says so ("Dried out under the lamp", "Gone soft in the box").
+
 ### 2. The pizza and the bake
 
 In the 3D kitchen the pizza on the bench and the board is `Pizza3D` (see section 0); in the oven and the classic

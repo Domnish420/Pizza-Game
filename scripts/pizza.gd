@@ -44,6 +44,11 @@ var late := {}             # sauce or cheese put on after the oven: ingredient -
 var bake_target := 1.0     # 1.15 for "well done"
 var carry := 0.0           # sauce on the back of the ladle mid-stroke
 var inside_n := -1         # how many sauce cells lie on the base (worked out once the base is shaped)
+var wet := 0.0             # how long the sauce has sat on the raw base (real seconds): it soaks into the underside,
+                           #   and the longer it sits the more it sticks to the peel
+var stuck := 0.0           # how badly it stuck to the peel going in (0 slid off .. 1 stuck fast)
+
+const SOAK := 60.0         # real seconds sauced before a base with no flour under it starts to stick; flour buys more
 
 func _init(ticket: Dictionary, dough: Dictionary) -> void:
 	id = _next_id
@@ -296,6 +301,36 @@ func cut_score() -> float:
 	for i in min(3, best.size()): sc += best[i]
 	return sc / 3.0
 
+# ---------- the peel ----------
+## the sauce soaking into the raw base while it waits to go in (dt in seconds of play; counted in real seconds)
+func soak(dt: float) -> void:
+	if sauce == "" or stage == "oven" or stage == "board": return
+	wet += dt * 7.5 / Day.slow()
+	base.flour = maxf(base.flour - dt * 7.5 / Day.slow() * 0.0015, 0.0)   # (the wet takes up the flour under it)
+
+## how badly it will stick to the peel as it is launched: 0 slides off .. 1 stuck fast. The sauce soaks through the
+## raw base; flour under it (the bench dusted, `PizzaBase.flour`) keeps it sliding for longer.
+func stick() -> float:
+	var grace := SOAK + 150.0 * minf(base.flour, 1.0)
+	return clampf((wet - grace) / 120.0, 0.0, 1.0)
+
+## launched stuck (k 0..1): you jerk the peel back and the edge nearest you holds on, so the base drags out long that
+## way and narrows across, the toppings slide back toward it, and stuck fast it tears where it held
+func drag(k: float, toward: float = PI * 0.5) -> void:
+	if k <= 0.0: return
+	stuck = maxf(stuck, k)
+	var b := base
+	for i in PizzaBase.NS:
+		var w := pow(cos(b._ang(i) - toward), 2)
+		b.r[i] *= 1.0 + 0.28 * k * w - 0.12 * k * (1.0 - w)
+	var slide := Vector2.from_angle(toward) * 14.0 * k
+	for tp in tops:
+		if tp.after: continue
+		tp.x += slide.x * randf_range(0.6, 1.2)
+		tp.y += slide.y * randf_range(0.6, 1.2)
+	if k >= 0.7: b.tears.append(Vector3(toward - b.rot, 0.85, 0.8))
+	inside_n = -1
+
 ## Everything a customer (and your accountant) will judge.
 ## Returns look and taste (0-100), the parts behind them (0..1), notes, grade, cost and what the recipe card says it should have cost.
 func assess(c: Dictionary) -> Dictionary:
@@ -303,7 +338,8 @@ func assess(c: Dictionary) -> Dictionary:
 	var bs := base.score()
 	a.shape = bs.total
 	if bs.tears > 0: a.notes.append("A hole torn in the base")
-	if bs.size < 0.7: a.notes.append("Lopsided base")
+	if stuck >= 0.3: a.notes.append("Stuck to the peel going in: dragged out of shape")
+	elif bs.size < 0.7: a.notes.append("Lopsided base")
 	elif bs.crust < 0.6: a.notes.append("Crust is all wrong" if base.crust >= 1.0 else "Base is not flat")
 	if bs.even < 0.6:
 		var mo := base.middle_vs_out()

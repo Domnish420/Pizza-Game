@@ -109,6 +109,11 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       kitchen's temperature, slower for a big ball, quicker in summer), then over-proves after five hours or so;
       fridge-cold dough springs back on the bench and bakes dense, over-proved dough is slack, tears and bakes flat;
       the opening and closing checklists, the trays and the open box in 3D, the card, the Jobs page; the crew does it
+- [x] Sticking to the peel: the sauce soaks into a raw base left sitting (on the bench or the shelf by the oven) and it
+      sticks; the flour under it buys time, flour thrown under the edge saves it; launched stuck it drags out long, the
+      toppings slide and stuck fast it tears; the review says so
+- [x] The heated pass: a pizza left standing dries under the lamp after three minutes (the bell goes again), a boxed
+      takeaway steams itself soft; in 3D the first one waiting stands on the shelf, steaming while it is fresh
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

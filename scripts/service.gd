@@ -38,6 +38,7 @@ var dough_told := {}               # what the toast has said about the dough thi
 var cold_balls := 0                # balls you opened fridge-cold this service
 var board := []                  # your baked pizzas waiting to be sliced
 var bench: Pizza = null          # the pizza you are making
+var on_pass: Array = []          # your pizzas standing on the pass until they are run (oldest first)
 var tool := ""                   # ingredient in your hand ("" on the board = the pizza wheel)
 var view := "front"              # front / bench / oven / board
 var floats := []
@@ -847,6 +848,7 @@ func act_handover(p: Dictionary, by_player: bool = false) -> void:
 		var it: Dictionary = tk.res
 		it.price = tk.rec.price
 		it.rec = tk.rec
+		_held(tk, it)
 		if tk.get("x", false):
 			p.got -= 1
 			p.got_x = int(p.get("got_x", 0)) + 1
@@ -860,6 +862,46 @@ func act_handover(p: Dictionary, by_player: bool = false) -> void:
 		p.timer = (12.0 if p.get("dessert_asked", false) else 24.0) * c.turn * k
 	else:
 		if settle(p, false, by_player): leave(p)
+
+# ---------- the pass ----------
+const DRY_S := 180.0        # real seconds under the strip warmer before a pizza starts to dry
+const SOFT_S := 240.0       # and in a box before it steams itself soft
+
+## how long it has stood on the pass, in real seconds (quicker on the faster paces)
+func pass_secs(tk: Dictionary) -> float:
+	return maxf(0.0, t - float(tk.get("pass_t", t))) * 7.5 / Day.slow()
+
+func _hot_food(tk: Dictionary) -> bool:
+	var mk: String = tk.rec.get("make", "pizza")
+	return (mk == "pizza" or mk == "oven") and not tk.get("x", false)
+
+## A pizza standing on the heated pass: the hot shelf under it and the infrared strip over it keep it hot, but they dry
+## it: after three minutes the cheese skins over and the rim goes leathery, worse every minute. A boxed one keeps its
+## heat and steams itself soft instead. What it is when it is handed over is what they eat.
+func _held(tk: Dictionary, it: Dictionary) -> void:
+	if not _hot_food(tk) or it.has("held"): return
+	var secs := pass_secs(tk)
+	it.held = secs
+	if it.use.has("box"):
+		var soft := clampf((secs - SOFT_S) / 60.0 * 1.5, 0.0, 15.0)
+		it.taste = maxf(0.0, it.taste - soft)
+		if secs > SOFT_S + 120.0: it.notes.append("Gone soft in the box: it stood on the pass")
+	else:
+		var dry := clampf((secs - DRY_S) / 60.0 * 2.0, 0.0, 20.0)
+		it.taste = maxf(0.0, it.taste - dry)
+		it.look = maxf(0.0, it.look - dry * 0.5)
+		if secs > DRY_S + 120.0: it.notes.append("Dried out under the lamp: it stood on the pass")
+
+## one standing there long enough to start drying: the bell again (once), so somebody runs it
+func _pass_step() -> void:
+	if not on_pass.is_empty() and on_pass[0].tk.state != "pass": on_pass = on_pass.filter(func(z): return z.tk.state == "pass")
+	for tk in tickets:
+		if tk.state != "pass" or tk.get("dry_told", false) or not _hot_food(tk): continue
+		if pass_secs(tk) > DRY_S:
+			tk.dry_told = true
+			Kit.main.toast("The %s has stood on the pass three minutes: run it before it dries under the lamp" % tk.rec.name, true)
+			Art.sfx("bell")
+			return
 
 func act_bill(p: Dictionary, by_player: bool = false) -> void:
 	if settle(p, false, by_player): _depart(p)
@@ -1570,6 +1612,11 @@ func step(dt: float) -> void:
 					prepping[id] = w.s.name
 					dirty = true
 					break
+	_pass_step()
+	# the sauce soaking into the raw bases waiting to go in (not on a training day, where Marco talks you through it)
+	if not training:
+		if bench != null: _soak(bench, dt)
+		for pz in oven.shelf: _soak(pz, dt)
 	# oven
 	for o in oven.step(dt, c.bake / oven.bake_time): to_pass(o.tk, staff_result(o.tk))
 	if oven.went_out:                       # a worn thermocouple let the pilot go: the safety valve shut the gas
@@ -1676,6 +1723,7 @@ func to_pass(tk: Dictionary, res: Dictionary) -> void:
 		return
 	tk.state = "pass"
 	tk.res = res
+	tk.pass_t = t
 	var mk: String = tk.rec.get("make", "pizza")
 	if tk.p.type != "dine" and (mk == "pizza" or mk == "oven"): _box(tk, res)
 	r.xp += (10.0 + (res.look + res.taste) / 16.0) if res.mine else 4.0
@@ -1878,11 +1926,17 @@ func bin() -> void:
 func _forget_carried() -> void:
 	carried = null
 
-## a dusting of flour on the bench under the dough: it stops sticking (too much burns under it in the oven)
+## a dusting of flour on the bench under the dough: it stops sticking (too much burns under it in the oven). Once it
+## is sauced, it is flour thrown under the lifted edge: a pizza that has sat and started to stick slides again.
 func dust() -> void:
-	if bench == null or bench.stage != "shape" or bench.base.method != "hand": return
+	if bench == null or not bench.stage in ["shape", "top"]: return
+	if bench.base.method != "hand" and bench.sauce == "": return
+	var was := bench.stick()
 	bench.base.dust()
 	bench.base.set_meta("stick_told", false)
+	if bench.sauce != "":
+		bench.set_meta("stick_told", false)
+		if was > 0.0 and bench.stick() <= 0.0: Kit.main.toast("Flour under the edge: it slides on the peel again")
 	Art.sfx("sprinkle", true, 0.3)
 	Art.buzz(6)
 	if bench.base.flour > PizzaBase.BURNS: Kit.main.toast("That is a lot of flour: the extra burns under it in the oven", true)
@@ -2027,10 +2081,34 @@ func oven_load(pz: Pizza, slot: int, at: Vector2 = Vector2.INF) -> void:
 	if not Equip.has("peel"):
 		Kit.main.toast("You need a pizza peel to get it in the oven. Order one from %s." % Equip.SHOP.name, true)
 		return
+	_launch(pz)
 	oven.load_pizza(pz, slot, false, at)
 	pz.tk.state = "oven"
 	dirty = true
 	Art.sfx("peel", true)
+
+## the sauce soaking into a raw base while it waits: past the grace its underside is wet and it will stick to the
+## peel (said once, with how to save it)
+func _soak(pz: Pizza, dt: float) -> void:
+	if helps.has("oven") or c.fornaio: return              # (it goes straight in: somebody else launches it)
+	var was := pz.stick()
+	pz.soak(dt)
+	if was <= 0.0 and pz.stick() > 0.0 and not pz.get_meta("stick_told", false):
+		pz.set_meta("stick_told", true)
+		Kit.main.toast("A pizza has sat with its sauce on too long: the base is going wet underneath and it will stick to the peel. Get it in, or lift the edge and throw a little flour under it.", true)
+		Art.buzz(10)
+
+## sliding it off the peel into the oven: a wet base clings, and you have to jerk the peel back to get it off
+func _launch(pz: Pizza) -> void:
+	var k := pz.stick()
+	if k <= 0.0: return
+	pz.drag(k)
+	if k >= 0.7:
+		Kit.main.toast("It stuck fast to the peel: you had to drag it off and it tore", true)
+		Art.sfx("bad")
+	elif k >= 0.3: Kit.main.toast("It stuck to the peel and went in dragged out of shape", true)
+	else: Kit.main.toast("It clung to the peel a moment and went in a little long")
+	Art.buzz(16)
 
 func oven_pull(o: Dictionary, by_marco: bool = false) -> void:
 	if not Equip.has("peel") and not o.auto:
@@ -2143,6 +2221,7 @@ func serve(by_marco: bool = false) -> void:
 	a.mine = true
 	Skills.served(pz, a)
 	to_pass(pz.tk, a)
+	if pz.tk.state == "pass": on_pass.append(pz)
 	board.pop_front()
 	Art.sfx("bell")                         # the pass bell: it is going out
 	Art.buzz(30)
@@ -2385,8 +2464,8 @@ func _build_side() -> void:
 		put_btn.offset_right = 10.0 + w if lefty else -10.0
 		if put_btn.visible: put_btn.text = "Put down the %s" % ("ladle" if Data.ING[tool].kind == "sauce" else Data.ING[tool].name.to_lower())
 	auto_btn.visible = pz != null and view == "bench" and pz.base.method == "roll" and c.roll_auto > 0
-	flour_btn.visible = pz != null and view == "bench" and pz.stage == "shape" and pz.base.method == "hand"
-	if flour_btn.visible: flour_btn.modulate = Kit.CHEESE if pz.base.sticky() else Color.WHITE
+	flour_btn.visible = pz != null and view == "bench" and pz.stage in ["shape", "top"] and ((pz.stage == "shape" and pz.base.method == "hand") or pz.stick() > 0.0)
+	if flour_btn.visible: flour_btn.modulate = Kit.CHEESE if pz.base.sticky() or pz.stick() > 0.0 else Color.WHITE
 	mini_panel.visible = view != "oven" and oven.mine().size() + oven.shelf.size() > 0
 	if not helps.is_empty(): info.add_child(Kit.label(Story.today_short(), 15, Kit.CHEESE, true))
 	if mini_panel.visible:
