@@ -93,6 +93,7 @@ func run() -> void:
 
 	# a shift's service: the clock runs in real time
 	G.s.clock = int(Dy.open_time())
+	oven_on()
 	m.start_service()
 	await frames(5)
 	var svc = m.screen()
@@ -109,6 +110,7 @@ func run() -> void:
 
 	# a real service: real cooking, real waits
 	G.s.clock = int(Dy.open_time())
+	oven_on()
 	m.start_service()
 	await frames(5)
 	svc = m.screen()

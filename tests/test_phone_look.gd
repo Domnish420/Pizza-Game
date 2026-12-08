@@ -65,6 +65,7 @@ func run() -> void:
 	# into service
 	for row in Dy.prep_list(): Dy.do_prep(row.id, row.raw)
 	Dy.set_up_counter()
+	oven_on()
 	k._go_open()
 	await frames(5)
 	m.close_modal()

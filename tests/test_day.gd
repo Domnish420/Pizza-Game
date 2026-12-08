@@ -101,6 +101,14 @@ func run() -> void:
 	m.show_hub("home")
 	await shot("a-morning")
 
+	# first thing, the oven on (a tap on it in 3D; the Jobs page's button in 2D does the same)
+	if oven_tier < 0:
+		if view3d: m.screen()._oven_job()
+		else:
+			G.s.oven_lit = {"day": G.s.day, "at": G.s.clock}
+			Dy.spend(1)
+		check(int(G.s.get("oven_lit", {}).get("day", -1)) == G.s.day, "the oven switched on first thing", G.s.get("oven_lit"))
+
 	# the morning: prep everything but the basil, set up the counter, lay two traps, fold boxes
 	for row in Dy.prep_list():
 		if row.id != "basil" and row.raw > 0: Dy.do_prep(row.id, row.raw)

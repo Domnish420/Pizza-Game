@@ -93,8 +93,20 @@ func _ready() -> void:
 			th.add_child(b)
 		lc[1].add_child(th)
 		lc[1].add_child(Kit.label("Temperature log, last 7 days: %d%% of readings taken. Inspectors check it." % (Checks.log_rate(7) * 100), 14, Kit.MUTED))
-		# a wood oven is lit in the morning, about two hours before opening (in 3D you tap the oven itself)
+		# a wood oven is lit in the morning, about two hours before opening; a deck oven switched on, three quarters
+		# of an hour or so before (in 3D you tap the oven itself)
 		var lit: Dictionary = G.s.get("oven_lit", {})
+		var okind: String = G.tier("oven").type
+		if not Data.OVENS[okind].feeds and morning and Story.role() != "pizzaiolo":
+			if int(lit.get("day", -1)) == G.s.day:
+				lc[1].add_child(Kit.label("The oven is at about %d °C (on since %s, set to %d °C)." % [Oven.warm_deck(okind, float(G.s.clock) - float(lit.at)),
+					Data.hhmm(int(lit.at)), int(Data.OVENS[okind].get("set", 330))], 15, Kit.MUTED))
+			else:
+				var ob := Kit.button("Switch the oven on · 1 min (%d min to heat)" % int(Oven.warm_minutes(okind)), func():
+					_do(1, func(): Game.s.oven_lit = {"day": Game.s.day, "at": Game.s.clock},
+						"The oven is on: about %d minutes to come up to heat" % int(Oven.warm_minutes(okind))), "ghost", 15)
+				ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				lc[1].add_child(ob)
 		if Data.OVENS[G.tier("oven").type].feeds and morning:
 			if int(lit.get("day", -1)) == G.s.day:
 				lc[1].add_child(Kit.label("The oven is at about %d °C (lit at %s)." % [Oven.warm_dome(float(G.s.clock) - float(lit.at)), Data.hhmm(int(lit.at))], 15, Kit.MUTED))

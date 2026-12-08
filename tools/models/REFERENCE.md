@@ -52,7 +52,9 @@ Sizes are width x depth x height in millimetres unless said; "game" is where ART
   A pizza deck's chamber is 140-200 mm tall (electric 150-180, gas 180-220), so the mouth is low and you bend to see
   in. Decks are sized in 30 cm pizzas: 2 side by side 680 x 385, 2 x 2 680 x 705, 3 x 2 920 x 705 (or 2 x 3 deep).
   Twin-deck ovens stack two decks about 400 mm apart; gas decks have their burners under the deck (and a row at the
-  back on many), the controls and a flame window in a panel under the door, and a flue.
+  back on many), the controls and a flame window in a panel under the door, and a flue. They take 30-60 minutes to
+  come up to 300-350 °C from cold (electric about 45, gas about 30; a big rotating hearth an hour), and a loaded deck
+  drops 20-40 °C under a full load of cold dough and recovers in a few minutes.
 - Ours (`tools/models/fixtures.py` `deck_oven`, sizes in `common.py` DECKS): the compact electric for the van, a
   deck 680 x 385 at 950 mm, the chamber 170 tall; the twin-deck, its upper deck 680 x 705 at 960 (the game works it;
   the lower deck stays shut, its door closed); the gas deck, 920 x 705 at 950, 200 tall, a burner along the back,

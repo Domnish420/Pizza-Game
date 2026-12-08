@@ -57,6 +57,10 @@ func open_game() -> void:
 	root.add_child(m)
 	await process_frame
 
+## the oven switched on (a deck) or lit (a wood oven) two hours ago: the morning job a player does first
+func oven_on() -> void:
+	G.s.oven_lit = {"day": G.s.day, "at": G.s.clock - 120, "g": 2.0}
+
 func frames(n: int) -> void:
 	for i in n: await process_frame
 

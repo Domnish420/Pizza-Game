@@ -28,6 +28,7 @@ func run() -> void:
 	m.show_hub("home")
 	await frames(10)
 	var k = m.screen()
+	oven_on()
 	k._go_open()
 	await frames(5)
 	m.close_modal()

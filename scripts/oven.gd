@@ -12,6 +12,9 @@ extends RefCounted
 ## the edge squarely facing the fire and falls off with distance. So pizzas by the fire bake fast and char on that
 ## side unless you turn them, pizzas by the mouth bake slower and more evenly, and the oven must be lit long before
 ## service (the morning job) and kept fed with logs.
+##
+## A deck oven (electric, gas, the rotating hearth) is switched on in the morning: its stone comes up from the room to
+## its thermostat (see "a deck oven's heat"), and every cold pizza on it draws the stone down for a while.
 
 const VW := 400.0          # the oven view is VW x VH units
 const VH := 320.0
@@ -146,7 +149,8 @@ func on_floor(p: Vector2, r: float) -> bool:
 
 # ---------- heat ----------
 func level() -> float:
-	return clamp((dome - 150.0) / 330.0, 0.1, 1.5) if def.feeds else 1.0
+	if def.feeds: return clamp((dome - 150.0) / 330.0, 0.1, 1.5)
+	return clamp((deck_t - 100.0) / (set_t() - 100.0), 0.02, 1.2)
 
 ## heat reaching the edge of a pizza at `at` that faces world angle `ang` (deck ovens and the rotary hearth)
 func heat(at: Vector2, ang: float) -> float:
@@ -173,6 +177,7 @@ func step(dt: float, speed: float) -> Array:
 	var done := []
 	dt /= tempo
 	if def.feeds: _burn(dt)
+	else: _heat_deck(dt)
 	for o in items.duplicate():
 		var t: float = bake_time * speed * o.mult
 		if o.owner == "staff":
@@ -195,6 +200,42 @@ func step(dt: float, speed: float) -> Array:
 			if not domed: pz.floor += (def.ambient + def.fire * 0.5) * level() * dt / t * (def.soft if pz.floor > 1.0 else 1.0)
 		o.p = pz.bake_avg()
 	return done
+
+# ---------- a deck oven's heat ----------
+## A deck oven's stone heats from the room toward its thermostat ("set" in upgrades.json) with a time constant of "warm"
+## minutes: 95% of the way in three of them (an electric deck about 45 minutes, a gas deck half an hour, the big
+## rotating hearth an hour), the way a real one comes up. Everything bakes at (heat - 100) / (set - 100) of its proper
+## speed, so a cold oven barely colours a pizza. A pizza put in cold draws heat out of the stone under it, most while
+## its base is still raw, so a busy deck runs some 30 °C under its setting and climbs back as it empties.
+const ROOM := 20.0
+const DECK_DRAW := 0.004       # how fast a raw base draws the stone down (a share of its heat over 120 °C, per second)
+const MIN_S := 8.0             # the oven's seconds in a minute of real heating (the test pace's: 60 / Day's 7.5)
+var deck_t := 330.0            # a deck oven's stone, °C
+var on := true
+
+## its thermostat
+func set_t() -> float:
+	return float(def.get("set", 330.0))
+
+## the heat of a deck oven of this kind `minutes` (clock minutes, between services) after it was switched on (-1: never)
+static func warm_deck(k: String, minutes: float) -> float:
+	var d: Dictionary = Data.OVENS[k]
+	if minutes < 0.0: return ROOM
+	return ROOM + (float(d.get("set", 330.0)) - ROOM) * (1.0 - exp(-minutes / float(d.get("warm", 15.0))))
+
+## minutes from switching on until it is within 15 °C of its setting (ready)
+static func warm_minutes(k: String) -> float:
+	var d: Dictionary = Data.OVENS[k]
+	return float(d.get("warm", 15.0)) * log((float(d.get("set", 330.0)) - ROOM) / 15.0)
+
+func _heat_deck(dt: float) -> void:
+	var tau: float = float(def.get("warm", 15.0)) * MIN_S
+	var to: float = set_t() if on else ROOM
+	deck_t += (to - deck_t) * (1.0 - exp(-dt / (tau if on else tau * 4.0)))
+	var raw := 0.0
+	for o in items:
+		raw += maxf(0.0, 1.0 - (float(o.pz.floor) if o.owner == "me" else float(o.p)))
+	deck_t -= DECK_DRAW * raw / float(slots) * maxf(0.0, deck_t - 120.0) * dt
 
 # ---------- the wood fire ----------
 const GW := 20             # the deck as a grid of temperatures: 20 x 13 cells of 20 units (the map's 400 x 260)
@@ -283,7 +324,10 @@ func _fill_deck(d_dome: float) -> void:
 
 ## the day starts: the oven was lit `minutes` (game minutes) before opening and kept going, or (-1) never lit
 func start_day(minutes: float, grade: float = 2.0) -> void:
-	if not def.feeds: return
+	if not def.feeds:
+		deck_t = warm_deck(kind, minutes)
+		on = true                                  # (never switched on: it is, the moment you open)
+		return
 	wood_grade = grade
 	logs = []
 	if minutes < 0.0:

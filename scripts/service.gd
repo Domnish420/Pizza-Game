@@ -122,7 +122,7 @@ func _ready() -> void:
 	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * day_s
 	oven = Oven.new(G.tier("oven"))
 	oven.tempo = Day.oven_slow(oven.kind)
-	if oven.def.feeds: _light_for_service()
+	_light_for_service()
 	helps = Story.marco_does()
 	if Story.stage() == "pizzaiolo":
 		# Marco works the line beside you: on the first days only picking up tickets that have waited (the rest go
@@ -2025,11 +2025,20 @@ func oven_pull(o: Dictionary, by_marco: bool = false) -> void:
 	dirty = true
 	Art.sfx("peel", true)
 
-## a wood oven at opening: lit this morning (the oven job), lit by the boss if you work for one, or stone cold
+## the oven at opening: lit (a wood oven) or switched on (a deck) this morning, the morning job; got going by the boss
+## if you work for one or on a training day; or stone cold
 func _light_for_service() -> void:
 	var G := Game
 	var L: Dictionary = G.s.get("oven_lit", {})
 	var minutes := -1.0
+	if not oven.def.feeds:
+		if Story.role() == "pizzaiolo" or training: minutes = 150.0
+		elif int(L.get("day", -1)) == G.s.day: minutes = max(0.0, float(G.s.clock) - float(L.at))
+		oven.start_day(minutes)
+		if minutes < 0.0:
+			r.notes.append("The oven was not switched on this morning, so you opened with it cold.")
+			Kit.main.toast("The oven is cold: nobody switched it on this morning. It is on now, but the first pizzas will bake slowly until it comes up to heat.", true)
+		return
 	if Story.role() == "pizzaiolo": minutes = 150.0                  # Marco lit it at dawn
 	elif int(L.get("day", -1)) == G.s.day:
 		minutes = max(0.0, float(G.s.clock) - float(L.at))
@@ -2410,6 +2419,12 @@ func _build_side() -> void:
 func _side_oven() -> void:
 	info.add_child(Kit.label(oven.tier.n, 20))
 	_detail(Kit.label(oven.def.help, 15, Kit.MUTED, true))
+	if not oven.def.feeds:
+		_info(func():
+			var dt: float = oven.deck_t
+			var st: float = oven.set_t()
+			var word := "ready" if dt >= st - 15.0 else ("recovering" if dt >= st - 60.0 else "heating up: slow bakes")
+			return ["Deck %d °C · set to %d °C · %s" % [dt, st, word], Kit.BASIL if dt >= st - 40.0 else Kit.CHEESE], 17)
 	if c.fornaio: info.add_child(Kit.label("Your oven tender is loading, turning and pulling for you.", 15, Kit.BASIL, true))
 	if oven.def.feeds:
 		_info(func():

@@ -88,6 +88,7 @@ func run() -> void:
 	Dy.set_up_counter()
 	m.show_hub("home")
 	await frames(10)
+	oven_on()
 	m.screen()._go_open()
 	await frames(5)
 	m.close_modal()

@@ -373,7 +373,8 @@ def _deck_column(x, y0, y1, z0, z1, panel_m, knob_m, top=True):
     box((0.006, y1 - y0 - 0.03, z1 - z0 - 0.03), (x - 0.003, (y0 + y1) / 2, zc), panel_m, bevel=0.003, name="panel")
     _dial(x - 0.002, y1 - 0.085, zc, panel_m)
     box((0.006, 0.04, 0.1), (x - 0.008, y1 - 0.18, zc), black(), bevel=0, name="display")
-    text("400", (x - 0.0115, y1 - 0.18, zc), mat("led", "#ff5a2a", emit="#ff4a1a", emit_k=2.5), size=0.026, depth=0.002, rot=(0, -90, 0), name="display_text")
+    if top:                    # (the working deck's: the game writes its heat here, red figures facing the room)
+        empty("temp_display", (x - 0.0115, y1 - 0.18, zc))
     for k, zz in enumerate((zc - 0.035, zc + 0.035)):
         ky = y1 - 0.26
         cyl(0.024, 0.03, (x - 0.02, ky, zz), knob_m, axis="x", seg=16, bevel=0.008, name="knob")

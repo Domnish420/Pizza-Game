@@ -589,7 +589,18 @@ func _oven_mouth() -> Vector3:
 
 func _oven() -> void:
 	var kind: String = Game.tier("oven").type
-	_prop("oven." + oven_key, Vector3.ZERO, _mk_oven.bind(kind))
+	var om := _prop("oven." + oven_key, Vector3.ZERO, _mk_oven.bind(kind))
+	# an electric deck's temperature display, on its control column (the model's point 'temp_display', facing the room)
+	var dp := om.find_child("temp_display", true, false) as Node3D
+	if dp != null:
+		oven_display = Label3D.new()
+		oven_display.pixel_size = 0.0008
+		oven_display.font_size = 34
+		oven_display.modulate = Color("ff5a2a")
+		oven_display.outline_size = 0
+		oven_display.position = Vector3(-0.0005, 0, 0)
+		oven_display.rotation_degrees.y = -90.0            # (facing the room, -X)
+		dp.add_child(oven_display)
 	if not dome_oven: _prop("wall.patch" + ("" if dine else "_van"), Vector3.ZERO, func(_r: Node3D): pass)     # (the dome's opening in the wall, filled)
 	if Game.tier("oven").type == "wood":       # the logs, stacked in the store under the landing
 		var logs := _prop("logs", Vector3(ov_xm + 0.08, 0.12, 0.2), _mk_logs)
@@ -641,6 +652,7 @@ var peel: Node3D                       # the launching peel, under a pizza you a
 var turner: Node3D                     # the turning peel
 var grip_at = null                     # where your right hand holds the peel's handle (or null)
 var oven_door: Node3D
+var oven_display: Label3D                 # an electric deck's temperature display
 var prep_screen: Label3D                 # the prep list on the tablet between services
 var fire_oven: Oven                    # between services: the wood oven's fire as it is this morning
 
@@ -838,6 +850,13 @@ func _sync_oven() -> void:
 				oven_labels[key].queue_free()
 				oven_labels.erase(key)
 	_sync_fire(ov)
+	_sync_display(ov.deck_t if ov != null and not ov.def.feeds else -1.0)
+
+## an electric deck's display: the deck's heat in red figures; dark while it is off
+func _sync_display(t: float) -> void:
+	if oven_display == null: return
+	var s := "" if t < 0.0 else "%d" % int(round(t))
+	if oven_display.text != s: oven_display.text = s
 
 ## a peel in your hand: blade at `at` (scaled), the handle back toward you, your right hand round its end
 func _hold(pl: Node3D, at: Vector3, s: float, yaw: float) -> void:
@@ -1568,6 +1587,11 @@ func _sync_jobs() -> void:
 	var morning: bool = G.s.phase == "morning"
 	var L := job_labels
 	if floor_dirt != null: floor_dirt.sync(Hygiene.level("boh"), int(G.s.day))
+	if svc == null and oven_display != null:
+		var on: Dictionary = G.s.get("oven_lit", {})
+		var on_now: bool = G.s.phase == "morning" and (int(on.get("day", -1)) == G.s.day or Story.role() == "pizzaiolo")
+		var mins: float = (150.0 if Story.role() == "pizzaiolo" else float(G.s.clock) - float(on.get("at", G.s.clock))) if on_now else -1.0
+		_sync_display(Oven.warm_deck(G.tier("oven").type, mins) if on_now else -1.0)
 	if prep_screen != null: prep_screen.text = _prep_text(morning)
 	if L.has("temp_fridge"):
 		var logged := Checks.logged("fridge")
@@ -1634,7 +1658,17 @@ func _sync_jobs() -> void:
 		var wood: bool = Data.OVENS[G.tier("oven").type].feeds
 		var lt: Dictionary = G.s.get("oven_lit", {})
 		var lit_today: bool = int(lt.get("day", -1)) == G.s.day
-		if not wood: L.oven.text = ""
+		if not wood:
+			var okind: String = G.tier("oven").type
+			if Story.role() == "pizzaiolo" or not morning or svc != null: L.oven.text = ""
+			elif lit_today:
+				var tt := Oven.warm_deck(okind, float(G.s.clock) - float(lt.at))
+				var hot: bool = tt >= float(Data.OVENS[okind].get("set", 330)) - 15.0
+				L.oven.text = "Oven %d °C%s" % [roundi(tt), " · ready" if hot else " · heating"]
+				L.oven.modulate = _ok_col(hot, true)
+			else:
+				L.oven.text = "Oven off · tap to switch it on"
+				L.oven.modulate = Kit.TOMATO
 		elif Story.role() == "pizzaiolo": L.oven.text = "%s lit the oven" % Story.BOSS if morning else ""
 		elif not morning: L.oven.text = ""
 		elif lit_today:

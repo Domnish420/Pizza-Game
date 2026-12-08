@@ -83,7 +83,9 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       quickly): the clock 1:1 too, eight real hours up to closing time, as busy every minute as Real
 - [x] Allergen chart (the 14 allergens, from the ingredients) and a waste log with the reasons, on the phone
 - [ ] Defrosting frozen stock the day before; freezer frost
-- [ ] Oven preheating, ash clearing, maintenance; fridges and mixers breaking down
+- [x] Deck ovens switched on in the morning: each comes up to its thermostat in its real time (electric 45 min, gas
+      30, the rotating hearth an hour), bakes at the deck's heat, and dips under cold pizzas and recovers
+- [ ] Ash clearing, maintenance; fridges and mixers breaking down
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

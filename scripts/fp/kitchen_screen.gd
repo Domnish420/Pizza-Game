@@ -433,13 +433,23 @@ func job(name: String, act: Dictionary) -> void:
 		"oven": _oven_job()
 		"ladle": Kit.main.toast("Ladles hang here ready for service")
 
-## the oven: a wood oven is lit in the morning, about two hours before opening, and is then kept going; other ovens
-## open the back-of-house page
+## the oven: a wood oven is lit in the morning, about two hours before opening, and is then kept going; a deck oven
+## is switched on, three quarters of an hour or so before opening
 func _oven_job() -> void:
 	var G := Game
-	if not Data.OVENS[G.tier("oven").type].feeds:
-		if Story.role() == "pizzaiolo": Kit.main.toast("%s's oven. Keep it clean." % Story.BOSS)
-		else: open_phone("boh")
+	var kind: String = G.tier("oven").type
+	if not Data.OVENS[kind].feeds:
+		var on: Dictionary = G.s.get("oven_lit", {})
+		var want := int(Oven.warm_minutes(kind))
+		var st := int(Data.OVENS[kind].get("set", 330))
+		if Story.role() == "pizzaiolo": Kit.main.toast("%s switched the oven on first thing." % Story.BOSS)
+		elif G.s.phase != "morning": Kit.main.toast("The oven is off for the night")
+		elif int(on.get("day", -1)) == G.s.day:
+			Kit.main.toast("The oven is at about %d °C (on since %s). It is set to %d °C: about %d minutes from cold." % [
+				Oven.warm_deck(kind, float(G.s.clock) - float(on.at)), Data.hhmm(int(on.at)), st, want])
+		else:
+			_spend(1, "You switch the oven on and set it to %d °C. It takes about %d minutes to come up to heat." % [st, want], func():
+				G.s.oven_lit = {"day": G.s.day, "at": G.s.clock})
 		return
 	if Story.role() == "pizzaiolo":
 		Kit.main.toast("%s lit the oven at dawn. You will feed it during service." % Story.BOSS)

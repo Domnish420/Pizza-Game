@@ -121,6 +121,7 @@ func run() -> void:
 	G.new_game()
 	m.show_hub("home")
 	await frames(5)
+	oven_on()
 	m.screen()._go_open()
 	await frames(5)
 	m.close_modal()

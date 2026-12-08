@@ -315,6 +315,17 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     you start cold and must build the fire with customers waiting. In service the Oven button says FEED THE FIRE when
     it is burning down (it counts a log that is still catching, so you do not pile them on), and an oven tender
     feeds it for you.
+  - **A deck oven is switched on in the morning, and its deck has a temperature** (`oven.gd`, "a deck oven's heat").
+    Each has a thermostat and comes up to it as a real one does ("set" and "warm" in `upgrades.json`): the electric
+    decks to 330 °C in about 45 minutes, the gas deck to 320 °C in half an hour, the rotating hearth to 400 °C in an
+    hour. Tap the closed oven ("Oven off · tap to switch it on", a minute; on the phone, the Jobs page; on the
+    opening checklist); its label shows the heat, and the electric's own display (the model's point `temp_display`)
+    reads it in red figures, dark while it is off. Everything bakes at (heat - 100) / (set - 100) of its proper speed,
+    so a cold oven barely colours a pizza. Never switched on, you open cold (it goes on then, and the day's notes say
+    so); working for the boss, or on a training day, it was on before you came in. Each cold pizza draws the deck
+    down while its base is raw (two going in take it down some 5 °C in their first minute), and it climbs back as it
+    empties: kept full on a busy night it runs about 30 °C under its setting and bakes that much slower. The side
+    card in service shows the deck's heat and its setting.
   - Keep the touch mapping: either keep the quad as an invisible hit plane (`FPSurface.to_px`), or raycast onto the new
     mesh and convert to the same bench coordinates.
 - **No step buttons.** The owner wants the pizza free: "Don't need the base is ready button, get rid of the buttons.

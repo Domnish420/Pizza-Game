@@ -31,6 +31,7 @@ func run() -> void:
 	await today(true)
 	check(label_starting(m.content, "Your hands: Beginner") != null and SK.count() == 0, "a new game: Your hands on the phone, a beginner", SK.rank())
 	await today(false)
+	oven_on()
 	m.screen()._go_open()
 	await frames(5)
 	m.close_modal()
