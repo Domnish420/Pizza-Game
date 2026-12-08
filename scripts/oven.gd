@@ -249,6 +249,21 @@ var coals := 0.0           # the bed of embers (1 = a good bed)
 var dome := 480.0          # degrees C under the dome
 var deck := PackedFloat32Array()
 var lit := true            # false: a cold oven that has to be lit
+var ash := 0.0             # kg of ash on the hearth under the fire (Game.s.oven_ash between days)
+
+## Every log burns down to about 15 g of ash (1% of a 1.5 kg split log): a day's fire leaves 0.3-0.4 kg on the hearth
+## round it. Up to ASH_OK it does no harm; deeper, the bed chokes the air the fire draws from under it and the flames
+## burn lower (by up to a third, four days' ash), the oven heats slower in the morning, and the bed only grows: it is
+## raked out cold, first thing, into the metal bin (the morning job, before lighting).
+const ASH_LOG := 0.015
+const ASH_OK := 0.4
+
+## how freely a fire draws over this much ash (1 clean, down to 0.65 choked)
+static func draught_of(kg: float) -> float:
+	return 1.0 - clampf((kg - ASH_OK) / 3.0, 0.0, 0.35)
+
+func draught() -> float:
+	return draught_of(ash)
 
 ## the flames: each log catches (slowly on a cold hearth), burns, and fades to nothing as it burns down
 func flame() -> float:
@@ -256,7 +271,7 @@ func flame() -> float:
 	for l in logs:
 		var catch: float = min(1.0, l.age / (12.0 if coals > 0.25 else 30.0))
 		f += catch * 0.5 * (0.85 + 0.075 * l.g) * (0.4 + 0.6 * min(1.0, l.m / 0.25))
-	return f
+	return f * draught()
 
 ## all the heat the fire gives: flames and coals
 func power() -> float:
@@ -304,6 +319,7 @@ func _burn(dt: float) -> void:
 		var b: float = min(1.0, l.age / 12.0) * dt / life
 		l.m -= b
 		coals += b * 0.35
+		ash += b * ASH_LOG
 	logs = logs.filter(func(l): return l.m > 0.0)
 	coals = clamp(coals - dt * coals / 110.0, 0.0, 1.6)
 	dome += (dome_target() - dome) * (1.0 - exp(-dt / 40.0))
@@ -338,7 +354,7 @@ func start_day(minutes: float, grade: float = 2.0) -> void:
 		lit = false
 		fire = 0.0
 		return
-	dome = 20.0 + (DOME_HOT - 20.0) * (1.0 - exp(-minutes / 45.0))
+	dome = 20.0 + (DOME_HOT - 20.0) * (1.0 - exp(-minutes * draught() / 45.0))
 	coals = min(1.0, minutes / 60.0)
 	deck.resize(GW * GH)
 	for i in GW * GH:
@@ -348,9 +364,9 @@ func start_day(minutes: float, grade: float = 2.0) -> void:
 	lit = true
 	fire = power()
 
-## the dome's heat for a morning oven lit `minutes` ago (for the kitchen between services)
-static func warm_dome(minutes: float) -> float:
-	return 20.0 + (DOME_HOT - 20.0) * (1.0 - exp(-max(0.0, minutes) / 45.0))
+## the dome's heat for a morning oven lit `minutes` ago (for the kitchen between services), over this much ash
+static func warm_dome(minutes: float, ash_kg: float = 0.0) -> float:
+	return 20.0 + (DOME_HOT - 20.0) * (1.0 - exp(-max(0.0, minutes) * draught_of(ash_kg) / 45.0))
 
 ## one pizza in the wood oven: the floor from the deck under it; each edge from the dome plus the flames, by how
 ## squarely it faces the fire and how far it is from it

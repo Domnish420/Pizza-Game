@@ -85,7 +85,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [ ] Defrosting frozen stock the day before; freezer frost
 - [x] Deck ovens switched on in the morning: each comes up to its thermostat in its real time (electric 45 min, gas
       30, the rotating hearth an hour), bakes at the deck's heat, and dips under cold pizzas and recovers
-- [ ] Ash clearing, maintenance; fridges and mixers breaking down
+- [x] Ash in the wood oven: every log leaves some, a deep bed chokes the fire and slows the morning; raked out cold
+      before lighting (the oven, the Jobs page, the checklist)
+- [x] The ovens' dial thermometers are live: the needle reads the dome or the deck
+- [ ] Maintenance; fridges and mixers breaking down
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

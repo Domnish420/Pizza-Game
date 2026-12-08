@@ -2044,9 +2044,12 @@ func _light_for_service() -> void:
 		minutes = max(0.0, float(G.s.clock) - float(L.at))
 		# keeping it going all morning burns a log every half hour; if the wood ran out it went low
 		var want: float = floor(minutes / 30.0)
+		oven.ash = float(G.s.get("oven_ash", 0.0)) + Oven.ASH_LOG * 3.0             # (the three it was lit with, burnt)
 		if want > 0.0:
 			var got: float = Stock.take("wood", want).got
+			oven.ash += Oven.ASH_LOG * got
 			if got < want: minutes *= 0.5 + 0.5 * got / want
+	else: oven.ash = float(G.s.get("oven_ash", 0.0))
 	oven.start_day(minutes, float(L.get("g", 2.0)))
 	if minutes < 0.0 and not training:
 		r.notes.append("The wood oven was never lit this morning, so you opened with a cold oven.")
@@ -2740,6 +2743,7 @@ func finish(sold_out: bool) -> void:
 	if done: return
 	done = true
 	var G := Game
+	if oven.def.feeds and Story.role() != "pizzaiolo": G.s.oven_ash = oven.ash         # (the boss's oven is the boss's)
 	if not busy.is_empty(): stop_busy()
 	for e in G.s.dock: e.erase("handling")
 	for p in parties:

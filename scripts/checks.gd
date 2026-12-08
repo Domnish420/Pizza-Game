@@ -57,6 +57,9 @@ func items(kind: String) -> Array:
 			out.append(_item("traps", "Check and reset the traps", Hygiene.sprung() == 0 and Hygiene.laid() >= Hygiene.traps_wanted(), "Jobs: pest control"))
 			var lit: Dictionary = Game.s.get("oven_lit", {})
 			if Data.OVENS[Game.tier("oven").type].feeds:
+				var raked: bool = int(Game.s.get("ash_day", -1)) == Game.s.day
+				if raked or float(Game.s.get("oven_ash", 0.0)) >= Oven.ASH_OK:
+					out.append(_item("ash", "Rake yesterday's ash out of the cold oven", raked, "The oven"))
 				out.append(_item("oven", "Light the wood oven, two hours before opening", int(lit.get("day", -1)) == Game.s.day, "The oven"))
 			else:
 				out.append(_item("oven", "Switch the oven on, %d minutes before opening" % int(Oven.warm_minutes(Game.tier("oven").type)),

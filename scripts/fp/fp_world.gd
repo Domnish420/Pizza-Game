@@ -601,6 +601,7 @@ func _oven() -> void:
 		oven_display.position = Vector3(-0.0005, 0, 0)
 		oven_display.rotation_degrees.y = -90.0            # (facing the room, -X)
 		dp.add_child(oven_display)
+	oven_needle = om.find_child("temp_needle", true, false) as Node3D
 	if not dome_oven: _prop("wall.patch" + ("" if dine else "_van"), Vector3.ZERO, func(_r: Node3D): pass)     # (the dome's opening in the wall, filled)
 	if Game.tier("oven").type == "wood":       # the logs, stacked in the store under the landing
 		var logs := _prop("logs", Vector3(ov_xm + 0.08, 0.12, 0.2), _mk_logs)
@@ -653,6 +654,7 @@ var turner: Node3D                     # the turning peel
 var grip_at = null                     # where your right hand holds the peel's handle (or null)
 var oven_door: Node3D
 var oven_display: Label3D                 # an electric deck's temperature display
+var oven_needle: Node3D                   # the oven's dial thermometer's needle (0-500 °C, turned about +X)
 var prep_screen: Label3D                 # the prep list on the tablet between services
 var fire_oven: Oven                    # between services: the wood oven's fire as it is this morning
 
@@ -850,11 +852,13 @@ func _sync_oven() -> void:
 				oven_labels[key].queue_free()
 				oven_labels.erase(key)
 	_sync_fire(ov)
-	_sync_display(ov.deck_t if ov != null and not ov.def.feeds else -1.0)
+	_sync_display(ov.dome if ov.def.feeds else ov.deck_t, ov.def.feeds)
 
-## an electric deck's display: the deck's heat in red figures; dark while it is off
-func _sync_display(t: float) -> void:
-	if oven_display == null: return
+## the oven's heat on its gauges: an electric deck's display in red figures (dark while it is off: t < 0), the dial's
+## needle (a dome oven's reads the dome) from 0 °C at the lower left round to 500 °C at the lower right
+func _sync_display(t: float, dome := false) -> void:
+	if oven_needle != null: oven_needle.rotation_degrees.x = -135.0 + 270.0 * clampf(maxf(t, Oven.ROOM), 0.0, 500.0) / 500.0
+	if oven_display == null or dome: return
 	var s := "" if t < 0.0 else "%d" % int(round(t))
 	if oven_display.text != s: oven_display.text = s
 
@@ -928,7 +932,7 @@ func _sync_closed_oven() -> void:
 	if not lit: return
 	if fire_oven.logs.size() < 2: fire_oven.add_log(2.0)
 	fire_oven.step(get_process_delta_time(), 1.0)
-	fire_oven.dome = Oven.warm_dome(float(Game.s.clock) - float(L.get("at", Game.s.clock - 120)))
+	fire_oven.dome = Oven.warm_dome(float(Game.s.clock) - float(L.get("at", Game.s.clock - 120)), float(Game.s.get("oven_ash", 0.0)))
 	_sync_fire(fire_oven)
 
 func _mk_oven(r: Node3D, kind: String) -> void:
@@ -1587,11 +1591,13 @@ func _sync_jobs() -> void:
 	var morning: bool = G.s.phase == "morning"
 	var L := job_labels
 	if floor_dirt != null: floor_dirt.sync(Hygiene.level("boh"), int(G.s.day))
-	if svc == null and oven_display != null:
+	if svc == null and (oven_display != null or oven_needle != null):
 		var on: Dictionary = G.s.get("oven_lit", {})
 		var on_now: bool = G.s.phase == "morning" and (int(on.get("day", -1)) == G.s.day or Story.role() == "pizzaiolo")
 		var mins: float = (150.0 if Story.role() == "pizzaiolo" else float(G.s.clock) - float(on.get("at", G.s.clock))) if on_now else -1.0
-		_sync_display(Oven.warm_deck(G.tier("oven").type, mins) if on_now else -1.0)
+		var okind: String = G.tier("oven").type
+		if Data.OVENS[okind].feeds: _sync_display(Oven.warm_dome(mins, float(G.s.get("oven_ash", 0.0))) if on_now else Oven.ROOM, true)
+		else: _sync_display(Oven.warm_deck(okind, mins) if on_now else -1.0)
 	if prep_screen != null: prep_screen.text = _prep_text(morning)
 	if L.has("temp_fridge"):
 		var logged := Checks.logged("fridge")
@@ -1672,9 +1678,12 @@ func _sync_jobs() -> void:
 		elif Story.role() == "pizzaiolo": L.oven.text = "%s lit the oven" % Story.BOSS if morning else ""
 		elif not morning: L.oven.text = ""
 		elif lit_today:
-			var dm := Oven.warm_dome(float(G.s.clock) - float(lt.at))
+			var dm := Oven.warm_dome(float(G.s.clock) - float(lt.at), float(G.s.get("oven_ash", 0.0)))
 			L.oven.text = "Oven about %d °C%s" % [dm, " · ready" if dm >= 430.0 else " · heating"]
 			L.oven.modulate = _ok_col(dm >= 430.0, true)
+		elif float(G.s.get("oven_ash", 0.0)) >= Oven.ASH_OK:
+			L.oven.text = "Ash in the oven (%.1f kg) · tap to rake it out" % G.s.oven_ash
+			L.oven.modulate = Kit.CHEESE
 		else:
 			L.oven.text = "Oven cold · tap to light it"
 			L.oven.modulate = Kit.TOMATO

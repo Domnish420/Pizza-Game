@@ -460,7 +460,12 @@ func _oven_job() -> void:
 		return
 	if int(L.get("day", -1)) == G.s.day:
 		var m := float(G.s.clock) - float(L.at)
-		Kit.main.toast("The oven is at about %d °C (lit at %s). It wants 450 °C by opening: about two hours from lighting." % [Oven.warm_dome(m), Data.hhmm(int(L.at))])
+		Kit.main.toast("The oven is at about %d °C (lit at %s). It wants 450 °C by opening: about two hours from lighting." % [Oven.warm_dome(m, float(G.s.get("oven_ash", 0.0))), Data.hhmm(int(L.at))])
+		return
+	if float(G.s.get("oven_ash", 0.0)) >= Oven.ASH_OK:
+		_spend(5, "You rake the old ash (%.1f kg) out of the cold oven into the metal bin. Now it will draw." % G.s.oven_ash, func():
+			G.s.oven_ash = 0.0
+			G.s.ash_day = G.s.day)
 		return
 	if Stock.have("wood") < 3.0:
 		Kit.main.toast("You need at least 3 logs to light it, and you have %d. Order firewood." % int(Stock.have("wood")), true)

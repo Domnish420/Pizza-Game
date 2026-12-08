@@ -281,15 +281,22 @@ def _deck_stone():
     return mat("deck_stone", "#dcc49c", rough=0.85, tex="stone", uvs=0.5)
 
 
-def _dial(x, y, z, face_m):
-    """a round temperature gauge on a front facing -X"""
+def _dial(x, y, z, face_m, live=False):
+    """a round temperature gauge on a front facing -X, 0-500 °C clockwise from lower left to lower right (its red
+    band 300-400). Live: its needle is a part of its own the game turns to the oven's heat (the point 'temp_needle' at
+    its pivot, the needle up its +Y; turned about +X, clockwise as you face it)"""
     cyl(0.062, 0.024, (x - 0.006, y, z), chrome(), axis="x", seg=24, name="dial_rim")
     cyl(0.052, 0.004, (x - 0.019, y, z), mat("dial_face", "#fbfaf4", rough=0.5), axis="x", seg=24, name="dial_face")
     for i in range(7):
         a = math.radians(-135 + i * 45)
         box((0.002, 0.012, 0.003), (x - 0.0215, y + math.cos(a) * 0.04, z - math.sin(a) * 0.04), black(), rot=(math.degrees(a), 0, 0), name="dial_tick")
     lathe([(0.0, 0.0), (0.04, 0.0), (0.04, 0.003), (0.0, 0.003)], (x - 0.0215, y, z), mat("dial_hot", TOMATO, rough=0.5), seg=18, rot=(0, 0, 90), arc=70, name="dial_band")
-    box((0.003, 0.042, 0.005), (x - 0.0235, y + 0.012, z - 0.012), red(), rot=(-40, 0, 0), name="dial_needle")
+    if live:
+        root = empty("temp_needle", (x - 0.0235, y, z))
+        nd = box((0.003, 0.042, 0.005), (0.0, 0.012, 0.0), red(), bevel=0, name="temp_needle_mesh")
+        nd.parent = root
+    else:
+        box((0.003, 0.042, 0.005), (x - 0.0235, y + 0.012, z - 0.012), red(), rot=(-40, 0, 0), name="dial_needle")
     cyl(0.007, 0.006, (x - 0.024, y, z), black(), axis="x", seg=10, name="dial_pin")
 
 
@@ -371,7 +378,7 @@ def _deck_column(x, y0, y1, z0, z1, panel_m, knob_m, top=True):
     temperature display, the top and deck heat knobs (cielo, platea) and the power lamp"""
     zc = (z0 + z1) / 2
     box((0.006, y1 - y0 - 0.03, z1 - z0 - 0.03), (x - 0.003, (y0 + y1) / 2, zc), panel_m, bevel=0.003, name="panel")
-    _dial(x - 0.002, y1 - 0.085, zc, panel_m)
+    _dial(x - 0.002, y1 - 0.085, zc, panel_m, live=top)
     box((0.006, 0.04, 0.1), (x - 0.008, y1 - 0.18, zc), black(), bevel=0, name="display")
     if top:                    # (the working deck's: the game writes its heat here, red figures facing the room)
         empty("temp_display", (x - 0.0115, y1 - 0.18, zc))
@@ -469,7 +476,7 @@ def deck_oven(key):
         for i in range(6):
             cyl(0.008, 0.026, (xf - 0.01, py - 0.045, zc + 0.06 + i * 0.048), flame, seg=8, r2=0.002, name="flame")
         # the thermometer over the mouth, the flue up from the back into the hood, the gas pipe from the wall
-        _dial(xf - 0.002, y + h + 0.085, zc + w / 2 - 0.12, steel())
+        _dial(xf - 0.002, y + h + 0.085, zc + w / 2 - 0.12, steel(), live=True)
         _flue(BACK_X - 0.16, zc, y1, 0.065)
         tube([(BACK_X - 0.06, 0.25, zr - 0.06), (BACK_X - 0.06, y0 + 0.05, zr - 0.06)], 0.016, mat("gas_pipe", "#d4a72c", rough=0.4, metal=0.3), name="gas_pipe")
         box((0.05, 0.03, 0.03), (BACK_X - 0.06, 0.45, zr - 0.06), mat("valve", "#e0b23a", rough=0.4, metal=0.3), bevel=0.006, name="gas_valve")
@@ -669,12 +676,12 @@ def dome_oven(kind):
     # the maker's badge on the arch, the thermometer beside it
     badge("ARDENTE" if wood else "ARDENTE ROTO", (DXM - 0.002, DYD + 0.47, DVZ), (0, -90, 0), 0.26, 0.05,
           plate_col="#b8862e", text_col="#2a2118", metal_text=False)
-    _dial(DXM + 0.002, DYD + 0.43, DVZ + 0.25, face_m)
+    _dial(DXM + 0.002, DYD + 0.43, DVZ + 0.25, face_m, live=True)
 
 
 # the inside-out chamber stays its own part, so the checks can tell it is meant to be inside out
-deck_oven.keep = ("chamber",)
-dome_oven.keep = ("chamber",)
+deck_oven.keep = ("chamber", "temp_needle_mesh")
+dome_oven.keep = ("chamber", "temp_needle_mesh")
 dome_oven.after = _soot
 
 

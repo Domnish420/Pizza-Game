@@ -26,6 +26,10 @@ func run_for(ov, sec: float, busy: bool = false) -> void:
 			if busy: put_in(ov, o.slot)
 		t += 0.1
 
+## where the dial's needle points for t °C: 0 at the lower left (-135°), 500 at the lower right (+135°)
+func needle(t: float) -> float:
+	return -135.0 + 270.0 * clampf(t, 0.0, 500.0) / 500.0
+
 func run() -> void:
 	Ov = load("res://scripts/oven.gd")
 	G.new_game()
@@ -88,6 +92,7 @@ func run() -> void:
 	fw._sync_jobs()
 	check(fw.job_labels.oven.text.begins_with("Oven off"), "its label: off, tap to switch it on", fw.job_labels.oven.text)
 	check(fw.oven_display != null and fw.oven_display.text == "", "the electric's display is dark", fw.oven_display.text if fw.oven_display != null else null)
+	check(fw.oven_needle != null and absf(fw.oven_needle.rotation_degrees.x - needle(Ov.ROOM)) < 0.5, "its dial's needle rests at room heat, at the bottom of the scale", fw.oven_needle.rotation_degrees.x if fw.oven_needle != null else null)
 	var clock0: float = G.s.clock
 	k._oven_job()
 	await frames(2)
@@ -99,6 +104,7 @@ func run() -> void:
 	await frames(2)
 	var shown := int(fw.oven_display.text)
 	check(shown > 230 and shown < 280 and fw.job_labels.oven.text.ends_with("heating"), "twenty minutes on, its display reads about 250 °C, heating", [fw.oven_display.text, fw.job_labels.oven.text])
+	check(absf(fw.oven_needle.rotation_degrees.x - needle(shown)) < 1.0 and absf(fw.oven_needle.rotation_degrees.x) < 15.0, "and the dial's needle with it, near the top of the scale", snappedf(fw.oven_needle.rotation_degrees.x, 0.1))
 	fw.goto("oven")
 	await wait(1.2)
 	await shot("display")
@@ -118,6 +124,7 @@ func run() -> void:
 	check(svc.oven.deck_t > e_set - 10.0, "service opens with the deck at its heat", snappedf(svc.oven.deck_t, 0.1))
 	svc.fp.world._sync_oven()
 	check(int(svc.fp.world.oven_display.text) == int(round(svc.oven.deck_t)), "the display shows the deck's heat in service", svc.fp.world.oven_display.text)
+	check(absf(svc.fp.world.oven_needle.rotation_degrees.x - needle(svc.oven.deck_t)) < 0.5, "and so does the needle", snappedf(svc.fp.world.oven_needle.rotation_degrees.x, 0.1))
 	m.close_modal()
 	await frames(3)
 

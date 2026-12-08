@@ -107,9 +107,16 @@ func _ready() -> void:
 						"The oven is on: about %d minutes to come up to heat" % int(Oven.warm_minutes(okind))), "ghost", 15)
 				ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				lc[1].add_child(ob)
+		if Data.OVENS[G.tier("oven").type].feeds and morning and int(lit.get("day", -1)) != G.s.day and float(G.s.get("oven_ash", 0.0)) >= 0.1:
+			var ab := Kit.button("Rake out the ash (%.1f kg) · 5 min" % G.s.oven_ash, func():
+				_do(5, func():
+					Game.s.oven_ash = 0.0
+					Game.s.ash_day = Game.s.day, "The ash is out: the fire will draw"), "ghost", 15)
+			ab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			lc[1].add_child(ab)
 		if Data.OVENS[G.tier("oven").type].feeds and morning:
 			if int(lit.get("day", -1)) == G.s.day:
-				lc[1].add_child(Kit.label("The oven is at about %d °C (lit at %s)." % [Oven.warm_dome(float(G.s.clock) - float(lit.at)), Data.hhmm(int(lit.at))], 15, Kit.MUTED))
+				lc[1].add_child(Kit.label("The oven is at about %d °C (lit at %s)." % [Oven.warm_dome(float(G.s.clock) - float(lit.at), float(G.s.get("oven_ash", 0.0))), Data.hhmm(int(lit.at))], 15, Kit.MUTED))
 			else:
 				var lb := Kit.button("Light the wood oven · 3 logs, 10 min", func():
 					if Stock.have("wood") < 3.0:

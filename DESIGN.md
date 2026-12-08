@@ -315,6 +315,16 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     you start cold and must build the fire with customers waiting. In service the Oven button says FEED THE FIRE when
     it is burning down (it counts a log that is still catching, so you do not pile them on), and an oven tender
     feeds it for you.
+  - **Ash builds up in the wood oven** (`oven.gd`, ASH_LOG). Every log burns down to about 15 g of ash, so a day's
+    fire leaves 0.3-0.4 kg on the hearth. Up to 0.4 kg it does no harm; deeper, the bed chokes the air the fire draws
+    (`draught()`: the flames burn lower, by up to a third at about four days' ash) and the oven comes up slower in the
+    morning. The ash stays from day to day (`Game.s.oven_ash`) until you rake it out cold, first thing, before
+    lighting: a tap on the oven when its label says "Ash in the oven · tap to rake it out" (five minutes), or the Jobs
+    page; it is on the opening checklist when there is enough to matter. Working for the boss, the boss's oven is not
+    yours to keep.
+  - **The ovens' dial thermometers are live** (the model's `temp_needle`, turned by `fp_world._sync_display`): 0 °C at
+    the lower left round to 500 °C at the lower right, the red band 300-400 °C. A dome oven's reads the dome, a deck
+    oven's its deck, in the morning and in service.
   - **A deck oven is switched on in the morning, and its deck has a temperature** (`oven.gd`, "a deck oven's heat").
     Each has a thermostat and comes up to it as a real one does ("set" and "warm" in `upgrades.json`): the electric
     decks to 330 °C in about 45 minutes, the gas deck to 320 °C in half an hour, the rotating hearth to 400 °C in an
