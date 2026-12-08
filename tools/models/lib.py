@@ -720,6 +720,42 @@ def lathe(profile, pos, m, seg=24, name="lathe", parent=None, smooth=True, rot=(
     return _finish_bm(bm, name, m, pos, rot, smooth, parent, scale=scale)
 
 
+def rlathe(profile, hx, hz, rc, pos, m, cseg=4, name="rlathe", parent=None, smooth=True, rot=(0, 0, 0)):
+    """lathe() round a rounded rectangle instead of a circle: moulded tubs, buckets and bins. The rectangle has half
+    sizes hx (along X) and hz (along Z) and corner radius rc; each profile point (s, y) is that outline grown by s (shrunk
+    when s is negative) at height y, and s None is the centre (to close a floor or a lid)"""
+    bm = bmesh.new()
+    n = 4 * (cseg + 1)
+    rings = []
+    for (s, y) in profile:
+        if s is None:
+            rings.append([bm.verts.new((0.0, y, 0.0))] * n)
+            continue
+        r = max(rc + s, 0.002)
+        cx, cz = max(hx + s - r, 0.0), max(hz + s - r, 0.0)
+        ring = []
+        for q, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for i in range(cseg + 1):
+                a = math.radians(90.0 * q + 90.0 * i / cseg)
+                ring.append(bm.verts.new((sx * cx + math.cos(a) * r, y, sz * cz + math.sin(a) * r)))
+        rings.append(ring)
+    for j in range(len(rings) - 1):
+        A, B = rings[j], rings[j + 1]
+        for i in range(n):
+            i2 = (i + 1) % n
+            uniq = []
+            for v in (A[i], A[i2], B[i2], B[i]):
+                if v not in uniq: uniq.append(v)
+            if len(uniq) >= 3:
+                try:
+                    bm.faces.new(uniq)
+                except ValueError:
+                    pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish_bm(bm, name, m, pos, rot, smooth, parent)
+
+
 def sphere(r, pos, m, seg=16, rings=10, scale=(1, 1, 1), rot=(0, 0, 0), name="sphere", parent=None):
     prof = [(math.sin(math.pi * i / rings) * r, -math.cos(math.pi * i / rings) * r) for i in range(rings + 1)]
     return lathe(prof, pos, m, seg=seg, name=name, parent=parent, rot=rot, scale=scale)

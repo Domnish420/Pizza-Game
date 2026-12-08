@@ -32,7 +32,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from common import DXM, DVZ          # (where the dome oven's log store is)
+from common import DXM, DVZ, LADLE_X          # (where the dome oven's log store is; the ladles' hooks)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MODELS = os.path.join(ROOT, "assets", "models")
 OUTDIR = "/tmp/previews"
@@ -47,8 +47,8 @@ MOUNTED = {"counter": "ticket rail on the wall", "counter.side": "ladle rail and
 
 
 # which way each model's front faces in the game (the player sees that side); everything else faces +Z
-FACING = {"oven.*": "-x", "logs": "-x", "prep": "+x", "mixer": "+x", "bowl": "+x", "fridge": "-z", "thermometer": "-z",
-          "freezer": "-z", "drystore": "-z", "trapbox": "-z", "mop": "+x", "crates": "+x", "hand.*": "-z", "oven_door.*": "-x",
+FACING = {"pass": "-x", "oven.*": "-x", "logs": "-x", "prep": "+x", "mixer": "+x", "bowl": "+x", "fridge": "-z", "thermometer": "-z",
+          "freezer": "-z", "drystore": "-z", "trapbox": "+z", "mop": "-z", "crates": "+x", "hand.*": "-z", "oven_door.*": "-x",
           "wall.*": "-x"}
 _B = {"+z": (0, -1, 0), "-z": (0, 1, 0), "+x": (1, 0, 0), "-x": (-1, 0, 0)}
 
@@ -442,11 +442,12 @@ def scene(name):
     load("oven.electric" if van else "oven.wood")
     if van: load("wall.patch_van")                              # (a deck oven stands in front of the dome's opening)
     if not van: load("logs", (DXM + 0.08, 0.12, DVZ))         # in the dome oven's log store
-    for k, p in [("pass", (1.5, 0.92, -1.02)), ("bin", (-0.62, 0.92, -0.78)), ("sheeter", (-0.62, 0.92, -0.45)),
-                 ("crates", (-1.2, 0, 0.75)), ("fridge", (-0.6, 0, 0.855)), ("thermometer", (-0.43, 1.45, 0.44)),
-                 ("freezer", (1.25, 0, 0.98)), ("drystore", (0.42, 0, 1.045)), ("mop", (-1.28, 0, 0.25)),
-                 ("spray", (0.62, 0.92, -0.52)), ("trapbox", (-1.3, 0, 1.12)), ("boxes", (1.32, 1.8, -1.0)),
-                 ("bowl" if van else "mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.47, 0.92, -0.395)),
+    for k, p in [("pass", (1.47, 0.92, -0.885)), ("bin", (-0.62, 0.92, -0.78)), ("sheeter", (-0.62, 0.92, -0.45)),
+                 ("crates", (-1.2, 0, 0.72)), ("fridge", (-0.6, 0, 0.855)), ("thermometer", (-0.43, 1.45, 0.44)),
+                 ("freezer", (1.25, 0, 0.98)), ("drystore", (0.42, 0, 1.045)), ("mop", (-1.29, 0, 1.105)),
+                 ("spray", (0.72, 0.92, -0.42)), ("trapbox", (-1.44, 0, 0.27)), ("boxes", (1.2, 1.56, -0.91)),
+                 ("bowl" if van else "mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.468, 0.92, -0.473)),
+                 ("dough_tray", (0.61, 0.92, -0.71)), ("box_bundle", (-0.255, 0, 0.86)),
                  ("clipboard", (-0.98, 1.55, -1.08)), ("sign", (0.58, 1.66, -1.06)),
                  ("timeclock", (0.0, 2.11, -1.087))]:
         if k == "freezer" and van: continue
@@ -455,8 +456,8 @@ def scene(name):
     pw = 1.5 / n
     for i in range(n):
         load("pan", (-0.75 + pw * (i + 0.5), 0.99, -1.0), scale=(pw * 0.96 / 0.1, 1, 1))
-    for i, oz in enumerate((1, 2, 3, 4)):
-        load("ladle.%d" % oz, (0.9 + i * 0.11, 1.3, -1.02))
+    for oz in (1, 2, 3, 4, 6, 8):
+        load("ladle.%d" % oz, (LADLE_X[oz], 1.3, -1.02))
     for i in range(3):
         load("ticket", (-0.74 + i * 0.205, 1.82, -1.05))
     if van:

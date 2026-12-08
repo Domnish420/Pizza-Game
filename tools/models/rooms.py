@@ -55,12 +55,38 @@ def _canopy():
     text("AERA", (x_out - 0.0045, 2.2, 0.6), mat("plate_text", "#d9dcdd", rough=0.3, metal=1.0), size=0.022, depth=0.001, rot=(0, -90, 0), name="aera_text")
 
 
+EXT_R = 0.08                     # a 6 litre foam extinguisher: 160 across, 520 high to the top of its lever
+
+
 def _extinguisher(pos):
+    """a 6 litre foam extinguisher on its wall bracket, pos its base (the middle of its foot); the wall is behind it
+    (+Z), its front with the gauge and the cream band naming its type toward the room, the hose clipped down its
+    right side, and its ID sign above it on the wall"""
     x, y, z = pos
-    cyl(0.07, 0.42, (x, y + 0.21, z), red(), seg=20, bevel=0.03, name="ext")
-    cyl(0.025, 0.06, (x, y + 0.45, z), black(), name="ext_valve")
-    tube([(x, y + 0.47, z), (x + 0.06, y + 0.46, z - 0.02), (x + 0.08, y + 0.3, z - 0.06)], 0.009, black(), name="ext_hose")
-    box((0.1, 0.05, 0.02), (x, y + 0.25, z + 0.075), steel_dark(), name="ext_bracket")
+    r = EXT_R
+    cream = mat("ext_cream", "#efe4c4", rough=0.5)
+    lathe([(0.0, 0.0), (r - 0.012, 0.0), (r, 0.014), (r, 0.36), (r * 0.82, 0.415), (0.03, 0.44), (0.0, 0.44)], (x, y, z), red(),
+          seg=24, name="ext")
+    cyl(r + 0.0012, 0.09, (x, y + 0.21, z), cream, seg=24, name="ext_band")
+    text("FOAM", (x, y + 0.2, z - r - 0.003), red(), size=0.026, depth=0.002, rot=(0, 180, 0), name="ext_text")
+    cyl(0.022, 0.035, (x, y + 0.455, z), black(), seg=14, name="ext_valve")
+    box((0.11, 0.012, 0.026), (x + 0.025, y + 0.478, z), black(), rot=(0, 0, -6), bevel=0.004, name="ext_handle")
+    box((0.1, 0.01, 0.024), (x + 0.03, y + 0.5, z), black(), rot=(0, 0, -16), bevel=0.004, name="ext_lever")
+    box((0.006, 0.02, 0.03), (x - 0.006, y + 0.49, z), mat("ext_pin", "#d9b23f", rough=0.4, metal=0.6), bevel=0, name="ext_pin")
+    cyl(0.017, 0.012, (x - 0.022, y + 0.462, z - 0.024), chrome(), axis="z", seg=14, name="ext_gauge")
+    cyl(0.013, 0.002, (x - 0.022, y + 0.462, z - 0.031), mat("ext_gauge_face", "#f4f4f0", rough=0.4), axis="z", seg=14, name="ext_gauge")
+    tube([(x + 0.02, y + 0.45, z), (x + 0.07, y + 0.43, z - 0.02), (x + 0.092, y + 0.34, z - 0.035), (x + 0.092, y + 0.11, z - 0.035)],
+         0.009, black(), name="ext_hose")
+    cyl(0.012, 0.06, (x + 0.092, y + 0.08, z - 0.035), black(), seg=12, r2=0.009, name="ext_nozzle")
+    box((0.02, 0.03, 0.03), (x + 0.088, y + 0.15, z - 0.02), steel_dark(), bevel=0.003, name="ext_clip")
+    box((0.1, 0.06, 0.025), (x, y + 0.3, z + r + 0.0125), steel_dark(), bevel=0.004, name="ext_bracket")
+    box((0.03, 0.05, 0.03), (x, y + 0.33, z + r - 0.002), steel_dark(), bevel=0.004, name="ext_bracket_hook")
+    # the ID sign over it: what it is and what it is for (a red panel, the cream band of the foam type)
+    wz = z + r + 0.025 - 0.002
+    box((0.15, 0.2, 0.004), (x, y + 0.72, wz), red(), bevel=0, name="ext_sign")
+    box((0.13, 0.05, 0.005), (x, y + 0.68, wz), cream, bevel=0, name="ext_sign_band")
+    text("FIRE", (x, y + 0.775, wz - 0.003), cream, size=0.03, depth=0.0015, rot=(0, 180, 0), name="ext_sign_text")
+    text("FOAM", (x, y + 0.68, wz - 0.003), red(), size=0.026, depth=0.0015, rot=(0, 180, 0), name="ext_sign_text")
 
 
 def _cove(m, wall, a, b):
@@ -174,6 +200,10 @@ def room(dine):
         box((3.32, 0.28, 0.06), (0, 2.11, -1.12), wall, name="header")
         box((3.32, 0.05, 0.08), (0, 1.97, -1.12), steel(), name="header_trim")
         box((3.32, 0.9, 0.06), (0, 0.45, -1.13), wall, name="low_wall")
+        # the pass is open over the pizza counter; behind the side counter the wall goes up (the ladle rail and the
+        # box shelf are on it), a stainless trim on its edge
+        box((0.82, 1.07, 0.06), (1.23, 0.9 + 1.07 / 2, -1.12), wall, name="side_wall")
+        box((0.03, 1.07, 0.08), (0.835, 0.9 + 1.07 / 2, -1.12), steel(), name="side_wall_trim")
     else:
         # the van's hatch: x -0.8..0.8, y 1.05..1.85; cladding inside, the van's paint outside
         for (sx, sy, cx, cy) in [(3.32, 1.05, 0, 0.525), (3.32, 0.4, 0, 2.05), (0.85, 0.8, -1.225, 1.45), (0.85, 0.8, 1.225, 1.45)]:
@@ -220,6 +250,7 @@ def room(dine):
     # a band of colour round the walls, just above the counters
     band = mat("band", TOMATO, rough=0.45) if not dine else pbr("band_tiles", "subway", uvs=0.6, tint="#3f8a5c")    # a row of green tiles
     runs = [(3.24, 0.012, 0, 1.274), (0.012, 1.48, -1.614, -0.4), (0.012, 0.15, -1.614, 1.22)]
+    if dine: runs.append((0.77, 0.012, 1.235, -1.084))          # on the wall behind the side counter
     # (along the right wall it stops either side of the oven's half-dome, or its patch: wall.patch)
     hz0, hz1 = min(p[0] for p in oven_hole()), max(p[0] for p in oven_hole())
     runs += [(0.012, hz0 + 1.12, 1.614, (hz0 - 1.12) / 2), (0.012, 1.28 - hz1, 1.614, (hz1 + 1.28) / 2)]
@@ -230,7 +261,7 @@ def room(dine):
     box((0.3, 0.36, 0.1), (-1.25, 1.92, 1.25), mat("fusebox", "#e6e6e2", rough=0.5), bevel=0.01, name="fusebox")
     box((0.26, 0.3, 0.12), (-0.16, 1.45, 1.22), white(), bevel=0.02, name="towels")
     box((0.18, 0.02, 0.01), (-0.16, 1.32, 1.16), mat("towel_paper", "#fbfbf8", rough=0.9), name="towel_end")
-    _extinguisher((-1.5, 0.55, 1.2))
+    _extinguisher((-1.5, 0.5, 1.28 - 0.025 - EXT_R))        # over the mop bucket, its lever at 1 m
     if dine:
         floor_tile = floor_m
         _cove(floor_tile, "back", -1.62, 1.62)

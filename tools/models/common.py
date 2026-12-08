@@ -51,12 +51,18 @@ def emit_cool(): return mat("emit_cool", "#f4fbff", rough=0.5, emit="#eaf6ff", e
 def paint(name, col, rough=0.5): return mat(name, col, rough=rough)
 
 
+# the side counter (FPWorld follows these): the cutting board's middle (500 x 500, its top at 0.95), and the ladle rail's
+# hook for each ladle size, spaced by the bowls (a 1 oz bowl is 48 across, an 8 oz 97) so they hang clear of each other
+BOARD = (1.065, 0.935, -0.72)
+LADLE_X = {1: 0.86, 2: 0.923, 3: 0.996, 4: 1.077, 6: 1.168, 8: 1.268}
+
+
 # where the game puts each prop (FPWorld), for baking a room with its fixtures standing in it
-PLACES = [("pass", (1.5, 0.92, -1.02)), ("bin", (-0.62, 0.92, -0.78)), ("crates", (-1.2, 0, 0.75)),
+PLACES = [("pass", (1.47, 0.92, -0.885)), ("bin", (-0.62, 0.92, -0.78)), ("crates", (-1.2, 0, 0.72)),
           ("fridge", (-0.6, 0, 0.855)), ("freezer", (1.25, 0, 1.0)), ("drystore", (0.42, 0, 1.045)),
-          ("mop", (-1.28, 0, 0.25)), ("trapbox", (-1.3, 0, 1.12)), ("boxes", (1.32, 1.8, -1.0)),
-          ("mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.47, 0.92, -0.38)), ("clipboard", (-0.98, 1.55, -1.08)),
-          ("timeclock", (0.0, 2.11, -1.087))]
+          ("mop", (-1.29, 0, 1.105)), ("trapbox", (-1.44, 0, 0.27)), ("boxes", (1.2, 1.56, -0.91)),
+          ("box_bundle", (-0.255, 0, 0.86)), ("mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.468, 0.92, -0.473)),
+          ("dough_tray", (0.61, 0.92, -0.71)), ("clipboard", (-0.98, 1.55, -1.08)), ("timeclock", (0.0, 2.11, -1.087))]
 
 
 def bar_handle(p0, p1, out, off=0.035, r=0.0095, m=None):

@@ -140,67 +140,155 @@ def drystore():
         box((0.181, 0.06, 0.141), (-0.24 + i * 0.24, 1.76, 0.0), mat("pack_band_%d" % i, ["#b8352b", "#2f5d8a", "#3f6b35"][i], rough=0.6), name="pack_band")
 
 
+MOP = (0.57, 0.34)                   # the Mopmate bucket: 570 long (X) x 340 wide (Z) over its rim
+MOP_RIM = 0.43                       # the rim's height on its castors
+MOP_TOP = 0.82                       # the wringer's lever at its top
+
+
 @model("mop")
 def mop():
-    """mop bucket with its wringer, and the mop"""
+    """the kitchen's mop bucket (Mopmate, about 30 litres: 570 x 340, 820 high with its side-press wringer): a moulded
+    yellow bucket, tapering to its base, on four swivel castors; the grey wringer clamped over its +X end, its lever up;
+    a cotton mop on a 1.4 m handle standing in the wringer and leaning on the wall behind (+Z). Built round the middle
+    of its rim, its base on the floor; long side toward -Z, the room"""
     yel = mat("bucket_yellow", "#e8c23a", rough=0.45)
-    lathe([(0.0, 0.04), (0.15, 0.04), (0.17, 0.3), (0.175, 0.31), (0.16, 0.31), (0.145, 0.06), (0.0, 0.06)], (0, 0, 0), yel, seg=20, name="bucket")
-    cyl(0.14, 0.004, (0, 0.2, 0), mat("water", "#8aa7a0", rough=0.1, metal=0.1), seg=20, name="water")
-    for (x, z) in [(-0.12, -0.12), (0.12, -0.12), (-0.12, 0.12), (0.12, 0.12)]:
-        sphere(0.025, (x, 0.025, z), black(), seg=8, rings=6, name="wheel")
-    box((0.2, 0.12, 0.14), (0.0, 0.36, 0.08), mat("wringer", "#3a5f9a", rough=0.5), bevel=0.01, name="wringer")
-    tube([(0.08, 0.3, 0.08), (0.08, 0.6, 0.12)], 0.012, mat("wringer_arm", "#3a5f9a", rough=0.5), name="wringer_arm")
-    tube([(-0.05, 0.12, -0.04), (0.06, 1.3, -0.16)], 0.014, mat("mop_stick", "#9aa0a3", rough=0.3, metal=0.7), name="mop_stick")
-    blobs([("ball", (-0.05, 0.12, -0.04), 0.07), ("ellipsoid", (-0.05, 0.1, -0.04), 0.08, (1.0, 0.5, 1.0))], mat("mop_head", "#dfe6e8", rough=0.95), res=0.02, name="mop_head", tris=200)
+    ochre = mat("bucket_mould", "#c9a12a", rough=0.5)
+    grey = mat("wringer", "#5d6770", rough=0.45)
+    L, W = MOP
+    hx, hz = L / 2 - 0.008, W / 2 - 0.008                   # the outline the profile grows from (the lip is 8 mm out)
+    y0 = 0.075                                              # the bucket's base on its castors
+    rlathe([(None, y0), (-0.036, y0), (-0.03, y0 + 0.012), (-0.004, MOP_RIM - 0.03), (0.006, MOP_RIM - 0.022),
+            (0.008, MOP_RIM - 0.006), (0.0, MOP_RIM), (-0.008, MOP_RIM - 0.006), (-0.036, y0 + 0.02), (None, y0 + 0.02)],
+           hx, hz, 0.06, (0, 0, 0), yel, cseg=4, name="bucket")
+    # grey, soapy water a third full
+    wy = 0.22
+    s = -0.008 - 0.028 * (MOP_RIM - 0.006 - wy) / (MOP_RIM - 0.026 - y0)
+    rlathe([(None, wy - 0.004), (s - 0.001, wy - 0.004), (s, wy), (None, wy)], hx, hz, 0.06, (0, 0, 0),
+           mat("mop_water", "#9aaba6", rough=0.1, metal=0.1), cseg=4, name="water")
+    # the name moulded in its long side, toward the room (the side leans out 5 degrees as the bucket widens)
+    text("MOPMATE", (-0.08, 0.27, -(hz - 0.016) - 0.002), ochre, size=0.042, depth=0.003, rot=(4.8, 180, 0), name="mould_text")
+    for x in (0.07, 0.2):
+        box((0.004, 0.18, 0.012), (x, 0.26, -(hz - 0.0156) - 0.002), ochre, bevel=0, rot=(-4.8, 0, 0), name="rib")
+    # four swivel castors under the base's corners (60 mm wheels)
+    for x in (-0.2, 0.2):
+        for z in (-0.095, 0.095):
+            cyl(0.03, 0.024, (x, 0.03, z), black(), axis="z", seg=14, name="castor_wheel")
+            box((0.05, 0.03, 0.034), (x, 0.06, z), steel_dark(), bevel=0.003, name="castor_fork")
+            cyl(0.012, 0.012, (x, y0 - 0.004, z), steel_dark(), seg=10, name="castor_swivel")
+    # the side-press wringer over the +X end: two side plates on a frame clamped to the rim, the fixed plate at the
+    # end, the press plate the lever pushes, and the lever standing up, its grip at 820
+    wx0, wx1 = L / 2 - 0.24, L / 2 - 0.02
+    wy0, wy1 = MOP_RIM, MOP_RIM + 0.2
+    wc = (wx0 + wx1) / 2
+    for sz in (-1, 1):
+        slab([(wx0, wy0), (wx1, wy0), (wx1, wy1 - 0.03), (wx1 - 0.05, wy1), (wx0 + 0.03, wy1 - 0.04), (wx0, wy0 + 0.06)],
+             0.012, (0, 0, sz * (W / 2 - 0.045) - 0.006), grey, rot=(0, 0, 0), name="wringer_side")
+        box((wx1 - wx0, 0.03, 0.02), (wc, wy0 + 0.006, sz * (W / 2 - 0.02)), grey, bevel=0.004, name="wringer_clamp")
+    box((0.012, 0.17, W - 0.11), (wx1 - 0.01, wy0 + 0.1, 0), grey, bevel=0.003, name="wringer_plate")
+    box((0.014, 0.15, W - 0.13), (wx0 + 0.07, wy0 + 0.085, 0), grey, bevel=0.003, rot=(0, 0, -6), name="wringer_press")
+    for k in range(4):
+        box((0.002, 0.11, 0.012), (wx1 - 0.017, wy0 + 0.1, -0.075 + k * 0.05), mat("wringer_slot", "#2e3439", rough=0.6),
+            bevel=0, name="wringer_slot")
+    py = wy1 - 0.02
+    piv = wx0 + 0.035
+    for sz in (-1, 1):
+        cyl(0.014, 0.03, (piv, py, sz * (W / 2 - 0.03)), steel_dark(), axis="z", seg=12, name="wringer_pivot")
+        tube([(piv, py, sz * (W / 2 - 0.03)), (piv - 0.03, MOP_TOP - 0.12, sz * (W / 2 - 0.035)),
+              (piv - 0.045, MOP_TOP - 0.02, sz * 0.09)], 0.011, steel_dark(), name="wringer_lever")
+    cyl(0.017, 0.2, (piv - 0.045, MOP_TOP - 0.02, 0), black(), axis="z", seg=12, name="wringer_grip")
+    # the mop: a cotton head squeezed in the wringer, its strands down into the water, the handle on the wall
+    hx0 = (wx0 + wx1) / 2 + 0.01
+    blobs([("ellipsoid", (hx0, wy0 + 0.04, 0.0), 0.09, (0.55, 1.2, 1.25)), ("ellipsoid", (hx0 - 0.01, wy - 0.02, 0.0), 0.08, (0.9, 0.9, 1.3)),
+           ("ball", (hx0, wy0 - 0.08, 0.0), 0.07)], mat("mop_head", "#dfe6e8", rough=0.95), res=0.02, name="mop_head", tris=260)
+    top = (hx0 + 0.02, 1.62, W / 2 - 0.012)           # on the wall, 5 mm behind the rim
+    tube([(hx0, wy0 + 0.1, 0.0), top], 0.012, mat("mop_stick", "#9aa0a3", rough=0.3, metal=0.7), name="mop_stick")
+    cyl(0.016, 0.05, (top[0], top[1] - 0.04, top[2]), mat("mop_grip", "#2f6aa8", rough=0.5), seg=12, name="mop_grip")
+    box((0.035, 0.03, 0.03), (hx0, wy0 + 0.09, 0.0), mat("mop_clamp", "#2f6aa8", rough=0.5), bevel=0.006, name="mop_clamp")
 
 
-@model("spray")
-def spray():
-    """a spray bottle of sanitiser"""
-    lathe([(0.0, 0.0), (0.033, 0.0), (0.036, 0.01), (0.036, 0.12), (0.026, 0.15), (0.016, 0.16), (0.0, 0.16)], (0, 0, 0), mat("sanitiser", "#4a9ad9", rough=0.2, alpha=0.85), seg=16, name="bottle")
-    box((0.03, 0.05, 0.06), (0, 0.185, 0.01), white(), bevel=0.008, name="head")
-    box((0.022, 0.04, 0.012), (0, 0.15, -0.02), white(), rot=(20, 0, 0), bevel=0.004, name="trigger")
-    box((0.012, 0.012, 0.02), (0, 0.195, -0.028), mat("nozzle", "#c0392b", rough=0.5), name="nozzle")
-    box((0.05, 0.05, 0.002), (0, 0.07, -0.037), mat("spray_label", "#ffffff", rough=0.6), name="label")
+TRAPBOX = (0.24, 0.1, 0.11)          # a trade carton of twelve wooden snap traps: 240 x 100 high x 110
 
 
 @model("trapbox")
 def trapbox():
-    """a box of mouse traps"""
-    box((0.3, 0.14, 0.24), (0, 0.07, 0), kraft(), bevel=0.004, name="box")
-    box((0.3, 0.004, 0.24), (0, 0.205, 0.14), kraft(), rot=(-70, 0, 0), name="flap")
-    text("TRAPS", (0, 0.08, -0.121), mat("trap_ink", "#b8352b", rough=0.7), size=0.045, depth=0.002, rot=(0, 180, 0), name="label")
+    """a trade carton of wooden snap traps (twelve, in two rows), its lid standing open on its +Z edge; it stands on
+    the floor by the back door's hinge, its long side out from the wall (along X), printed on +Z and on its +X end.
+    A trap is 98 x 46"""
+    L, H, D = TRAPBOX
+    k = kraft()
+    box((L, H, D), (0, H / 2, 0), k, bevel=0.003, name="box")
+    box((L - 0.008, 0.004, D - 0.008), (0, H - 0.003, 0), mat("box_inside", "#6f5638", rough=0.9), bevel=0, name="box_in")
+    a = math.radians(75)
+    box((L, 0.003, 0.09), (0, H + 0.045 * math.sin(a), D / 2 + 0.045 * math.cos(a)), k, rot=(-75, 0, 0), bevel=0, name="flap")
+    ink = mat("trap_ink", "#b8352b", rough=0.7)
+    text("SNAP TRAPS", (0, H * 0.58, D / 2 + 0.0015), ink, size=0.024, depth=0.0015, name="label")
+    text("x12", (0, H * 0.26, D / 2 + 0.0015), mat("trap_ink_dark", "#2a2a2a", rough=0.7), size=0.02, depth=0.0015, name="label")
+    text("TRAPS", (L / 2 + 0.0015, H * 0.5, 0), ink, size=0.02, depth=0.0015, rot=(0, 90, 0), name="label")
     wood = oak()
-    for i in range(3):
-        box((0.1, 0.012, 0.05), (-0.08 + i * 0.08, 0.146, -0.02 + i * 0.03), wood, rot=(0, 15 * i, 0), name="trap")
-        box((0.08, 0.003, 0.003), (-0.08 + i * 0.08, 0.155, -0.02 + i * 0.03), chrome(), rot=(0, 15 * i, 0), name="trap_bar")
+    for i in range(2):
+        x = -0.055 + i * 0.105
+        box((0.098, 0.01, 0.046), (x, H + 0.002, -0.02 + i * 0.012), wood, rot=(0, (i * 2 - 1) * 4, 0), bevel=0.002, name="trap")
+        box((0.07, 0.003, 0.003), (x, H + 0.009, -0.02 + i * 0.012), chrome(), rot=(0, (i * 2 - 1) * 4, 0), bevel=0, name="trap_bar")
+        box((0.022, 0.004, 0.016), (x + 0.025, H + 0.009, -0.02 + i * 0.012), mat("trap_pedal", "#c9a36a", rough=0.5), bevel=0, name="trap_pedal")
+
+
+BOX12 = (0.318, 0.044)              # a 12-inch pizza box folded: 318 x 318 outside, 44 high
+BOX_COLS = (-0.18, 0.18)             # the two columns of folded boxes on their shelf, x from its middle
+BOX_SHELF = (0.72, 0.36)             # the shelf: 720 wide, 360 deep, its back on the wall
+
+
+def _pizza_box(x, y, z, name="folded_box"):
+    """a folded 12-inch pizza box (kraft, the lid's print on top) standing at (x, y, z), its base at y"""
+    W, H = BOX12
+    k = kraft()
+    seam = mat("box_seam", "#8a6a44", rough=0.9)
+    box((W, H, W), (x, y + H / 2, z), k, bevel=0.003, name=name)
+    box((W + 0.002, 0.002, W + 0.002), (x, y + H - 0.006, z), seam, bevel=0, name=name)      # where the lid closes
+    box((0.2, 0.0015, 0.004), (x, y + H * 0.45, z + W / 2 + 0.0008), seam, bevel=0, name=name)  # the tuck flap's slot
+    cyl(0.085, 0.002, (x, y + H + 0.001, z), mat("box_ink", "#b8352b", rough=0.7), seg=20, name=name)
+    text("PIZZA", (x, y + H + 0.0025, z), mat("box_paper", "#efe4cc", rough=0.8), size=0.04, depth=0.0006, rot=(-90, 0, 0), name=name)
 
 
 @model("boxes")
 def boxes():
-    """the wall shelf of pizza boxes; the game grows the 'flat' and 'folded' stacks from their bases"""
-    box((0.62, 0.02, 0.4), (0, 0, 0), steel(), bevel=0.004, name="shelf")
-    for x in (-0.26, 0.26):
-        box((0.02, 0.18, 0.02), (x, -0.08, -0.18), steel_dark(), rot=(45, 0, 0), name="bracket")
+    """the folded pizza boxes by the pass: a stainless wall shelf (720 x 360, an upstand at the back, on two brackets;
+    its top at y 0, its back on the wall at z -0.18) with the folded 12-inch boxes (Kiln & Carton kraft, 318 x 318 x 44)
+    in two columns. The game stacks as many as are folded: one box is the part 'folded_mesh' under the point 'folded'
+    (the first column's base), and the second column stands on the point 'col1'"""
+    W, D = BOX_SHELF
+    s = steel()
+    box((W, 0.02, D), (0, -0.01, 0), s, bevel=0.003, name="shelf")
+    box((W, 0.05, 0.012), (0, 0.025, -D / 2 + 0.006), s, bevel=0.003, name="upstand")
+    for x in (-0.25, 0.17):                 # (the right one clear of the pass's warmer under the shelf's end)
+        box((0.025, 0.2, 0.012), (x, -0.11, -D / 2 + 0.006), steel_dark(), bevel=0.002, name="bracket")
+        box((0.025, 0.012, D - 0.03), (x, -0.026, 0.0), steel_dark(), bevel=0.002, name="bracket")
+        tube([(x, -0.2, -D / 2 + 0.014), (x, -0.032, D / 2 - 0.06)], 0.007, steel_dark(), seg=8, name="bracket")
+    root = empty("folded", (BOX_COLS[0], 0.0, 0.01))
+    empty("col1", (BOX_COLS[1], 0.0, 0.01))
+    _pizza_box(BOX_COLS[0], 0.0, 0.01)
+    j = join([o for o in bpy.context.scene.objects if o.name.startswith("folded_box")], "folded_mesh")
+    j.data.transform(Matrix.Translation(-root.location))
+    j.parent = root
+
+
+boxes.keep = ("folded_mesh",)
+
+
+@model("box_bundle")
+def box_bundle():
+    """the flat pizza boxes: a bundle of 12-inch box blanks (800 x 500, kraft corrugated, about 3 mm each) standing on
+    its long edge, two plastic straps round it. 100 mm thick (about 33 blanks) at scale 1; its origin at its base on the
+    side it leans on (x 0), the bundle running toward +X, its length along Z. The game scales it in X by the count"""
     k = kraft()
-    flat_root = empty("flat", (-0.15, 0.01, 0))
-    box((0.3, 0.12, 0.34), (-0.15, 0.07, 0), k, name="flat_stack", parent=None)
-    for i in range(5):
-        box((0.302, 0.002, 0.342), (-0.15, 0.025 + i * 0.022, 0), mat("flat_line", "#8a6a44", rough=0.9), name="flat_line")
-    folded_root = empty("folded", (0.17, 0.01, 0))
-    for i in range(5):
-        box((0.27, 0.036, 0.3), (0.17 + (i % 2) * 0.006, 0.03 + i * 0.039, 0.003 * (i % 3)), k, bevel=0.004, name="folded_box")
-    text("PIZZA", (0.17, 0.2, 0.154), mat("box_ink", "#b8352b", rough=0.7), size=0.04, depth=0.002, name="box_logo")
-    # put each stack under its named point (origin at the stack's base), so the game can scale them
-    flat_parts = [o for o in bpy.context.scene.objects if o.name.startswith(("flat_stack", "flat_line"))]
-    fold_parts = [o for o in bpy.context.scene.objects if o.name.startswith(("folded_box", "box_logo"))]
-    for parts, root in ((flat_parts, flat_root), (fold_parts, folded_root)):
-        j = join(parts, root.name + "_mesh")
-        j.data.transform(Matrix.Translation(-root.location))
-        j.parent = root
-
-
-boxes.keep = ("flat_mesh", "folded_mesh")
+    edge = mat("blank_edge", "#a8875a", rough=0.9)
+    L, H, T = 0.8, 0.5, 0.1
+    box((T, H, L), (T / 2, H / 2, 0), k, bevel=0.004, name="bundle")
+    for i in range(1, 8):                                # the blanks' edges along the top
+        box((0.0015, 0.002, L - 0.01), (i * T / 8, H + 0.0002, 0), edge, bevel=0, name="blank_line")
+    strap = mat("strap", "#2f6aa8", rough=0.45)
+    for z in (-0.24, 0.24):
+        box((T + 0.004, H + 0.004, 0.014), (T / 2, H / 2, z), strap, bevel=0, name="strap")
+    text("12\" PIZZA \u00b7 100", (T + 0.0021, H * 0.62, 0.0), mat("bundle_ink", "#2a2a2a", rough=0.7), size=0.035, depth=0.0006, rot=(0, 90, 0), name="bundle_label")
 
 
 @model("mixer")
@@ -250,27 +338,73 @@ def bowl():
     box((0.1, 0.004, 0.07), (0.12, 0.13, 0.05), mat("scraper", "#e3e3e0", rough=0.5), rot=(0, 30, -20), bevel=0.003, name="scraper")
 
 
+DT = (0.4, 0.3, 0.1)                 # a half-size dough box: 400 x 300 x 100 outside, six 250 g balls in it
+DT_BALLS = [(x, z) for z in (-0.068, 0.068) for x in (-0.127, 0.0, 0.127)]   # where the balls sit (long side along X)
+DT_BALL = 0.058                      # a proved 250 g ball: about 116 across, 55 high
+
+
+def _dough_ball(x, y, z, name="ball"):
+    """a proved ball sitting on the tray's floor at y: flat underneath, a soft dome on top"""
+    r, h = DT_BALL, 0.052
+    prof = [(0.0, 0.0), (r * 0.9, 0.0), (r, h * 0.2), (r * 0.97, h * 0.45), (r * 0.82, h * 0.72), (r * 0.55, h * 0.91), (r * 0.25, h * 0.985), (0.0, h)]
+    lathe(prof, (x, y, z), mat("dough", "#efdcb6", rough=0.8), seg=16, name=name)
+
+
+def _dough_box(y, long_x, balls=True):
+    """one dough box (translucent polypropylene, slightly tapered, a rim lip and a hand hold in each end) with its base
+    at y, its long side along X (long_x) or Z, and six balls proving in it"""
+    tray = mat("tray_plastic", "#eef3f2", rough=0.3, alpha=0.6)
+    rim = mat("tray_rim", "#dfe7e6", rough=0.35)
+    L, S, H = DT
+    W, D = (L, S) if long_x else (S, L)
+    T = 0.004
+    box((W - 0.012, T, D - 0.012), (0, y + T / 2, 0), tray, bevel=0, name="tray_floor")
+    for sz in (-1, 1):
+        box((W - 0.006, H - 0.008, T), (0, y + H / 2, sz * (D / 2 - T / 2 - 0.003)), tray, bevel=0, name="tray_wall")
+    for sx in (-1, 1):
+        box((T, H - 0.008, D - 0.014), (sx * (W / 2 - T / 2 - 0.003), y + H / 2, 0), tray, bevel=0, name="tray_wall")
+    # the rim lip round the top
+    for sz in (-1, 1):
+        box((W, 0.008, 0.01), (0, y + H - 0.004, sz * (D / 2 - 0.005)), rim, bevel=0, name="tray_lip")
+    for sx in (-1, 1):
+        box((0.01, 0.008, D - 0.02), (sx * (W / 2 - 0.005), y + H - 0.004, 0), rim, bevel=0, name="tray_lip")
+    # the hand holds: a ledge under the lip in the middle of each short end (inside the 400 x 300)
+    for sgn in (-1, 1):
+        if long_x: box((0.006, 0.006, 0.12), (sgn * (W / 2 - 0.003), y + H - 0.016, 0), rim, bevel=0, name="tray_hold")
+        else: box((0.12, 0.006, 0.006), (0, y + H - 0.016, sgn * (D / 2 - 0.003)), rim, bevel=0, name="tray_hold")
+    if balls:
+        for (bx, bz) in DT_BALLS:
+            if long_x: _dough_ball(bx, y + T, bz)
+            else: _dough_ball(bz, y + T, bx)
+
+
 @model("dough_trays")
 def dough_trays():
-    """lidded proving trays, stacked: open trays in see-through plastic, each with six dough balls proving in it, and
-    a clear lid on the top one"""
-    tray = mat("tray_plastic", "#eaf2f5", rough=0.3, alpha=0.55)
-    rim = mat("tray_rim", "#cfdde3", rough=0.35)
-    dough = mat("dough", "#efdcb6", rough=0.8)
-    W, D, H, T = 0.3, 0.19, 0.06, 0.006
+    """the dough proving at the end of the side counter: three half-size dough boxes (400 x 300 x 100, translucent
+    polypropylene) stacked, each with six 250 g balls in it, a lid on the top one; the long side along Z"""
+    L, S, H = DT
     for i in range(3):
-        y = i * (H + 0.004)
-        box((W - 2 * T, T, D - 2 * T), (0, y + T / 2, 0), tray, bevel=0, name="tray_floor")
-        for z in (-D / 2 + T / 2, D / 2 - T / 2):
-            box((W, H, T), (0, y + H / 2, z), tray, bevel=0, name="tray_wall")
-        for x in (-W / 2 + T / 2, W / 2 - T / 2):
-            box((T, H, D - 2 * T), (x, y + H / 2, 0), tray, bevel=0, name="tray_wall")
-        for (x, z) in [(x, z) for x in (-0.09, 0.0, 0.09) for z in (-0.043, 0.043)]:
-            sphere(0.041, (x, y + T + 0.027, z), dough, seg=12, rings=7, scale=(1.0, 0.66, 1.0), name="ball")
-        for z in (-D / 2 - 0.002, D / 2 + 0.002):
-            box((W + 0.004, 0.008, 0.008), (0, y + H - 0.004, z), rim, bevel=0, name="tray_lip")
-    top = 2 * (H + 0.004) + H
-    box((W + 0.004, 0.005, D + 0.004), (0, top + 0.0025, 0), glass(), bevel=0, name="lid")
+        _dough_box(i * H, False)
+    box((S + 0.004, 0.008, L + 0.004), (0, 3 * H + 0.004, 0), mat("tray_lid", "#e9f1f0", rough=0.3, alpha=0.6), bevel=0, name="lid")
+    box((S - 0.03, 0.004, L - 0.03), (0, 3 * H + 0.01, 0), mat("tray_rim", "#dfe7e6", rough=0.35), bevel=0, name="lid_rib")
+
+
+@model("dough_tray")
+def dough_tray():
+    """the dough box you take balls from, open on the bench (400 x 300 x 100, the long side along X), its lid under it.
+    The game shows the balls ready in it: one ball is the part 'ball_mesh' under the point 'ball0', the others go on the
+    points 'ball1'..'ball5'"""
+    L, S, H = DT
+    box((L + 0.004, 0.008, S + 0.004), (0, 0.004, 0), mat("tray_lid", "#e9f1f0", rough=0.3, alpha=0.6), bevel=0, name="lid")
+    _dough_box(0.008, True, balls=False)
+    pts = [empty("ball%d" % i, (bx, 0.012, bz)) for i, (bx, bz) in enumerate(DT_BALLS)]
+    _dough_ball(DT_BALLS[0][0], 0.012, DT_BALLS[0][1], name="ball_part")
+    j = join([o for o in bpy.context.scene.objects if o.name.startswith("ball_part")], "ball_mesh")
+    j.data.transform(Matrix.Translation(-pts[0].location))
+    j.parent = pts[0]
+
+
+dough_tray.keep = ("ball_mesh",)
 
 
 @model("clipboard")

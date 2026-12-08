@@ -287,8 +287,13 @@ func run() -> void:
 		"its coiled cord runs from the phone to your hand", cab)
 	await right_at(ear, 0.0)
 	await frames(40)
-	check(w.hs_state == "down" and w.xr_held[0] == null and svc.on_call() and svc.ear_away and absf(hs.global_position.y - 1.13) < 0.02,
-		"let go away from the phone, it drops onto the trays below it, off the hook, the caller waiting", [w.hs_state, svc.on_call(), hs.global_position])
+	var trays: Node3D = w.job_nodes.dough_trays
+	var lid_y := -1.0
+	for mi in trays.find_children("*", "MeshInstance3D", true, false):
+		lid_y = maxf(lid_y, ((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()).end.y)
+	var on_trays: bool = absf(hs.global_position.y - lid_y - 0.017) < 0.02 and absf(hs.global_position.x - trays.global_position.x) < 0.15
+	check(w.hs_state == "down" and w.xr_held[0] == null and svc.on_call() and svc.ear_away and on_trays,
+		"let go away from the phone, it drops onto the trays below it, off the hook, the caller waiting", [w.hs_state, svc.on_call(), hs.global_position, lid_y])
 	var head0: Transform3D = XR.test.head
 	await right_at(w.head.global_position + Vector3(-0.3, -0.7, 0.1), 0.0)
 	for k in 12:                                          # (stepped up to the phone, looking at it)

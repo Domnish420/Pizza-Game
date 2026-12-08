@@ -118,39 +118,48 @@ def side():
         box((0.78, y1 - y0 + 0.006, 0.006), (1.22, (y0 + y1) / 2, zf + 0.003), gasket, bevel=0, name="gasket")
         box((0.772, y1 - y0, 0.025), (1.22, (y0 + y1) / 2, zf + 0.018), s, bevel=0.003, name="drawer")
         bar_handle((1.02, y1 - 0.05, zf + 0.03), (1.42, y1 - 0.05, zf + 0.03), (0, 0, 1), off=0.032)
-    # the cutting board (the board you slice on sits on it in service)
-    box((0.56, 0.03, 0.5), (1.16, 0.935, -0.72), oak(), bevel=0.003, name="board")
-    # the ladle rail on the wall, with a hook for each ladle (they hang at x 0.9 + i * 0.11)
-    tube([(0.84, 1.3, -1.075), (1.64, 1.3, -1.075)], 0.008, chrome(), name="ladle_rail")
-    for x in (0.86, 1.6):
+    # the cutting board (500 x 500 oak; the pizza you slice sits on it in service)
+    box((0.5, 0.03, 0.5), BOARD, oak(), bevel=0.003, name="board")
+    # the ladle rail on the wall, a hook for each ladle size (LADLE_X: they hang clear of each other and of the pass)
+    tube([(0.83, 1.3, -1.075), (1.31, 1.3, -1.075)], 0.008, chrome(), name="ladle_rail")
+    for x in (0.84, 1.3):
         box((0.02, 0.04, 0.04), (x, 1.3, -1.095), chrome(), name="rail_bracket")
-    for i in range(6):                       # six ladle sizes (data/equipment.json)
-        x = 0.9 + i * 0.11
+    for x in LADLE_X.values():
         tube([(x, 1.3, -1.075), (x, 1.32, -1.06), (x, 1.31, -1.045), (x, 1.295, -1.05)], 0.003, chrome(), caps=False, name="hook")
-    # a spare peel (Palata, 330 mm perforated anodised aluminium) hanging on the right wall
-    alu = mat("peel_alu", "#c9cdd0", rough=0.3, metal=1.0)
-    slab([(-0.165, 0.0), (0.165, 0.0), (0.165, 0.25), (0.12, 0.33), (-0.12, 0.33), (-0.165, 0.25)], 0.003, (1.611, 1.34, -0.52), alu, rot=(0, -90, 180), name="peel_blade")
-    tube([(1.613, 1.34, -0.52), (1.613, 2.0, -0.52)], 0.014, mat("peel_handle", "#2a2c2e", rough=0.4, metal=1.0), name="peel_handle")
+
+
+PASS = (0.4, 0.3)                    # the heated shelf: 400 long (along Z), 300 deep (along X)
 
 
 @model("pass")
 def pass_shelf():
-    """prop: the heated pass (Caldoluce): a heated stainless plate on short legs under an infrared strip warmer on a
-    chrome gantry (origin on the counter top)"""
+    """prop: the heated pass (Caldoluce 400): a heated stainless shelf (400 x 300 x 45 on four short feet, a rocker switch
+    and a pilot light on its front) under an 18-inch infrared strip warmer (457 x 150 x 65, aluminium, its element lit)
+    held 350 above it on a chrome gantry from its two ends, flush with the shelf's back end (-Z, the wall) and reaching
+    57 past its front end, over what stands beside it. It stands along the right wall, long side along Z, its front
+    toward -X (the room); the origin on the counter top under the middle of the shelf"""
     s = steel()
-    for x in (-0.13, 0.13):
-        for z in (-0.085, 0.085):
-            cyl(0.008, 0.04, (x, 0.02, z), chrome(), seg=8, name="leg")
-    box((0.3, 0.025, 0.2), (0, 0.052, 0), s, bevel=0.003, name="plate")
-    box((0.27, 0.003, 0.17), (0, 0.0655, 0), mat("hot_plate", "#9fa6aa", rough=0.35, metal=1.0), bevel=0, name="hot")
-    box((0.006, 0.02, 0.05), (0.151, 0.05, 0.05), black(), bevel=0.002, name="plate_switch")
-    for x in (-0.14, 0.14):
-        tube([(x, 0.064, -0.092), (x, 0.43, -0.092), (x, 0.455, -0.06)], 0.008, chrome(), name="gantry")
-    # the strip warmer: an aluminium housing, a reflector and the glowing element under it
-    box((0.32, 0.05, 0.1), (0, 0.47, -0.03), mat("warmer_alu", "#bfc4c7", rough=0.3, metal=1.0), bevel=0.004, name="lamp_housing")
-    box((0.3, 0.004, 0.08), (0, 0.443, -0.03), mat("reflector", "#e6e9ea", rough=0.1, metal=1.0), bevel=0, name="reflector")
-    tube([(-0.13, 0.452, -0.03), (0.13, 0.452, -0.03)], 0.006, mat("ir_element", "#ff4a1a", rough=0.4, emit="#ff3a10", emit_k=2.5), seg=8, name="element")
-    badge("CALDOLUCE", (0, 0.475, 0.0205), (0, 0, 0), 0.12, 0.02, plate_col="#bfc4c7", text_col="#1c1e20", metal_text=False)
+    L, D = PASS
+    for x in (-D / 2 + 0.03, D / 2 - 0.03):
+        for z in (-L / 2 + 0.03, L / 2 - 0.03):
+            cyl(0.01, 0.02, (x, 0.01, z), black(), seg=10, name="foot")
+    box((D, 0.045, L), (0, 0.02 + 0.0225, 0), s, bevel=0.004, name="shelf")
+    box((D - 0.03, 0.002, L - 0.03), (0, 0.066, 0), mat("hot_plate", "#9fa6aa", rough=0.35, metal=1.0), bevel=0, name="hot")
+    box((0.004, 0.018, 0.03), (-D / 2 - 0.001, 0.042, -0.12), black(), bevel=0.002, name="switch")
+    cyl(0.006, 0.004, (-D / 2 - 0.001, 0.042, -0.07), mat("pilot", "#ff9a2a", rough=0.4, emit="#ff7a10", emit_k=2.0), axis="x", seg=10, name="pilot")
+    # the gantry: a chrome post up from the back of each end, over to the warmer
+    yh = 0.065 + 0.35                                        # the warmer's underside
+    for z in (-L / 2 + 0.012, L / 2 - 0.012):
+        tube([(D / 2 - 0.025, 0.06, z), (D / 2 - 0.025, yh + 0.03, z), (D / 2 - 0.06, yh + 0.065, z), (0.05, yh + 0.065, z)], 0.0095, chrome(), name="gantry")
+    # the strip warmer: an aluminium housing, a polished reflector and the glowing element under it
+    alu = mat("warmer_alu", "#bfc4c7", rough=0.3, metal=1.0)
+    hz = -L / 2 + 0.457 / 2                                   # the warmer's middle: its back end over the shelf's
+    box((0.15, 0.065, 0.457), (0.0, yh + 0.0325, hz), alu, bevel=0.005, name="lamp_housing")
+    box((0.13, 0.004, 0.44), (0.0, yh - 0.001, hz), mat("reflector", "#e6e9ea", rough=0.1, metal=1.0), bevel=0, name="reflector")
+    tube([(0.0, yh - 0.012, hz - 0.2), (0.0, yh - 0.012, hz + 0.2)], 0.006, mat("ir_element", "#ff4a1a", rough=0.4, emit="#ff3a10", emit_k=2.5), seg=8, name="element")
+    for z in (hz - 0.205, hz + 0.205):
+        box((0.02, 0.012, 0.01), (0.0, yh - 0.006, z), black(), bevel=0, name="element_end")
+    badge("CALDOLUCE", (-0.0755, yh + 0.0325, hz), (0, -90, 0), 0.12, 0.022, plate_col="#bfc4c7", text_col="#1c1e20", metal_text=False)
 
 
 @model("bin")

@@ -96,7 +96,10 @@ Sizes are width x depth x height in millimetres unless said; "game" is where ART
 - Ours: built to it, on the bench (two roller pairs, the levers, the chute).
 
 ### Heated pass (Caldoluce)
-- Real: an infrared strip warmer 610 mm (24") long, 150 deep, 65 high, on a gantry over a heated shelf; lit.
+- Real: an infrared strip warmer 457 or 610 mm (18" or 24") long, 150 deep, 65 high, 250-400 over the food on a
+  gantry or under a shelf, over a heated shelf (300-360 deep); lit.
+- Ours: the 18-inch (457 x 150 x 65) on a chrome gantry 350 over a 400 x 300 heated shelf, along the right wall
+  behind the dough (the side counter is 840 x 860: a 24-inch one does not fit beside the board).
 
 ### Extraction canopy (Aera)
 - Real: stainless (1.2 mm), a perimeter grease gutter with a drain tap, baffle filters 400 x 500 x 48 or
@@ -116,11 +119,25 @@ Sizes are width x depth x height in millimetres unless said; "game" is where ART
 
 ### Dough trays
 - Real: 600 x 400 x 100 (inside 570 x 370 x 90), white or clear polypropylene, stackable, a lid on the top one;
-  6 x 250 g balls a tray.
+  6 x 250 g balls a tray (they spread as they prove). The half size, 400 x 300 x 100, is common in small kitchens.
+- Ours: the half size (a 600 x 400 does not fit on the side counter or the bench beside the rail): three stacked at
+  the side counter's end with six balls each, and one open on the bench's right end with the balls ready in it (a
+  proved 250 g ball about 116 across and 52 high).
+
+### Pizza boxes (Kiln & Carton)
+- Real: a 12-inch box (for a 30 cm pizza) is 318 x 318 x 44 folded, E-flute kraft; it comes flat as a blank about
+  800 x 500, 3 mm thick, in sleeves of 25 or bundles of 100, strapped.
+- Ours: the folded ones stacked one on another in two columns on a shelf over the side counter (15 a column under
+  the ceiling), the flat ones in a bundle standing on edge between the fridge and the dry store.
 
 ### Mop bucket (Mopmate)
 - Real: about 30 litres, 340 x 570 x 820 with the side-press wringer, yellow, four castors.
+- Ours: 570 x 340 over the rim at 430, tapering to its base, the lever's grip at 820; a mop on a 1.4 m handle in the
+  wringer. It stands in the back-left corner (the only floor free for it), under the extinguisher and beside the latch
+  side of the back door, so it narrows the way out to about 580.
 
 ### Fire extinguisher
 - Real: 6 litre foam: 160 diameter x 520 high; a red body with a cream band naming its type, a gauge, a hose, on a
   wall bracket with an ID sign above.
+- Ours: that, on the back wall in the left corner over the mop bucket, its foot at 500 and the top of its lever at
+  1020; the sign (FIRE, FOAM) above it. A box of snap traps is a trade carton of twelve, 240 x 110 x 100.

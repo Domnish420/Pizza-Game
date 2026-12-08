@@ -24,7 +24,7 @@ const SEAT_EYE := 1.37                  # seated in a headset: your eyes this hi
 const LOOK := 0.11                     # degrees of head turn per pixel of drag
 ## each station: where you lean to (from where you stand), what you look at, and how wide the view is there
 const STATION_LEAN := {"front": Vector3(0, 0, 0), "bench": Vector3(0, -0.13, -0.24), "board": Vector3(0.6, -0.17, -0.32), "oven": Vector3(0.4, -0.2, 0.2), "prep": Vector3(-0.72, -0.18, -0.4), "stores": Vector3(0, -0.05, 0.15)}
-const STATION_AT := {"front": Vector3(0, 1.35, -3.0), "bench": Vector3(0, 0.92, -0.62), "board": Vector3(1.16, 0.94, -0.72), "oven": Vector3(1.28, 0.8, 0.2), "prep": Vector3(-1.6, 1.42, -0.42), "stores": Vector3(-0.1, 1.15, 1.3)}
+const STATION_AT := {"front": Vector3(0, 1.35, -3.0), "bench": Vector3(0, 0.92, -0.62), "board": Vector3(1.065, 0.94, -0.72), "oven": Vector3(1.28, 0.8, 0.2), "prep": Vector3(-1.6, 1.42, -0.42), "stores": Vector3(-0.1, 1.15, 1.3)}
 const STATION_FOV := {"front": 74.0, "bench": 66.0, "board": 58.0, "oven": 64.0, "prep": 60.0, "stores": 76.0}
 var STATIONS := {}                     # station -> Vector2(yaw, pitch), worked out from the lean and the target
 ## between services the prep station is about the counter (tubs, sink, mixer), not the service tablet on the wall
@@ -85,8 +85,22 @@ const PAPERS := ["home", "suppliers", "kit", "menu", "boh", "foh", "staff", "pro
 const PAPERS_AT := Vector3(-1.62, 1.635, 0.19)
 const PH := {"cw": 0.115, "ch": 0.15, "d": 0.13, "t": 0.01, "cols": 2}     # its cells (as tools/models/props.py builds it)
 const CARD_AT := Vector3(0.46, 0.93, -0.44)         # (in a headset) the recipe card's holder, on the counter right of the bench
-const PHONE_AT := Vector3(1.62, 1.5, -0.42)         # the telephone on the right wall (phone orders)
-const TABLET_AT := Vector3(1.62, 1.3, -0.78)        # the delivery app's tablet beside it
+const PHONE_AT := Vector3(1.62, 1.62, -0.45)        # the telephone on the right wall (phone orders), over the dough
+const TABLET_AT := Vector3(1.62, 1.52, -0.75)       # the delivery app's tablet beside it, over the pass
+## the side counter, at real size (tools/models/common.py BOARD, LADLE_X; fixtures.pass_shelf; props.boxes, dough_tray):
+const BOARD_AT := Vector3(1.065, 0.935, -0.72)      # the cutting board's middle: 500 x 500 oak, its top at 0.95
+const PASS_AT := Vector3(1.47, 0.92, -0.885)        # the heated pass (400 x 300) along the right wall, behind the dough
+const TRAYS_AT := Vector3(1.468, 0.92, -0.473)      # the dough proving: three 400 x 300 boxes stacked, at the counter's end
+const TRAY_AT := Vector3(0.61, 0.92, -0.71)         # the dough box you take balls from, open on the bench's right end
+const LADLE_X := {1: 0.86, 2: 0.923, 3: 0.996, 4: 1.077, 6: 1.168, 8: 1.268}   # each ladle size's hook on the rail
+const BOXES_AT := Vector3(1.2, 1.56, -0.91)         # the shelf of folded boxes over the side counter (its top)
+const BOX_H := 0.044                                # a folded 12-inch box (318 x 318 x 44)
+const BOX_COL := 15                                 # folded boxes to a column: two columns fit under the ceiling
+const BUNDLE_AT := Vector3(-0.255, 0.0, 0.86)       # the flat boxes: a bundle on edge between the fridge and the dry store
+const MOP_AT := Vector3(-1.29, 0.0, 1.105)          # the Mopmate bucket (570 x 340) in the back-left corner
+const TRAPS_AT := Vector3(-1.44, 0.0, 0.27)         # the carton of traps, between the prep counter and the door frame
+const CRATES_AT := Vector3(-1.2, 0.0, 0.72)         # today's delivery, inside the back door
+const BLANK_T := 0.003                              # a flat box's thickness (the bundle is 100 mm thick at scale 1)
 var wall_phone: Node3D
 var app_tablet: Node3D
 var tablet_text: Label3D
@@ -240,7 +254,7 @@ var snd_hand: Node3D
 const HAND_SOUNDS := ["tap", "slap", "sprinkle", "scoop", "plop", "cut"]
 func _sound_places() -> void:
 	var front := Vector3(0, 1.25, -2.6 if dine else -1.8)
-	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, ov_zc), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
+	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, ov_zc), ["fire", "log", "peel"]], "pass": [PASS_AT + Vector3(0, 0.08, 0), ["bell"]],
 		"front": [front, ["murmur", "ding", "cash", "rain"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
 		"clock": [CLOCK_AT, ["punch"]], "rail": [Vector3(0, 1.9, -1.0), ["ticket"]]}
 	for k in spots:
@@ -412,7 +426,8 @@ func _mk_room(r: Node3D) -> void:
 	_box(Vector3(3.3, 2.3, 0.06), Vector3(0, 1.1, 1.3), wall, r)                           # back wall
 	_box(Vector3(0.05, 2.0, 0.8), Vector3(-1.62, 1.0, 0.75), Color("8d6e4f"), r)           # back door
 	if dine:
-		_box(Vector3(3.3, 0.28, 0.06), Vector3(0, 2.11, -1.12), wall, r)                   # the pass is open above the counter
+		_box(Vector3(3.3, 0.28, 0.06), Vector3(0, 2.11, -1.12), wall, r)                   # the pass is open above the counter,
+		_box(Vector3(0.82, 1.07, 0.06), Vector3(1.23, 1.435, -1.12), wall, r)              # a wall behind the side counter
 		return
 	_box(Vector3(3.3, 1.05, 0.06), Vector3(0, 0.525, -1.12), wall, r)                      # the hatch: wall below,
 	_box(Vector3(3.3, 0.4, 0.06), Vector3(0, 2.05, -1.12), wall, r)                        # above,
@@ -424,10 +439,10 @@ func _mk_room(r: Node3D) -> void:
 func _counter() -> void:
 	_prop("counter", Vector3.ZERO, _mk_counter)
 	# what used to be buttons: the pass you send pizzas out on, the bin, the dough sheeter
-	var pass_n := _prop("pass", Vector3(1.5, 0.92, -1.02), _mk_pass)
+	var pass_n := _prop("pass", PASS_AT, _mk_pass)
 	job_nodes.pass = pass_n
-	_tappable(pass_n, Vector3(0.32, 0.16, 0.24), Vector3(0, 0.06, 0), {"kind": "pass"})
-	job_labels.pass = _small_label("Pass", Vector3(0, 0.2, 0), pass_n)
+	_tappable(pass_n, Vector3(0.3, 0.2, 0.4), Vector3(0, 0.1, 0), {"kind": "pass"})
+	job_labels.pass = _small_label("Pass", Vector3(-0.05, 0.24, 0), pass_n)
 	job_labels.pass.no_depth_test = true          # shown only when it is what you need next, so always readable
 	var bin_n := _prop("bin", Vector3(-0.62, 0.92, -0.78), _mk_bin)
 	job_nodes.bin = bin_n
@@ -486,8 +501,9 @@ func _mk_logs(r: Node3D) -> void:
 		lg.rotation_degrees.z = 90
 
 func _mk_pass(r: Node3D) -> void:
-	_box(Vector3(0.3, 0.06, 0.22), Vector3(0, 0.03, 0), Color("c3c9cc"), r, 0.25, 0.85)          # the heated pass shelf
-	_box(Vector3(0.27, 0.005, 0.19), Vector3(0, 0.063, 0), Color(1.0, 0.55, 0.3), r)            # glowing top
+	_box(Vector3(0.3, 0.065, 0.4), Vector3(0, 0.0325, 0), Color("c3c9cc"), r, 0.25, 0.85)        # the heated pass shelf
+	_box(Vector3(0.27, 0.005, 0.37), Vector3(0, 0.066, 0), Color(1.0, 0.55, 0.3), r)            # glowing top
+	_box(Vector3(0.15, 0.065, 0.457), Vector3(0, 0.45, 0.0285), Color("bfc4c7"), r, 0.3, 0.8)  # the strip warmer
 
 func _mk_bin(r: Node3D) -> void:
 	_cyl(0.07, 0.14, Vector3(0, 0.07, 0), Color("4a4a4a"), r)
@@ -510,16 +526,16 @@ func _board_counter() -> void:
 	if svc == null: return
 	var s := FPSurface.new()
 	s.setup("board", ctrls.board, Vector2i(640, 640), Vector2(0.5, 0.5), true, true)
-	s.position = Vector3(1.16, 0.945, -0.72)
+	s.position = BOARD_AT + Vector3(0, 0.01, 0)
 	s.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(s)
 	surfaces.board = s
-	_pizza_on("board", s, Vector3(1.16, 0.941, -0.72), 0.5 / 320.0)
+	_pizza_on("board", s, BOARD_AT + Vector3(0, 0.006, 0), 0.5 / 320.0)
 
 func _mk_side(r: Node3D) -> void:
 	_box(Vector3(0.82, 0.88, 0.64), Vector3(1.22, 0.44, -0.78), Color("aab1b5"), r, 0.35, 0.7)
 	_box(Vector3(0.84, 0.04, 0.66), Vector3(1.22, 0.9, -0.78), Color("c9ccce"), r, 0.3, 0.6)
-	_box(Vector3(0.56, 0.02, 0.5), Vector3(1.16, 0.93, -0.72), Color("7a5634"), r)                 # the wooden board
+	_box(Vector3(0.5, 0.02, 0.5), BOARD_AT - Vector3(0, 0.005, 0), Color("7a5634"), r)            # the wooden board
 
 ## where the oven's deck is, for the oven you have: a deck oven stands in front of the right wall; a dome oven (wood,
 ## rotary, in the dining-room kitchen) is built into it, its deck 1.2 m across behind the mouth, its landing in front
@@ -915,8 +931,8 @@ func _prep() -> void:
 		prep_screen.width = 780
 		prep_screen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		prep_screen.line_spacing = 2
-	crates = _prop("crates", Vector3(-1.2, 0.0, 0.75), _mk_crates)
-	_tappable(crates, Vector3(0.6, 0.7, 0.5), Vector3(0, 0.35, 0), {"kind": "job", "job": "crates"})
+	crates = _prop("crates", CRATES_AT, _mk_crates)
+	_tappable(crates, Vector3(0.66, 0.7, 0.42), Vector3(-0.085, 0.35, 0), {"kind": "job", "job": "crates"})     # (clear of the fridge's)
 	job_labels.crates = _label("Delivery", Vector3(0, 0.8, 0), 30, Color.WHITE, crates, true, 0.0009)
 	job_labels.crates.fixed_size = true
 
@@ -1073,22 +1089,26 @@ func _back_of_house() -> void:
 	# the dry store shelves
 	var dry := _prop("drystore", Vector3(0.42, 0, 1.045), _mk_dry)
 	_job("dry", dry, Vector3(0.95, 1.9, 0.47), Vector3(0, 0.95, 0), Vector3(0, 1.75, -0.24))
-	# cleaning: the kitchen mop and bucket by the back door; the spray for the front by the hatch
-	var mop := _prop("mop", Vector3(-1.28, 0, 0.25), _mk_mop)
-	_job("clean_boh", mop, Vector3(0.4, 1.3, 0.4), Vector3(0, 0.6, 0), Vector3(0, 1.35, 0))
-	var spray := _prop("spray", Vector3(0.62, 0.92, -0.52), _mk_spray)
+	# cleaning: the kitchen's mop bucket in the back corner by the door, under the extinguisher; the spray for the front
+	# by the hatch
+	var mop := _prop("mop", MOP_AT, _mk_mop)
+	_job("clean_boh", mop, Vector3(0.58, 0.84, 0.34), Vector3(0, 0.42, 0), Vector3(0.12, 0.95, -0.1))
+	var spray := _prop("spray", Vector3(0.72, 0.92, -0.42), _mk_spray)
 	_job("clean_foh", spray, Vector3(0.14, 0.26, 0.14), Vector3(0, 0.12, 0), Vector3(0, 0.36, 0))
-	# pest control: the box of traps by the back door
-	var trap := _prop("trapbox", Vector3(-1.3, 0, 1.12), _mk_trapbox)
-	_job("traps", trap, Vector3(0.35, 0.3, 0.3), Vector3(0, 0.12, 0), Vector3(0, 0.45, 0))
-	# pizza boxes on the shelf above the side counter: flat ones, and the folded stack
-	var bx := _prop("boxes", Vector3(1.32, 1.8, -1.0), _mk_boxshelf)
-	if not job_nodes.has("boxes_flat"):                # a model: its stacks are the parts named flat and folded
-		var f = bx.find_child("flat", true, false)
-		var g = bx.find_child("folded", true, false)
-		if f != null: job_nodes.boxes_flat = f
-		if g != null: job_nodes.boxes_folded = g
-	_job("boxes", bx, Vector3(0.62, 0.4, 0.4), Vector3(0, 0.15, 0), Vector3(0, 0.55, 0))
+	# pest control: the carton of traps on the floor by the back door's hinge, where mice come in
+	var trap := _prop("trapbox", TRAPS_AT, _mk_trapbox)
+	_job("traps", trap, Vector3(0.28, 0.2, 0.13), Vector3(0, 0.09, 0), Vector3(0.05, 0.32, 0))
+	# pizza boxes: the folded ones on the shelf over the side counter, in two columns (as many as you have folded, one
+	# on another), the flat ones in their bundle on edge by the dry store (thicker the more you have)
+	var bx := _prop("boxes", BOXES_AT, _mk_boxshelf)
+	if not job_nodes.has("boxes_folded"):              # a model: one folded box is the part folded_mesh
+		var one := bx.find_child("folded_mesh", true, false) as MeshInstance3D
+		var c0 := bx.find_child("folded", true, false) as Node3D
+		var c1 := bx.find_child("col1", true, false) as Node3D
+		if one != null and c0 != null and c1 != null: job_nodes.boxes_folded = _stack(one, [c0, c1], BOX_H, BOX_COL)
+	var bun := _prop("box_bundle", BUNDLE_AT, _mk_bundle)
+	job_nodes.boxes_flat = bun
+	_job("boxes", bx, Vector3(0.72, 0.66, 0.36), Vector3(0, 0.33, 0), Vector3(0, 0.72, 0.1))
 	# the sink, with the dirty tubs in it
 	var sink := Node3D.new()
 	sink.position = Vector3(-1.32, 0.93, 0.0)
@@ -1102,8 +1122,18 @@ func _back_of_house() -> void:
 	# the dough: the mixer (or bowl) and the proving trays
 	var mx := _prop("mixer" if int(Game.s.upg.mixer) > 0 else "bowl", Vector3(-1.325, 0.92, -0.93), _mk_mixer.bind(int(Game.s.upg.mixer) > 0))
 	_job("dough", mx, Vector3(0.36, 0.55, 0.36), Vector3(0, 0.25, 0), Vector3(0, 0.66, 0))
-	var trays := _prop("dough_trays", Vector3(1.47, 0.92, -0.395), _mk_trays)
-	_job("dough_trays", trays, Vector3(0.36, 0.4, 0.5), Vector3(0, 0.15, 0), Vector3(0, 0.5, 0))
+	var trays := _prop("dough_trays", TRAYS_AT, _mk_trays)
+	_job("dough_trays", trays, Vector3(0.3, 0.32, 0.4), Vector3(0, 0.16, 0), Vector3(0, 0.42, 0))
+	# the box open on the bench: the balls ready to use are in it (six to a box)
+	var tray := _prop("dough_tray", TRAY_AT, _mk_tray)
+	job_nodes.dough_tray = tray
+	var ball := tray.find_child("ball_mesh", true, false) as MeshInstance3D
+	if ball != null and not job_nodes.has("dough_balls"):
+		var pts: Array = []
+		for k in 6:
+			var b := tray.find_child("ball%d" % k, true, false) as Node3D
+			if b != null: pts.append(b)
+		job_nodes.dough_balls = _stack(ball, pts, 0.0, 1)
 	# the opening checklist on its clipboard, and the sign at the hatch
 	var cb := _prop("clipboard", Vector3(-0.98, 1.55, -1.08), _mk_clipboard)
 	if dine:            # a restaurant is open above the counters: the clipboard hangs from the pass's header on strings
@@ -1156,23 +1186,54 @@ func _mk_dry(r: Node3D) -> void:
 	for i in 4: _box(Vector3(0.14, 0.2, 0.12), Vector3(-0.3 + i * 0.2, 1.21, 0), Color("6b8f3a"), r)        # jars and packets
 
 func _mk_mop(r: Node3D) -> void:
-	_cyl(0.17, 0.28, Vector3(0, 0.14, 0), Color("e8c23a"), r)
-	var stick := _cyl(0.015, 1.2, Vector3(0.05, 0.75, 0), Color("8a6a40"), r)
-	stick.rotation_degrees.z = -8
+	_box(Vector3(0.57, 0.36, 0.34), Vector3(0, 0.25, 0), Color("e8c23a"), r)
+	_box(Vector3(0.24, 0.2, 0.26), Vector3(0.145, 0.53, 0), Color("5d6770"), r)
+	var stick := _cyl(0.012, 1.4, Vector3(0.165, 1.1, 0.08), Color("9aa0a3"), r)
+	stick.rotation_degrees.x = 6
 
 func _mk_spray(r: Node3D) -> void:
 	_cyl(0.035, 0.16, Vector3(0, 0.08, 0), Color("4a9ad9"), r)
 	_box(Vector3(0.05, 0.05, 0.04), Vector3(0.01, 0.18, 0), Color("ffffff"), r)
 
 func _mk_trapbox(r: Node3D) -> void:
-	_box(Vector3(0.3, 0.16, 0.24), Vector3(0, 0.08, 0), Color("2e2e2e"), r)
+	_box(Vector3(0.24, 0.1, 0.11), Vector3(0, 0.05, 0), Color("c9a36a"), r)
 
 func _mk_boxshelf(r: Node3D) -> void:
-	_box(Vector3(0.62, 0.02, 0.4), Vector3(0, 0, 0), Color("b8bec2"), r, 0.3, 0.7)
-	var flat := _box(Vector3(0.3, 0.12, 0.34), Vector3(-0.15, 0.07, 0), Color("c9a36a"), r)
-	job_nodes.boxes_flat = flat
-	var folded := _box(Vector3(0.26, 0.2, 0.3), Vector3(0.17, 0.11, 0), Color("b8915a"), r)
-	job_nodes.boxes_folded = folded
+	_box(Vector3(0.72, 0.02, 0.36), Vector3(0, -0.01, 0), Color("b8bec2"), r, 0.3, 0.7)
+	var cols: Array = []
+	for x in [-0.18, 0.18]:
+		var c := Node3D.new()
+		c.position = Vector3(x, 0, 0.01)
+		r.add_child(c)
+		cols.append(c)
+	var one := _box(Vector3(0.318, BOX_H, 0.318), Vector3(0, BOX_H / 2.0, 0), Color("c9a36a"), cols[0])
+	job_nodes.boxes_folded = _stack(one, cols, BOX_H, BOX_COL)
+
+func _mk_bundle(r: Node3D) -> void:
+	_box(Vector3(0.1, 0.5, 0.8), Vector3(0.05, 0.25, 0), Color("c9a36a"), r)
+
+## copies of a model's part, drawn in one call however many there are (a MultiMesh), the part itself hidden: on each of
+## the points (siblings; the part hangs under the first), per of them one on another, h apart. visible_instance_count
+## says how many show: the first point's fill first
+func _stack(part: MeshInstance3D, points: Array, h: float, per: int) -> MultiMeshInstance3D:
+	var host := (points[0] as Node3D).get_parent() as Node3D
+	var up: Vector3 = host.global_transform.basis.inverse() * Vector3(0, h, 0)
+	var off: Transform3D = part.transform if part.get_parent() == points[0] else (points[0] as Node3D).transform.affine_inverse() * host.global_transform.affine_inverse() * part.global_transform
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = part.mesh
+	mm.instance_count = points.size() * per
+	for c in points.size():
+		for i in per:
+			var t: Transform3D = (points[c] as Node3D).transform * off
+			t.origin += up * i
+			mm.set_instance_transform(c * per + i, t)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = part.material_override
+	host.add_child(mi)
+	part.visible = false
+	return mi
 
 func _mk_mixer(r: Node3D, mixer: bool) -> void:
 	if mixer:
@@ -1185,7 +1246,18 @@ func _mk_mixer(r: Node3D, mixer: bool) -> void:
 
 func _mk_trays(r: Node3D) -> void:
 	for i in 3:
-		_box(Vector3(0.34, 0.07, 0.48), Vector3(0, 0.04 + i * 0.08, 0), Color(0.9, 0.92, 0.95, 0.9), r, 0.4)
+		_box(Vector3(0.3, 0.096, 0.4), Vector3(0, 0.05 + i * 0.1, 0), Color(0.9, 0.92, 0.95, 0.9), r, 0.4)
+
+func _mk_tray(r: Node3D) -> void:
+	_box(Vector3(0.4, 0.01, 0.3), Vector3(0, 0.005, 0), Color(0.9, 0.92, 0.95, 0.9), r, 0.4)
+	var pts: Array = []
+	for k in 6:
+		var p := Node3D.new()
+		p.position = Vector3(-0.127 + (k % 3) * 0.127, 0.012, -0.068 + (k / 3) * 0.136)
+		r.add_child(p)
+		pts.append(p)
+	var one := _box(Vector3(0.11, 0.05, 0.11), Vector3(0, 0.025, 0), Color("efdcb6"), pts[0])
+	job_nodes.dough_balls = _stack(one, pts, 0.0, 1)
 
 ## a thin string between two points in a node's space (they share a depth): what things hang from
 func _string(parent: Node3D, a: Vector3, b: Vector3) -> void:
@@ -1385,7 +1457,7 @@ func _hs_cord() -> void:
 	hs_cord_at = [b, bd]
 	var down: Vector3 = (inv.basis * Vector3.DOWN).normalized()
 	var d := a.distance_to(b)
-	var sag := clampf((1.1 - d) * 0.3, 0.03, 0.3)
+	var sag := clampf((1.1 - d) * 0.3, 0.03, 0.16)          # a coiled cord: about 20 cm hung up
 	var p1 := a + down * (0.05 + sag)
 	var p2 := b + bd * 0.05 + down * sag
 	# the curve, then the coil round it at even steps along it
@@ -1496,8 +1568,12 @@ func _sync_jobs() -> void:
 	L.traps.modulate = _ok_col(Hygiene.laid() >= Hygiene.traps_wanted() and Hygiene.sprung() == 0, true)
 	L.boxes.text = "%d folded · %d flat" % [Stock.folded(), int(Stock.have("box"))]
 	L.boxes.modulate = _ok_col(Stock.folded() >= min(Stock.boxes_needed(), Stock.fold_cap()), Stock.have("box") >= 1)
-	if job_nodes.has("boxes_folded"): job_nodes.boxes_folded.scale.y = clamp(Stock.folded() / 20.0, 0.05, 1.5)
-	if job_nodes.has("boxes_flat"): job_nodes.boxes_flat.scale.y = clamp(Stock.have("box") / 25.0, 0.05, 1.5)
+	if job_nodes.has("boxes_folded"):
+		var mm: MultiMesh = job_nodes.boxes_folded.multimesh
+		mm.visible_instance_count = mini(Stock.folded(), mm.instance_count)
+	if job_nodes.has("boxes_flat"):           # the bundle on edge: 3 mm a box, 100 mm at scale 1
+		job_nodes.boxes_flat.visible = Stock.have("box") >= 1
+		job_nodes.boxes_flat.scale.x = clampf(Stock.have("box") * BLANK_T / 0.1, 0.03, 2.2)
 	var dirty := Stock.dirty_tubs()
 	L.wash.text = ("%d dirty tubs" % dirty) if dirty > 0 else "Sink"
 	L.wash.modulate = _ok_col(dirty == 0, dirty < 6)
@@ -1513,6 +1589,9 @@ func _sync_jobs() -> void:
 	L.dough.text = ("Make dough: %d balls for tomorrow" % need) if need > 0 else "Dough"
 	L.dough.modulate = _ok_col(need <= 0, not morning)
 	L.dough_trays.text = "%d balls ready · %d proving" % [ready, max(0, Stock.dough_count() - ready)]
+	if job_nodes.has("dough_balls"):
+		var bm: MultiMesh = job_nodes.dough_balls.multimesh
+		bm.visible_instance_count = mini(ready, bm.instance_count)
 	L.crates.text = "%d deliver%s to put away" % [G.s.dock.size(), "y" if G.s.dock.size() == 1 else "ies"]
 	crates.visible = G.s.dock.size() > 0
 	var items := Checks.items("open" if morning else "close")
@@ -2238,7 +2317,7 @@ func _sync_ladles() -> void:
 	for i in sizes.size():
 		var oz: int = sizes[i]
 		var on: bool = oz == held
-		var root := _prop("ladle.%d" % oz, Vector3(0.9 + i * 0.11, 1.3, -1.02), _mk_ladle.bind(oz), ladle_root)
+		var root := _prop("ladle.%d" % oz, Vector3(LADLE_X.get(oz, 0.86 + i * 0.08), 1.3, -1.02), _mk_ladle.bind(oz), ladle_root)
 		root.visible = oz != in_hand
 		var ll := _label("%d oz" % oz, Vector3(0, 0.05, 0.01), 26, Color("f4c64f") if on else Color.WHITE, root, false, 0.0009)
 		ll.fixed_size = true
