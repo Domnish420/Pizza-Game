@@ -2480,14 +2480,14 @@ func batch_raw(id: String, pizzas: int = -1) -> float:
 		for rc in Game.active_recipes():
 			if rc.spec.has(id) and not eighty6.has(rc.id): users += 1
 		want = max(per_pizza(id) * users * c.total * max(0.1, 1.0 - t / day_s) * 1.1 / all - Stock.prepped(id) - Stock.rail_have(id), per_pizza(id) * 8.0)
-	return min(min(Stock.have(id), Stock.max_prep_raw(id)), want / y)
+	return min(min(Stock.raw_ready(id), Stock.max_prep_raw(id)), want / y)
 
 ## what it takes to get a topping back on the rail: {kind "refill"/"prep", raw, minutes} or {} if nothing can be done
 func line_job(id: String, may_prep: bool, mult: float) -> Dictionary:
 	var slot := Stock.rail_slot(id)
 	if slot < 0: return {}
 	if Stock.refill_source(id) > 0.5: return {"kind": "refill", "raw": 0.0, "minutes": 1.0}
-	if may_prep and Data.needs_prep(id) and Stock.have(id) > 0 and Equip.prep_block(id) == "":
+	if may_prep and Data.needs_prep(id) and Stock.raw_ready(id) > 0 and Equip.prep_block(id) == "":
 		var raw := batch_raw(id)
 		if raw > 10.0: return {"kind": "prep", "raw": raw, "minutes": Stock.prep_minutes(id, raw, mult) + 1.0}
 	return {}
@@ -2527,8 +2527,13 @@ func rail_tap(i: int) -> void:
 		dirty = true
 		return
 	if Stock.refill_source(id) > 0.5: refill_now(i)
-	elif Data.needs_prep(id) and Stock.have(id) > 0:
+	elif Data.needs_prep(id) and Stock.raw_ready(id) > 0:
 		Kit.main.toast("No %s %s left in tubs. Prep some on the Prep tab." % [Data.ING[id].prep.as, Data.ING[id].name.to_lower()], true)
+		set_view("prep")
+	elif Stock.needs_thaw(id) and Stock.thawing(id) > 0:
+		Kit.main.toast("The %s is still thawing (ready at %s)." % [Data.ING[id].name.to_lower(), Stock.thaw_when(Stock.thaw_at(id))], true)
+	elif Stock.needs_thaw(id) and Stock.frozen(id) > 0:
+		Kit.main.toast("The %s is frozen solid. Thaw a bag under cold water on the Prep tab." % Data.ING[id].name.to_lower(), true)
 		set_view("prep")
 	else:
 		Kit.main.toast("You are out of %s. 86 the pizzas that need it." % Data.ING[id].name.to_lower(), true)
@@ -2552,6 +2557,15 @@ func prep_now(id: String, raw: float) -> void:
 	prepping[id] = "you"
 	start_busy("%s: %s %s" % [p.task, Data.qty(id, raw), Data.ING[id].name.to_lower()], mins, func(frac):
 		line_job_done(id, raw * frac, 0.7))
+
+## you forgot to take it out last night: a bag goes in the prep sink under cold running water (a couple of minutes of
+## yours; it thaws while you work, and must be used today)
+func thaw_now(id: String) -> void:
+	if not is_free(): return
+	var r := Stock.defrost(id, min(Stock.frozen(id), Data.ING[id].smallest), true)
+	if r.q <= 0.0: return
+	start_busy("A bag of %s into the sink under cold water" % Data.ING[id].name.to_lower(), r.minutes, func(_frac): return)
+	Kit.main.toast("%s of %s thawing under cold water: ready at %s. Use it today." % [Data.qty(id, r.q), Data.ING[id].name.to_lower(), Stock.thaw_when(r.at)])
 
 func wash_now() -> void:
 	if not is_free() or Stock.dirty_tubs() == 0: return
@@ -2696,7 +2710,11 @@ func _build_prep() -> void:
 				h.add_child(Kit.button("Refill pan · 1 min", refill_now.bind(slot), "primary", 15))
 			if Data.needs_prep(id) and Stock.have(id) > 0 and Equip.prep_block(id) != "":
 				h.add_child(Kit.label(Equip.prep_block(id), 14, Kit.TOMATO, true))
-			elif Data.needs_prep(id) and Stock.have(id) > 0:
+			elif Stock.needs_thaw(id) and Stock.raw_ready(id) <= 0.0 and Stock.thawing(id) > 0.0:
+				h.add_child(Kit.label("Thawing, ready at %s" % Stock.thaw_when(Stock.thaw_at(id)), 14, Kit.CHEESE))
+			elif Stock.needs_thaw(id) and Stock.raw_ready(id) <= 0.0 and Stock.frozen(id) > 0.0:
+				h.add_child(Kit.button("Frozen: a bag in cold water · %d min" % int(Stock.thaw_minutes(id, Data.ING[id].smallest, true)), thaw_now.bind(id), "ghost", 15))
+			elif Data.needs_prep(id) and Stock.raw_ready(id) > 0:
 				var small := batch_raw(id, 10)
 				var rest := batch_raw(id)
 				if small > 10.0: h.add_child(Kit.button("Prep 10 pizzas · %d min" % ceil(Stock.prep_minutes(id, small, Day.prep_mult()) + 1), prep_now.bind(id, small), "ghost", 15))

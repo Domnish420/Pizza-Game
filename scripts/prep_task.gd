@@ -194,13 +194,13 @@ func _init(ingredient: String, raw_g: float) -> void:
 	id = ingredient
 	p = Data.ING[id].prep
 	mode = p.mode
-	raw = min(raw_g, Stock.have(id), Stock.max_prep_raw(id))
+	raw = min(raw_g, Stock.raw_ready(id), Stock.max_prep_raw(id))
 	add_theme_constant_override("separation", 10)
 
 func _ready() -> void:
 	var it: Dictionary = Data.ING[id]
 	if raw < 5.0:
-		add_child(Kit.label("Nothing to prep: no %s in stock, or no clean tubs." % it.name.to_lower(), 20, Kit.TOMATO, true))
+		add_child(Kit.label("Nothing to prep: no %s in stock (or it is still frozen), or no clean tubs." % it.name.to_lower(), 20, Kit.TOMATO, true))
 		add_child(Kit.button("OK", func():
 			Kit.main.close_modal()
 			finished.emit()))

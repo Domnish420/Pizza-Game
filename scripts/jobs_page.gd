@@ -12,7 +12,7 @@ func _init(h: Hub) -> void:
 	add_theme_constant_override("separation", 10)
 
 func _do(minutes: float, fn: Callable, done_text: String = "") -> void:
-	fn.call()
+	if fn.is_valid(): fn.call()
 	var notes := Day.spend(minutes)
 	Game.save_game()
 	if notes.size() > 0: Kit.main.message("Meanwhile", "\n".join(notes), "OK")
@@ -85,7 +85,7 @@ func _ready() -> void:
 				var t := Checks.record(st)
 				var notes := Day.spend(1)
 				Game.save_game()
-				Kit.main.toast("%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], t, "" if st == "freezer" or (t >= 1.0 and t <= 5.0) else ". OUT OF RANGE: " + ("the fridge is not cooling" if Upkeep.broken("fridge") else "adjust the vents")], st == "fridge" and (t < 1.0 or t > 5.0))
+				Kit.main.toast("%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], t, Checks.range_note(st, t)], Checks.range_note(st, t) != "")
 				if notes.size() > 0: Kit.main.message("Meanwhile", "\n".join(notes), "OK")
 				hub.render(), "ghost", 15)
 			b.disabled = Checks.logged(st) or not Equip.thermo_for(st)
@@ -150,6 +150,12 @@ func _ready() -> void:
 					hub.render(), "ghost" if not Upkeep.broken(mm) else "primary", 15))
 			if kh.get_child_count() > 0: kc[1].add_child(kh)
 		add_child(kc[0])
+
+	# the freezer: tomorrow's frozen food out to thaw, a chest freezer's frost
+	if Stock.store_cap("freezer") > 0 and Story.role() != "pizzaiolo":
+		var fc = Kit.card()
+		fc[1].add_child(FreezerCard.new(hub.render))
+		add_child(fc[0])
 
 	# senior: tomorrow's prep list for the junior
 	if Story.role() == "senior" and not morning:
@@ -232,7 +238,17 @@ func _ready() -> void:
 			for e in G.s.dock:
 				for ln in e.lines:
 					if ln.ing == row.id: at_door = true
-			h.add_child(Kit.label("Put the delivery away first" if at_door else ("Due in at %s" % Data.hhmm(_due(row.id)) if _due(row.id) >= 0 else "Nothing to prep it from"), 15, Kit.CHEESE if at_door or _due(row.id) >= 0 else Kit.TOMATO))
+			if row.thawing > 0.0 and not at_door:
+				h.add_child(Kit.label("Thawing, ready at %s" % Stock.thaw_when(row.thaw_at), 15, Kit.CHEESE))
+			elif row.frozen > 0.0 and not at_door:
+				h.add_child(Kit.label("Frozen solid: take it out to thaw (the freezer)", 14, Kit.TOMATO, true))
+				if morning:
+					var wq: float = min(row.frozen, it.smallest)
+					h.add_child(Kit.button("Cold water · 1 bag · %d min" % int(Stock.thaw_minutes(row.id, wq, true)), func():
+						var r := Stock.defrost(row.id, wq, true)
+						_do(r.minutes, Callable(), "A bag of %s in the prep sink under cold water: ready at %s. Use it today." % [it.name.to_lower(), Stock.thaw_when(r.at)]), "ghost", 15))
+			else:
+				h.add_child(Kit.label("Put the delivery away first" if at_door else ("Due in at %s" % Data.hhmm(_due(row.id)) if _due(row.id) >= 0 else "Nothing to prep it from"), 15, Kit.CHEESE if at_door or _due(row.id) >= 0 else Kit.TOMATO))
 		else:
 			total += row.minutes * 1.25
 			if Equip.count("daydots") <= 0: h.add_child(Kit.label("No day-dot labels left", 14, Kit.TOMATO))

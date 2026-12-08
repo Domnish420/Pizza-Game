@@ -427,7 +427,10 @@ func job(name: String, act: Dictionary) -> void:
 				Kit.main.toast("Already logged: %.1f °C" % Checks.temp_of(st))
 				return
 			var tv := Checks.record(st)
-			_spend(1, "%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], tv, "" if st == "freezer" or (tv >= 1.0 and tv <= 5.0) else ". OUT OF RANGE: " + ("the fridge is not cooling" if Upkeep.broken("fridge") else "adjust the vents")], Callable())
+			_spend(1, "%s: %.1f °C written in the log%s" % [Data.STORE_NAME[st], tv, Checks.range_note(st, tv)], Callable())
+		"freezer":
+			if Story.role() == "pizzaiolo": Kit.main.toast("%s's crew takes the frozen food out the night before" % Story.BOSS)
+			else: Kit.main.modal(FreezerCard.new(Callable(), true), 860)
 		"stores", "dry":
 			if Story.role() == "pizzaiolo": Kit.main.toast("%s looks after the stores" % Story.BOSS)
 			else: open_phone("stores")

@@ -180,7 +180,7 @@ func morning() -> Array:
 			var want: float = st.sheet[id]
 			var have: float = Stock.prepped(id) + Stock.rail_have(id)
 			if want <= have + 1.0: continue
-			var raw: float = min((want - have) / float(Data.ING[id].prep.yield), Stock.have(id))
+			var raw: float = min((want - have) / float(Data.ING[id].prep.yield), Stock.raw_ready(id))
 			if raw <= 1.0: continue
 			var res := Stock.prep(id, raw, 0.7)
 			if res.made > 0: done.append("%s %s" % [Data.qty(id, res.made), Data.ING[id].name.to_lower()])

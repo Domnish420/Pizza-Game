@@ -12,6 +12,12 @@ extends RefCounted
 ## hand, a kilo at a time, until the engineer you call has been: three hours after you call (or first thing tomorrow
 ## if that is past seven in the evening), for the call-out and the part. He cleans the coil or services the mixer while
 ## he is there. A new fridge or mixer starts clean. The boss's kitchen is the boss's: none of this while you work for one.
+##
+## A chest freezer (not the frost-free upright or the walk-ins, which defrost themselves) grows ice on its walls every
+## time the lid comes up, faster in summer: about 6 mm in six weeks, when it wants defrosting. Each millimetre takes a
+## couple of litres of room, and past the 6 mm the ice holds the lid off its seal, so the freezer runs warmer and the
+## food in it loses its life. Defrosting is the evening job: the food into cool boxes, the freezer off with a bowl of hot
+## water in it, the ice out, a wipe and dry, back on (half an hour of your time and a few minutes more to move the food).
 
 const COIL_DAYS := 30.0         # a month of flour dust clogs the condenser coil
 const COIL_WARM := 1.5          # °C warmer for every month the coil goes uncleaned past the first
@@ -42,6 +48,12 @@ const FAULTS := {
 	],
 }
 const MACHINES := ["fridge", "mixer"]
+const FROST_MM := 0.14           # mm of ice a day on a chest freezer's walls
+const FROST_SEASON := [1.0, 1.4, 1.0, 0.7]   # spring, summer (the damp air), autumn, winter
+const FROST_DUE := 6.0           # defrost it at about 6 mm
+const FROST_L := 2.0             # litres of room a millimetre of ice takes
+const FROST_WARM := 0.9          # °C warmer for every millimetre past due
+const DEFROST_MIN := 30          # your time to defrost it (and a minute more for every 10 litres of food to box up)
 
 static var test_roll := -1.0    # tests: the night's dice (0 breaks anything at risk; -1 rolls them)
 
@@ -50,7 +62,7 @@ static func _u() -> Dictionary:
 	return Game.s.upkeep
 
 static func fresh(day: int) -> Dictionary:
-	return {"coil": day, "mix": day, "mixed": -1, "broken": {}, "visits": {}}
+	return {"coil": day, "mix": day, "mixed": -1, "broken": {}, "visits": {}, "frost": day}
 
 ## the machines you look after: the fridge if it has a compressor, the mixer if it is a machine
 static func has(m: String) -> bool:
@@ -59,6 +71,32 @@ static func has(m: String) -> bool:
 ## the condenser coil's dust in months (1 = due)
 static func coil() -> float:
 	return (float(Game.s.day) - float(_u().coil)) / COIL_DAYS
+
+## a chest freezer you look after: one that frosts up
+static func frosts() -> bool:
+	return not Story.employed() and float(Game.tier("freezer").cap) > 0.0 and bool(Game.tier("freezer").get("frost", false))
+
+## mm of ice on the freezer's walls
+static func frost() -> float:
+	if not frosts(): return 0.0
+	var u := _u()
+	if not u.has("frost"): u.frost = int(Game.s.day)
+	return (float(Game.s.day) - float(u.frost)) * FROST_MM * float(FROST_SEASON[Game.season()])
+
+## litres of room the ice takes
+static func frost_litres() -> float:
+	return frost() * FROST_L
+
+## °C the freezer runs warm: the ice holds the lid off its seal
+static func freezer_warm() -> float:
+	return maxf(0.0, frost() - FROST_DUE) * FROST_WARM
+
+## minutes to defrost it with this much food to box up and put back
+static func defrost_minutes() -> int:
+	return DEFROST_MIN + int(ceil(Stock.store_used("freezer") / 10.0))
+
+static func defrost_freezer() -> void:
+	_u().frost = int(Game.s.day)
 
 ## how far into its service interval the mixer is (1 = due)
 static func service() -> float:
@@ -125,6 +163,7 @@ static func new_machine(m: String) -> void:
 	var u := _u()
 	if m == "fridge": u.coil = int(Game.s.day)
 	if m == "mixer": u.mix = int(Game.s.day)
+	if m == "freezer": u.frost = int(Game.s.day)
 	u.broken.erase(m)
 	if u.visits.has(m):
 		Game.s.cash += float(u.visits[m].cost)
@@ -194,6 +233,13 @@ static func status(m: String) -> String:
 	if broken(m): return "Mixer: BROKEN (%s). You knead by hand until it is mended. %s" % [fault(m).name, ("The engineer comes at %s." % when(m)) if coming(m) else "Call the engineer: %s with the part." % Kit.money(fault(m).cost)]
 	var dm := int(Game.s.day) - int(_u().mix)
 	return "Mixer: serviced %s (every three months)%s%s" % [_ago(dm), ": overdue" if service() >= 1.0 else "", (". The engineer comes at %s." % when(m)) if coming(m) else ""]
+
+## the freezer's frost, for the Jobs page
+static func frost_status() -> String:
+	var mm := frost()
+	var d := int(Game.s.day) - int(_u().get("frost", Game.s.day))
+	if mm >= FROST_DUE: return "Freezer: %d mm of ice on the walls (defrosted %s): it takes %d litres and holds the lid off its seal, so it runs at %d °C. Defrost it." % [roundi(mm), _ago(d), roundi(frost_litres()), roundi(Checks.temp_of("freezer"))]
+	return "Freezer: %s of frost on the walls (defrosted %s; due at about %d mm)" % ["a film" if mm < 1.0 else "%d mm" % roundi(mm), _ago(d), int(FROST_DUE)]
 
 static func _ago(days: int) -> String:
 	if days <= 0: return "today"

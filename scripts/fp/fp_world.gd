@@ -1139,8 +1139,15 @@ func _back_of_house() -> void:
 	thermo_needle = th.find_child("temp_needle", true, false) as Node3D
 	if Stock.store_cap("freezer") > 0:
 		var fz := _prop("freezer", Vector3(1.25, 0, 1.0), _mk_freezer)
-		_job("temp_freezer", fz, Vector3(0.74, 0.88, 0.58), Vector3(0, 0.44, 0))
+		_job("freezer", fz, Vector3(0.74, 0.88, 0.58), Vector3(0, 0.44, 0))       # lift the lid: what to take out to thaw
+		var tp := fz.find_child("temp_display", true, false) as Node3D
+		if tp == null:
+			tp = Node3D.new()
+			tp.position = Vector3(0.25, 0.66, -0.29)
+			fz.add_child(tp)
+		_job("temp_freezer", tp, Vector3(0.13, 0.07, 0.06), Vector3(0.012, 0, 0))   # its controller: the temperature log
 		freezer_led = _led(fz.find_child("temp_display", true, false) as Node3D)
+		freezer_frost = _frost(fz)
 	# the dry store shelves
 	var dry := _prop("drystore", Vector3(0.42, 0, 1.045), _mk_dry)
 	_job("dry", dry, Vector3(0.95, 1.9, 0.47), Vector3(0, 0.95, 0))
@@ -1171,11 +1178,44 @@ func _back_of_house() -> void:
 	var bun := _prop("box_bundle", BUNDLE_AT, _mk_bundle)
 	job_nodes.boxes_flat = bun
 	_job("boxes", bx, Vector3(0.72, 0.66, 0.36), Vector3(0, 0.33, 0))
-	# the sink, with the dirty tubs in it
+	# the sink, with the dirty tubs in it (and a bag of something frozen under the cold tap, when you forgot to take it
+	# out last night)
 	var sink := Node3D.new()
 	sink.position = Vector3(-1.32, 0.93, 0.0)
 	add_child(sink)
 	_job("wash", sink, Vector3(0.55, 0.3, 0.45), Vector3.ZERO)
+	thaw_bag = Node3D.new()                     # under the tap: the bag, and the cold water running onto it
+	thaw_bag.position = Vector3(-0.1, -0.19, 0.1)                 # on the bowl's floor (y 0.72), under the spout
+	thaw_bag.visible = false
+	sink.add_child(thaw_bag)
+	var bag := MeshInstance3D.new()
+	var pillow := SphereMesh.new()
+	pillow.radius = 0.5
+	pillow.height = 1.0
+	bag.mesh = pillow
+	bag.scale = Vector3(0.2, 0.04, 0.15)
+	bag.rotation_degrees.y = 12.0
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.85, 0.6, 0.55)
+	bm.roughness = 0.12
+	bm.metallic_specular = 0.9
+	bag.material_override = bm
+	bag.name = "Bag"
+	thaw_bag.add_child(bag)
+	var stream := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.004
+	cy.bottom_radius = 0.006
+	cy.height = 0.395
+	cy.radial_segments = 8
+	stream.mesh = cy
+	stream.position = Vector3(-0.02, 0.2175, 0.02)               # from the spout (y 1.155) to the bag
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.8, 0.9, 1.0, 0.45)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.roughness = 0.05
+	stream.material_override = wm
+	thaw_bag.add_child(stream)
 	# the prep tubs and what is left to prep
 	var tubs := Node3D.new()
 	tubs.position = Vector3(-1.38, 0.92, -0.68)
@@ -1231,6 +1271,8 @@ var fridge_led: Label3D                 # the fridge controller's display
 var freezer_led: Label3D                # the freezer's
 var thermo_needle: Node3D               # the needle of the dial thermometer on the fridge door
 var coil_dust: MeshInstance3D           # the dust on the fridge's condenser coil
+var freezer_frost: MultiMeshInstance3D  # ice growing out of the chest freezer's lid seal
+var thaw_bag: Node3D                    # a bag of frozen food thawing under cold water in the sink
 var mixer_lamp: MeshInstance3D          # the mixer's red fault lamp
 
 ## a controller's display at the point `at` (its face toward -Z): red seven-segment-ish figures, dark when off
@@ -1240,6 +1282,42 @@ func _led(at: Node3D) -> Label3D:
 	l.rotation_degrees.y = 180.0
 	l.double_sided = false
 	return l
+
+## the ice that grows out of a chest freezer's lid seal as the frost inside builds up (Upkeep.frost): a lumpy white
+## crust along the front, which holds the lid off its seal
+func _frost(fz: Node3D) -> MultiMeshInstance3D:
+	var at := fz.find_child("frost", true, false) as Node3D
+	var mi := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var lump := SphereMesh.new()
+	lump.radius = 0.006
+	lump.height = 0.008
+	lump.radial_segments = 8
+	lump.rings = 4
+	mm.mesh = lump
+	mm.instance_count = 56
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 56:
+		var x := rng.randf_range(-0.35, 0.35)
+		var k := rng.randf_range(0.5, 1.3)
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(k * rng.randf_range(2.0, 4.0), k, k * 0.7)),
+			Vector3(x, rng.randf_range(-0.003, 0.002), rng.randf_range(-0.0015, 0.0015))))
+	mi.multimesh = mm
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color("f4f9fc")
+	mt.roughness = 0.25
+	mt.emission_enabled = true                  # ice catches the light: it reads white against the white cabinet
+	mt.emission = Color("dfeef7")
+	mt.emission_energy_multiplier = 0.25
+	mi.material_override = mt
+	mi.visible = false
+	if at != null: at.add_child(mi)
+	else:
+		mi.position = Vector3(0, 0.797, -0.283)
+		fz.add_child(mi)
+	return mi
 
 ## the dust on a condenser coil's grille at `at` (facing -Z): fluff in the slots, thicker the longer since it was cleaned
 func _dust(at: Node3D) -> MeshInstance3D:
@@ -1670,7 +1748,21 @@ func _sync_jobs() -> void:
 	var ft := Checks.temp_of("fridge")
 	if fridge_led != null: fridge_led.text = "HI" if ft > 8.0 and not blink else "%.1f" % ft
 	if thermo_needle != null: thermo_needle.rotation_degrees.z = 3.0 * (clampf(ft, -30.0, 50.0) + 30.0) - 120.0
-	if freezer_led != null: freezer_led.text = "%d" % roundi(Checks.temp_of("freezer"))
+	var zt := Checks.temp_of("freezer")
+	if freezer_led != null: freezer_led.text = "HI" if zt > -15.0 and not blink else "%d" % roundi(zt)
+	if freezer_frost != null:
+		var mm := Upkeep.frost()
+		var k := clampf((mm - 1.5) / 10.0, 0.0, 1.0)
+		freezer_frost.visible = mm >= 1.5
+		freezer_frost.scale = Vector3(1.0, 0.5 + 1.5 * k, 0.6 + 1.2 * k)
+	if thaw_bag != null:
+		var in_sink := ""
+		for id in G.s.stock:
+			if not Stock.needs_thaw(id): continue
+			for l in Stock.lots(id):
+				if l.get("w", false) and float(l.get("th", 0.0)) > Stock.abs_min(): in_sink = id
+		thaw_bag.visible = in_sink != ""
+		if in_sink != "": ((thaw_bag.get_node("Bag") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(Data.ING[in_sink].col).lerp(Color.WHITE, 0.3)
 	if coil_dust != null:
 		var dust := clampf((Upkeep.coil() - 0.15) / 0.85, 0.0, 1.0) if Upkeep.has("fridge") else 0.0
 		coil_dust.visible = dust > 0.0

@@ -79,6 +79,8 @@ def freezer():
     # the controller on the front: its display shows the cabinet's temperature (the game writes it at 'temp_display')
     box((0.1, 0.04, 0.012), (0.24, 0.66, -D / 2 - 0.004), black(), bevel=0.002, name="controller")
     empty("temp_display", (0.252, 0.66, -D / 2 - 0.0106))
+    # where the lid meets the cabinet: the game grows ice out of the seal here as the frost builds up inside
+    empty("frost", (0, 0.797, -D / 2 - 0.003))
     # the right end: thermostat dial and lamps
     cyl(0.022, 0.01, (W / 2 + 0.005, 0.2, -0.12), grey, axis="x", seg=16, name="thermostat")
     box((0.004, 0.006, 0.03), (W / 2 + 0.011, 0.2, -0.12), black(), name="thermostat_mark")

@@ -282,7 +282,8 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
   air over the kit, the jobs, the pizzas or the people: `tests/test_indicators.gd` fails on any `Label3D` that turns
   to face you, keeps its size near or far, or shows through things. How things stand shows on the real thing, as it
   would in a kitchen: the fridge controller's red figures (blinking HI over 8 °C) and the needle of the dial
-  thermometer on its door (-30 °C at the lower left round to +50 °C at the lower right); the freezer's display; a deck
+  thermometer on its door (-30 °C at the lower left round to +50 °C at the lower right); the freezer's display (HI
+  when the ice holds its lid off the seal) and the ice bulging out of its lid; a bag thawing under the tap; a deck
   oven's display, its dial, its power lamp (green) and heat lamp (amber, while the elements are on) and the elements
   glowing in the chamber; a gas deck's flames; a wood oven's fire, its door and the heap of ash on its fire bed; the
   dust furring the fridge's condenser grille; the mixer's red fault lamp blinking; the boxes folded on the shelf, the
@@ -589,6 +590,24 @@ seven in the evening), for the call-out ($45) and the part (a share of what the 
 services the mixer while he is there. A new fridge or mixer starts clean. While you work for the boss, the kit is the
 boss's.
 
+**Frozen food and the freezer** (`Stock.defrost`, `Day.thaw_list`, `Upkeep.frost`, `scripts/freezer_card.gd`). Frozen
+sausage, chicken, meatballs, prawns and the seafood mix (an ingredient with `thaw` in `data/ingredients.json`; not the
+ice cream, which is served frozen) cannot be prepped frozen solid. The day before, their bags come out of the freezer
+onto a labelled tray in the fridge (a couple of minutes) and thaw overnight: prawns and seafood in 6 hours, meat in 8,
+whatever the amount (the bags lie flat). Once thawed they keep a day (meat two) and never go back in the freezer; not
+used in time, they are binned ("thawed, not used in time" in the waste log). Out of the freezer they take room in the
+fridge. Forgot? A bag under cold running water in the prep sink thaws in 20 to 50 minutes a kilo, but must be used
+that day. `Day.thaw_list(day)` works out what a day's prep list needs, in whole bags. It is on the closing checklist
+("Take tomorrow's frozen food out to thaw"); a kitchen porter does it at close, and in the boss's kitchen his crew
+does. The prep list, the counter and the Prep tab say when something is still frozen (with the cold-water button) or
+thawing (and when it is ready). A chest freezer (not the frost-free upright, nor the walk-ins) grows ice on its walls,
+about 6 mm in six weeks (faster in the damp of summer): each millimetre takes 2 litres of room, and past 6 mm the ice
+holds the lid off its seal, so it runs warm (out of range in the log over -15 °C, its display blinking HI) and the
+frozen food loses its life overnight. Defrosting it is the evening's job (half an hour and a minute for every 10 litres
+of food to box up), on the closing checklist when it is due. In the kitchen you lift the freezer's lid for all of this
+(its controller on the front logs the temperature); the ice bulges out of the lid's seal, and a bag thawing in the
+sink lies under the running tap.
+
 ### 5a. KitBox, the equipment website
 
 `scripts/shop_page.gd` is a catering-supplies website inside the game: header with the basket and checkout, a category
@@ -643,7 +662,6 @@ music and vibration each have a switch in Settings. A composer's real score woul
 - A settings screen, save slots, cloud saves.
 - Showing pizzas made by staff on the bench (they are simulated, not drawn).
 - Delivery drivers on the road, and the van driving to the cash & carry.
-- A freezer that needs defrosting, and frozen food that needs defrosting the day before.
 
 ## Balance
 

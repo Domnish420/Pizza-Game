@@ -132,7 +132,7 @@ func _ready() -> void:
 		for id in ids:
 			var h := Kit.hbox(8)
 			h.add_child(Kit.swatch(id, 18))
-			var lots: Array = Stock.lots(id).map(func(l): return "%s %s, %s%s" % [Data.qty(id, l.q), Data.GRADES[int(l.g)], ("bin tonight" if l.x <= G.s.day + 1 else "%d days" % floor(l.x - G.s.day)) if l.x < G.s.day + 900 else "keeps", ", in front" if l.get("f", false) else ""])
+			var lots: Array = Stock.lots(id).map(func(l): return "%s %s, %s%s" % [Data.qty(id, l.q), Data.GRADES[int(l.g)], ("bin tonight" if l.x <= G.s.day + 1 else "%d days" % floor(l.x - G.s.day)) if l.x < G.s.day + 900 else "keeps", (", in front" if l.get("f", false) else "") + _thaw_tag(l)])
 			var l := Kit.label("%s   %s   (%s)" % [Data.ING[id].name, Data.qty(id, Stock.have(id)), "; ".join(lots)], 16, Kit.TOMATO if Stock.expiring(id) > 0 else Kit.INK, true)
 			h.add_child(l)
 			h.add_child(Kit.label(Kit.cents(Stock.value(id)), 15, Kit.MUTED))
@@ -219,3 +219,8 @@ static func waste_log() -> Control:
 	c[1].add_child(Kit.label(said, 15, Kit.BASIL if binned <= 0.005 or share_all <= 0.03 else (Kit.CHEESE if share_all <= 0.08 else Kit.TOMATO), true))
 	return c[0]
 
+## a lot out of the freezer: thawing on the tray (or in the sink) till when, or thawed
+static func _thaw_tag(l: Dictionary) -> String:
+	if not l.has("th"): return ""
+	if float(l.th) > Stock.abs_min(): return ", thawing in the %s till %s" % ["sink" if l.get("w", false) else "fridge", Stock.thaw_when(float(l.th))]
+	return ", thawed (in the fridge)"

@@ -248,9 +248,12 @@ func _page_home() -> void:
 		else: lines.append(["ok", "The stores cover today's service by recipe card."])
 		var todo_prep := 0.0
 		var tub_short := false
+		var still_frozen := []
 		for row in Day.prep_list():
 			todo_prep += row.minutes
 			if row.tub_short: tub_short = true
+			if row.todo > 0.5 and row.raw <= 0.0 and row.frozen > 0.0 and row.thawing <= 0.0: still_frozen.append(Data.ING[row.id].name.to_lower())
+		if still_frozen.size() > 0: lines.append(["bad", "Still in the freezer for today's prep: %s. A bag under cold water in the sink thaws in under an hour (the freezer, or Jobs); take tomorrow's out tonight." % ", ".join(still_frozen)])
 		if tub_short: lines.append(["bad", "Not enough clean tubs for today's prep. Wash up, and order more 4 litre tubs for tomorrow."])
 		if todo_prep > 1.0: lines.append(["warn", "About %d minutes of prep to do before you open. See Jobs." % ceil(todo_prep)])
 		if Stock.folded() < min(Stock.boxes_needed(), Stock.fold_cap()) * 0.5:
@@ -840,7 +843,7 @@ func _open() -> void:
 		warn.append("There is no firewood: the oven will barely get warm.")
 	var unprepped := []
 	for row in Day.prep_list():
-		if row.have < row.need * 0.25 and row.raw > 0: unprepped.append(Data.ING[row.id].name.to_lower())
+		if row.have < row.need * 0.25 and (row.raw > 0 or row.frozen > 0 or row.thawing > 0): unprepped.append(Data.ING[row.id].name.to_lower() + (" (still frozen)" if row.raw <= 0 and row.frozen > 0 else (" (thawing)" if row.raw <= 0 and row.thawing > 0 else "")))
 	if unprepped.size() > 0: warn.append("Not prepped: %s. You will have to prep mid-shift or 86 the pizzas that use them." % ", ".join(unprepped))
 	if G.s.dock.size() > 0: warn.append("There is a delivery still waiting at the back door.")
 	if warn.size() > 0:

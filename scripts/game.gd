@@ -271,7 +271,7 @@ func can_make(r: Dictionary) -> bool:
 func line_short(r: Dictionary) -> Array:
 	var out := []
 	for i in r.spec:
-		if Stock.rail_have(i) < r.spec[i] * 0.7 and Stock.rail_slot(i) >= 0 and (Stock.refill_source(i) > 0.5 or (Data.needs_prep(i) and Stock.have(i) > 0)): out.append(i)
+		if Stock.rail_have(i) < r.spec[i] * 0.7 and Stock.rail_slot(i) >= 0 and (Stock.refill_source(i) > 0.5 or (Data.needs_prep(i) and Stock.raw_ready(i) > 0)): out.append(i)
 	return out
 
 # ---------- everything the upgrades and staff add up to ----------
@@ -441,7 +441,7 @@ func buy_upgrade(id: String) -> bool:
 	if t == null or s.venue < t.v or s.cash < t.c: return false
 	s.cash -= t.c
 	s.upg[id] += 1
-	if id in Upkeep.MACHINES: Upkeep.new_machine(id)
+	if id in Upkeep.MACHINES or id == "freezer": Upkeep.new_machine(id)
 	return true
 
 func table_cost() -> int:

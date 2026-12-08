@@ -133,6 +133,7 @@ func start_morning() -> Array:
 	if Game.s.clock > START: notes.append("You worked late, so you are not in until %s." % Data.hhmm(Game.s.clock))
 	Game.s.staff_left = {"prep": _staff_minutes("prep"), "porter": _staff_minutes("porter")}
 	Hygiene.roll_visit()
+	if Story.role() == "pizzaiolo": thaw_all(-1, Stock.abs_min())     # the boss's crew took it out last night
 	notes.append_array(Upkeep.tick())
 	notes.append_array(arrivals())
 	notes.append_array(staff_prep())
@@ -237,12 +238,46 @@ func prep_list(day: int = -1) -> Array:
 		var p = Data.ING[id].prep
 		var have := Stock.prepped(id, d) + (Stock.rail_have(id) if d == Game.s.day else 0.0)
 		var todo: float = max(0.0, need[id] - have)
-		var raw: float = min(todo / float(p.yield), Stock.have(id))
+		var raw: float = min(todo / float(p.yield), Stock.raw_ready(id))
 		var tub_cap: float = Stock.max_prep_raw(id)
 		rows.append({"id": id, "need": need[id], "have": have, "todo": todo, "raw": min(raw, tub_cap), "raw_have": Stock.have(id), "tub_short": raw > tub_cap + 1.0, "block": Equip.prep_block(id),
-			"minutes": Stock.prep_minutes(id, min(raw, tub_cap), prep_mult()) if raw > 0 else 0.0})
+			"minutes": Stock.prep_minutes(id, min(raw, tub_cap), prep_mult()) if raw > 0 else 0.0,
+			"frozen": Stock.frozen(id) if Stock.needs_thaw(id) else 0.0, "thawing": Stock.thawing(id), "thaw_at": Stock.thaw_at(id)})
 	rows.sort_custom(func(a, b): return Data.ING[a.id].name < Data.ING[b.id].name)
 	return rows
+
+## the frozen food a day's prep needs, and what to take out of the freezer for it:
+## [{id, want (raw), ready (thawed or thawing in time for opening that day, and still in date), frozen, pull (whole
+## bags, as much as there is), at (when what you take out now is thawed)}]
+func thaw_list(day: int = -1) -> Array:
+	var d: int = Game.s.day if day < 0 else day
+	var by: float = float(d) * 1440.0 + open_time()
+	var out := []
+	for row in prep_list(d):
+		if not Stock.needs_thaw(row.id): continue
+		var want: float = row.todo / float(Data.ING[row.id].prep.yield)
+		var ready := 0.0
+		for l in Stock.lots(row.id):
+			if l.has("th") and float(l.th) <= max(by, Stock.abs_min()) and l.x > d: ready += l.q
+		var fz := Stock.frozen(row.id)
+		var bag: float = Data.ING[row.id].smallest
+		var pull: float = 0.0
+		if want > ready + 1.0 and fz > 0.0: pull = min(fz, ceil((want - ready) / bag) * bag)
+		out.append({"id": row.id, "want": want, "ready": ready, "frozen": fz, "pull": pull,
+			"at": Stock.abs_min() + Stock.thaw_minutes(row.id, pull, false)})
+	return out
+
+## take out everything a day needs to thaw in the fridge. Returns {minutes, names}
+func thaw_all(day: int = -1, ready: float = -1.0) -> Dictionary:
+	var out := {"minutes": 0.0, "names": []}
+	for row in thaw_list(day):
+		if row.pull <= 0.0: continue
+		var r := Stock.defrost(row.id, row.pull, false, ready)
+		if r.q <= 0.0: continue
+		out.minutes += r.minutes
+		out.names.append("%s %s" % [Data.qty(row.id, r.q), Data.ING[row.id].name.to_lower()])
+	out.minutes = ceil(out.minutes)
+	return out
 
 ## the player preps raw_g of something
 func do_prep(id: String, raw_g: float) -> Dictionary:
@@ -324,6 +359,8 @@ func start_evening() -> Array:
 		var msg := Hygiene.clean("boh")
 		var n := Hygiene.reset_traps()
 		notes.append("Your kitchen porter deep-cleaned the kitchen%s.%s" % [(" and reset %d trap%s" % [n, "" if n == 1 else "s"]) if n > 0 else "", (" " + msg) if msg != "" else ""])
+		var th := thaw_all(Game.s.day + 1)
+		if th.names.size() > 0: notes.append("Your kitchen porter took tomorrow's frozen food out to thaw in the fridge: %s." % ", ".join(th.names))
 	if Game.staff_of("server").size() > 0 and Game.venue().tables > 0:
 		var msg := Hygiene.clean("foh")
 		notes.append("Your servers cleaned the dining room." + ((" " + msg) if msg != "" else ""))

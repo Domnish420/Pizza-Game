@@ -82,7 +82,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       the big rooms (40); **Fast** is all of it twice as quick; and a secret, **Full shift** (tap Pace five times
       quickly): the clock 1:1 too, eight real hours up to closing time, as busy every minute as Real
 - [x] Allergen chart (the 14 allergens, from the ingredients) and a waste log with the reasons, on the phone
-- [ ] Defrosting frozen stock the day before; freezer frost
+- [x] Frozen food thawed the day before: the bags out of the freezer onto a tray in the fridge at close (prawns 6
+      hours, meat 8), a day or two to use them once thawed, never back in the freezer; forgot, a bag under cold
+      water in the prep sink for today; a chest freezer's frost (room lost, the lid off its seal past 6 mm, warm,
+      the food losing its life) and defrosting it (the freezer's lid in 3D, the Jobs page, the closing checklist)
 - [x] Deck ovens switched on in the morning: each comes up to its thermostat in its real time (electric 45 min, gas
       30, the rotating hearth an hour), bakes at the deck's heat, and dips under cold pizzas and recovers
 - [x] Ash in the wood oven: every log leaves some, a deep bed chokes the fire and slows the morning; raked out cold

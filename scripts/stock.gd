@@ -14,6 +14,12 @@ extends Node
 ##
 ## Deliveries arrive at the back door (Game.s.dock) and are not usable until they are put away.
 ##
+## Frozen meat and seafood (an ingredient with `thaw`) cannot be prepped frozen solid. The day before, its bags come out
+## of the freezer onto a tray in the fridge and thaw overnight (`thaw.fridge_h` hours); forgot, and a bag thaws in the
+## prep sink under cold running water (`thaw.water_min` minutes a kilo) but must be used that day. A lot that has come
+## out carries `th`, the minute (counted from day 0) it is thawed; from then on it lives in the fridge and keeps
+## `thaw.life` days. It never goes back in the freezer.
+##
 ## The fridge and dry store each have a vent setting (0 closed .. 4 wide open). How much airflow they need
 ## depends on how full they are. Too little: the fridge runs warm and the dry store damp, and food spoils early.
 ## Too much: the fridge freezes delicate food, and the dry store lets bugs and mice in.
@@ -47,6 +53,7 @@ func add(id: String, q: float, grade: int, unit_cost: float, x: float = -1.0, fr
 	if not Game.s.stock.has(id): Game.s.stock[id] = []
 	var ls: Array = Game.s.stock[id]
 	for l in ls:
+		if l.has("th"): continue
 		if abs(l.x - x) < 0.01 and int(l.g) == grade and abs(l.c - unit_cost) < 0.0000001 and l.get("f", false) == front:
 			l.q += q
 			return
@@ -191,7 +198,7 @@ func prep(id: String, raw_g: float, quality: float = 0.8) -> Dictionary:
 	var short: bool = raw_g > cap_raw + 1.0
 	var block := Equip.prep_block(id)
 	if block != "": return {"raw": 0.0, "made": 0.0, "tubs": [], "short": false, "block": block, "unlabelled": 0}
-	var t := take(id, min(raw_g, cap_raw))
+	var t := take_raw(id, min(raw_g, cap_raw))
 	var out := {"raw": t.got, "made": 0.0, "tubs": [], "short": short, "block": "", "unlabelled": 0}
 	if t.got <= 0: return out
 	var made: float = t.got * yld
@@ -419,6 +426,106 @@ func wash_all() -> int:
 		Game.s.washup[k] = 0
 	return n
 
+# ---------- frozen stock ----------
+## the minute it is now, counted from day 0 (thawing runs across the night)
+func abs_min() -> float:
+	return float(Game.s.day) * 1440.0 + float(Game.s.clock)
+
+func needs_thaw(id: String) -> bool:
+	return Data.ING[id].has("thaw") and Data.ING[id].store == "freezer"
+
+## still frozen, in the freezer
+func frozen(id: String) -> float:
+	var t := 0.0
+	for l in lots(id):
+		if not l.has("th"): t += l.q
+	return t
+
+## out of the freezer: thawing or thawed, in the fridge
+func out_of_freezer(id: String) -> float:
+	if Data.ING[id].store != "freezer": return 0.0
+	var t := 0.0
+	for l in lots(id):
+		if l.has("th"): t += l.q
+	return t
+
+## out on the tray but not thawed yet (at minute `at`, default now)
+func thawing(id: String, at: float = -1.0) -> float:
+	var now := abs_min() if at < 0.0 else at
+	var t := 0.0
+	for l in lots(id):
+		if l.has("th") and float(l.th) > now: t += l.q
+	return t
+
+## thawed and ready to prep (at minute `at`, default now), and still in date that day
+func thawed(id: String, at: float = -1.0) -> float:
+	var now := abs_min() if at < 0.0 else at
+	var day := int(now / 1440.0)
+	var t := 0.0
+	for l in lots(id):
+		if l.has("th") and float(l.th) <= now and l.x > day: t += l.q
+	return t
+
+## when the next of it on the tray is thawed (a minute counted from day 0), or -1
+func thaw_at(id: String) -> float:
+	var now := abs_min()
+	var at := -1.0
+	for l in lots(id):
+		if l.has("th") and float(l.th) > now and (at < 0.0 or float(l.th) < at): at = float(l.th)
+	return at
+
+## the clock time it is thawed, as the clock reads ("06:15", "tomorrow 06:15")
+func thaw_when(at: float) -> String:
+	var d := int(at / 1440.0)
+	return ("tomorrow " if d > int(Game.s.day) else "") + Data.hhmm(fmod(at, 1440.0))
+
+## raw stock that can go into prep right now: for frozen food, only what has thawed
+func raw_ready(id: String) -> float:
+	return thawed(id) if needs_thaw(id) else have(id)
+
+## take raw stock for prep, oldest first: frozen food only from what has thawed
+func take_raw(id: String, q: float) -> Dictionary:
+	if not needs_thaw(id): return take(id, q)
+	var now := abs_min()
+	var ok: Array = lots(id).filter(func(l): return l.has("th") and float(l.th) <= now and l.x > Game.s.day)
+	var out := _take_from(ok, q)
+	Game.s.stock[id] = lots(id).filter(func(l): return l.q > 0.00001)
+	return out
+
+## how long it takes to thaw q of it: in the fridge (hours, whatever the amount: the bags lie flat on a tray) or
+## under cold running water in the prep sink (minutes a kilo)
+func thaw_minutes(id: String, q: float, water: bool) -> float:
+	var th: Dictionary = Data.ING[id].thaw
+	if water: return ceil(max(15.0, float(th.water_min) * _kg(id, q)))
+	return float(th.fridge_h) * 60.0
+
+## take q of it out of the freezer, oldest first, to thaw in the fridge or in the sink. Returns {q, at (the minute it
+## is thawed), minutes (your time: to the freezer and back, a tray and a day-dot; setting the sink running)}
+## (`ready` >= 0: thawed at that minute: the boss's crew took it out last night)
+func defrost(id: String, q: float, water: bool = false, ready: float = -1.0) -> Dictionary:
+	var out := {"q": 0.0, "at": -1.0, "minutes": 0.0}
+	if not needs_thaw(id) or q <= 0.0: return out
+	var th: Dictionary = Data.ING[id].thaw
+	var at: float = ready if ready >= 0.0 else abs_min() + thaw_minutes(id, min(q, frozen(id)), water)
+	var keep_to: float = floor(at / 1440.0) + (1.0 if water else float(th.life))   # cold-water thawed: use it today
+	var ls := lots(id)
+	var moved := []
+	for l in ls:
+		if q <= 0.00001: break
+		if l.has("th"): continue
+		var u: float = min(l.q, q)
+		l.q -= u
+		q -= u
+		out.q += u
+		moved.append({"q": u, "x": min(float(l.x), keep_to), "g": l.g, "c": l.c, "f": false, "th": at, "w": water})
+	if out.q <= 0.0: return out
+	ls.append_array(moved)
+	Game.s.stock[id] = ls.filter(func(l): return l.q > 0.00001)
+	_sort(lots(id))
+	out.at = at
+	out.minutes = (3.0 if water else 2.0) + _kg(id, out.q) * 0.3
+	return out
+
 # ---------- storage ----------
 func space_of(id: String, q: float) -> float:
 	return q * Data.ING[id].space
@@ -426,7 +533,9 @@ func space_of(id: String, q: float) -> float:
 func store_used(store: String) -> float:
 	var u := 0.0
 	for id in Game.s.stock:
-		if Data.ING[id].store == store: u += have(id) * Data.ING[id].space
+		var it: Dictionary = Data.ING[id]
+		if it.store == store: u += (have(id) - out_of_freezer(id)) * it.space
+		elif store == "fridge" and it.store == "freezer": u += out_of_freezer(id) * it.space
 	if store == "fridge":
 		u += dough_count() * DOUGH_LITRES
 		for id in Game.s.prepped:
@@ -434,7 +543,8 @@ func store_used(store: String) -> float:
 	return u
 
 func store_cap(store: String) -> float:
-	return Game.tier(store).cap
+	var c := float(Game.tier(store).cap)
+	return maxf(c * 0.3, c - Upkeep.frost_litres()) if store == "freezer" and c > 0.0 else c
 
 func store_free(store: String) -> float:
 	return store_cap(store) - store_used(store)
@@ -480,7 +590,10 @@ func climate(store: String) -> Array:
 		if h > 68.0: return ["%d%% humidity: too damp" % h, "warn"]
 		if d > 0.0: return ["%d%% humidity: vents wide enough to let pests in" % h, "warn" if d < 1.0 else "bad"]
 		return ["%d%% humidity" % h, "ok"]
-	return ["-18 °C", "ok"]
+	var ft := Checks.temp_of("freezer")
+	if ft > -15.0: return ["%d °C: the ice holds the lid open, defrost it" % roundi(ft), "bad"]
+	if Upkeep.frost() >= Upkeep.FROST_DUE * 0.8: return ["%d °C, %d mm of frost: defrost it soon" % [roundi(ft), roundi(Upkeep.frost())], "warn"]
+	return ["%d °C" % roundi(ft), "ok"]
 
 # ---------- the back door ----------
 ## put away a delivery that is waiting at the back door, at minute `now`.
@@ -601,8 +714,9 @@ func night() -> Dictionary:
 	if temp > 5.0:
 		var lost: float = (temp - 5.0) * 0.35
 		for id in Game.s.stock:
-			if Data.ING[id].store != "fridge": continue
-			for l in lots(id): l.x -= lost
+			var st: String = Data.ING[id].store
+			for l in lots(id):
+				if st == "fridge" or (st == "freezer" and l.has("th")): l.x -= lost
 		for id in Game.s.prepped:
 			for l in prepped_lots(id): l.x -= lost
 		if rail_chilled():
@@ -629,6 +743,18 @@ func night() -> Dictionary:
 				Game.s.prepped[id] = []
 		if hit.size() > 0:
 			out.notes.append("The fridge dropped to %.1f °C and froze the %s. Leaves went black; cheese and veg lost quality. Close the vents a notch." % [temp, ", ".join(hit)])
+	# the freezer: frost in the lid seal lets it run warm, and frozen food loses its life
+	var ft := Checks.temp_of("freezer") if store_cap("freezer") > 0 else -18.0
+	if ft > -15.0:
+		var flost: float = (ft + 15.0) * 0.6
+		var n := 0.0
+		for id in Game.s.stock:
+			if Data.ING[id].store != "freezer": continue
+			for l in lots(id):
+				if l.has("th"): continue
+				l.x -= flost
+				n += l.q
+		if n > 0.0: out.notes.append("The freezer ran at %d °C overnight (the frost has the lid off its seal): frozen food lost %.1f days of life. Defrost it." % [roundi(ft), flost])
 	# the dry store
 	if hum > 68.0:
 		var lost: float = (hum - 68.0) * 0.12
@@ -648,8 +774,8 @@ func night() -> Dictionary:
 		var keep := []
 		for l in Game.s.stock[id]:
 			if l.x <= Game.s.day + 1:
-				out.binned.append({"id": id, "q": l.q, "cost": l.q * l.c})
-				log_waste(id, l.q, l.q * l.c, "out of date")
+				out.binned.append({"id": id, "q": l.q, "cost": l.q * l.c, "thawed": l.has("th")})
+				log_waste(id, l.q, l.q * l.c, "thawed, not used in time" if l.has("th") else "out of date")
 			else:
 				keep.append(l)
 		Game.s.stock[id] = keep

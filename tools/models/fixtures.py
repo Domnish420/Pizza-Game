@@ -727,7 +727,13 @@ def logs():
 def prep():
     s = steel()
     # the counter along the left wall, its front facing the player (+X)
-    box((0.6, 0.76, 1.3), (-1.33, 0.5, -0.45), s, bevel=0.005, name="body")
+    # the cabinet, open over the sink (its bowl drops 190 mm into it): full height either side of the sink, and under
+    # the bowl only up to the bowl's floor, with a front and back rail and an end panel round it
+    box((0.6, 0.76, 0.9), (-1.33, 0.5, -0.65), s, bevel=0.005, name="body")
+    box((0.6, 0.59, 0.4), (-1.33, 0.415, 0.0), s, bevel=0.005, name="body_sink")
+    box((0.05, 0.18, 0.4), (-1.055, 0.79, 0.0), s, bevel=0, name="body_front")
+    box((0.07, 0.18, 0.4), (-1.595, 0.79, 0.0), s, bevel=0, name="body_back")
+    box((0.6, 0.18, 0.012), (-1.33, 0.79, 0.194), s, bevel=0, name="body_end")
     _legs((-1.58, -1.08), (-1.04, 0.14))
     for (z0, z1, hz) in ((-1.07, -0.47, -0.51), (-0.43, 0.17, -0.39)):
         _fridge_door(z0, z1, 0.17, 0.83, -1.03, hz, facing="+x")

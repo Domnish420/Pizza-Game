@@ -23,7 +23,14 @@ func stores_to_log() -> Array:
 
 func temp_of(store: String) -> float:
 	if store == "fridge": return Stock.fridge_temp()
-	return -18.0 + 0.9 * sin(float(Game.s.clock) * 0.05 + float(Game.s.day) * 1.3)
+	return -18.0 + 0.9 * sin(float(Game.s.clock) * 0.05 + float(Game.s.day) * 1.3) + Upkeep.freezer_warm()
+
+## what the log says about a reading: "" if it is in range, else ". OUT OF RANGE: " and what to do
+func range_note(store: String, t: float) -> String:
+	if store == "freezer":
+		return "" if t <= -15.0 else ". OUT OF RANGE: the ice holds the lid off its seal, defrost the freezer"
+	if t >= 1.0 and t <= 5.0: return ""
+	return ". OUT OF RANGE: " + ("the fridge is not cooling" if Upkeep.broken("fridge") else "adjust the vents")
 
 ## write today's reading in the log (takes a minute). Returns the reading.
 func record(store: String) -> float:
@@ -87,6 +94,12 @@ func items(kind: String) -> Array:
 		out.append(_item("kitchen", "Clean down the kitchen" if boh else "Clean your station", Hygiene.level("boh") >= (85.0 if boh else 70.0), "Jobs: cleaning"))
 		out.append(_item("washup", "Wash up the tubs", Stock.dirty_tubs() == 0, "Jobs: prep list"))
 		if boh:
+			var thaw := Day.thaw_list(Game.s.day + 1)
+			if not thaw.is_empty():
+				out.append(_item("thaw", "Take tomorrow's frozen food out to thaw in the fridge", thaw.all(func(r): return r.pull <= 0.0), "The freezer"))
+			var defrosted: bool = Upkeep.frosts() and int(Game.s.upkeep.get("frost", -1)) == Game.s.day
+			if defrosted or Upkeep.frost() >= Upkeep.FROST_DUE:
+				out.append(_item("defrost", "Defrost the freezer (%d mm of ice)" % roundi(Upkeep.frost()) if not defrosted else "Defrost the freezer", defrosted, "The freezer"))
 			if Game.venue().tables > 0 or Game.s.venue > 0: out.append(_item("front", "Clean the front of house", Hygiene.level("foh") >= 85.0, "Jobs: cleaning"))
 			out.append(_item("rotate", "Rotate the stores", Stock.rotation_problems().is_empty(), "Jobs: the stores"))
 			var plan := Game.dough_plan()
