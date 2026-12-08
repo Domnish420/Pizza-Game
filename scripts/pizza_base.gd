@@ -10,6 +10,11 @@ extends RefCounted
 ## spot thins it there and pushes the dough outward (pressed through, it tears); stretching thins it along the pull;
 ## its own weight on your knuckles, a toss, the pin and the sheeter even it out.
 ##
+## How it gives depends on the ball (`give`): fridge-cold dough is tight and springs back, so every stretch gains a
+## third of what a tempered ball's does and a toss hardly opens it; at 15 °C and up it opens freely. Over-proved dough
+## is slack: it gives too easily, goes thin in patches and a fingertip or a spin goes through it sooner. A ball on its
+## last day in the fridge gives a little more than a young one and is a little weaker.
+##
 ## Techniques are the methods below. Each one only edits r / rim / rot (and tears), so new ones can be added here and
 ## called from Bench without touching anything else. Every technique is there from the first day, for anyone: none is
 ## locked, none is the right one. What counts is the base you end up with (round, the right size, an even thickness,
@@ -53,6 +58,10 @@ var flour := 0.6        # how floured it is: the ball comes dusted, working it u
 var used := {}          # the techniques it has been opened with ("slap", "drape", "toss": true) (Skills)
 var catches := 0        # times it was caught on your knuckles after a toss
 var recorded := false   # Skills has counted it (once, as it goes to the oven)
+var temp := 18.0        # the ball's temperature (°C): straight from the fridge about 3, tempered 15 and up
+var over := 0.0         # how over-proved it is (0 none, 1 well over)
+var ripe := 0.0         # how far through its days in the fridge the ball is (0 its first usable day .. 1 its last):
+                        #   the longer the cold prove, the more the gluten relaxes: it gives more, and is a little weaker
 var hold_h := 0.12      # how high it is held above the bench when lifted (metres): on your knuckles, or in a headset
                         #   where your real hands hold it; a toss goes up from there and comes down there
 
@@ -67,6 +76,22 @@ func _init(d: Dictionary) -> void:
 		r.append(r0)
 		rim.append(r0)
 	for c in NS * NR: thk.append(1.0)
+
+# ---------- how it handles ----------
+## how readily it gives when worked, against a tempered ball (1): a third at fridge-cold, more when over-proved
+func give() -> float:
+	return clampf(0.35 + (temp - 4.0) * 0.06, 0.35, 1.0) * (1.0 + 0.3 * minf(over, 2.0)) * (1.0 + 0.15 * ripe)
+
+## thinner than this against the average and it goes right through (over-proved dough is weaker)
+func through() -> float:
+	return THROUGH + 0.07 * minf(over, 2.0) + 0.03 * ripe
+
+## the dough's state in a few words ("" when it is as it should be)
+func feel() -> String:
+	if over >= 0.5: return "over-proved: slack and weak, it tears easily"
+	if temp < 9.0: return "fridge-cold: tight, it springs back"
+	if temp < 15.0: return "still cool: a little tight"
+	return ""
 
 # ---------- reading the shape ----------
 func _ang(i: int) -> float:
@@ -182,7 +207,7 @@ func _even_out(k: float) -> void:
 ## worked thinner round p (dough-local) within rad, by k: the dough goes elsewhere, some of it into the next ring
 ## outward; where it goes right through it tears. True if it did.
 func _thin(p: Vector2, rad: float, k: float) -> bool:
-	var through := -1
+	var hole := -1
 	for i in NS:
 		for j in NR:
 			var dist := cell_pos(i, j).distance_to(p)
@@ -191,17 +216,17 @@ func _thin(p: Vector2, rad: float, k: float) -> bool:
 			var take: float = thk[c] * k * (1.0 - dist / rad)
 			thk[c] -= take
 			if j < NR - 1: thk[c + 1] += take * 0.3 * _ring_w(j) / _ring_w(j + 1)    # (some of it pushed outward)
-			if thk[c] < THROUGH:
-				if through < 0 or thk[c] < thk[through]: through = c
-				thk[c] = THROUGH + 0.15
+			if thk[c] < through():
+				if hole < 0 or thk[c] < thk[hole]: hole = c
+				thk[c] = through() + 0.15
 	_norm()
-	if through < 0: return false
+	if hole < 0: return false
 	# one hole where it went through (none more if there is one there already)
-	var i0 := floori(float(through) / NR)
-	var at := cell_pos(i0, through % NR)
+	var i0 := floori(float(hole) / NR)
+	var at := cell_pos(i0, hole % NR)
 	for h in holes():
 		if (h[0] as Vector2).distance_to(at) < R * 0.15: return false
-	tears.append(Vector3(i0 * TAU / NS, _ring_w(through % NR), 0.65))
+	tears.append(Vector3(i0 * TAU / NS, _ring_w(hole % NR), 0.65))
 	return true
 
 ## how evenly thick the middle is: 1 even all over .. 0 thick and thin patches (every part counts the same: a thin
@@ -260,7 +285,7 @@ func press(p: Vector2, tip: float = 16.0, amt: float = 4.0) -> bool:
 		var target: float = clamp(r[i] - (d + tip * 0.7), 0.0, rim[i])
 		var flat: float = (rim[i] - target) * w * 0.4             # (a press near the edge flattens it a little at a time)
 		rim[i] -= flat
-		r[i] = min(r[i] + flat * 0.3, R * max_r)
+		r[i] = min(r[i] + flat * 0.3 * give(), R * max_r)
 	return tore
 
 ## working round the edge: a finger run along the edge (not across it) works the dough up into the crust there, the
@@ -300,6 +325,7 @@ func crust_count(state: String) -> int:
 func stretch(p0: Vector2, p1: Vector2) -> void:
 	var gain := p1.length() - p0.length()
 	if gain <= 0.0 or p0.length() > rad_at(p0.angle()) + 18.0: return
+	gain *= give()                                 # (cold, it springs most of the way back)
 	var ang := p1.angle()
 	for i in NS:
 		var da: float = abs(angle_difference(ang, _ang(i)))
@@ -330,8 +356,8 @@ func drape(turn: float) -> void:
 	rotate(turn)
 	var mr := mean_r()
 	for i in NS:
-		r[i] = minf(r[i] + t * 2.2 * _thick(i, mr) * (0.25 if r[i] > R else 1.0), R * max_r)
-	_even_out(t * 0.08)
+		r[i] = minf(r[i] + t * 2.2 * give() * _thick(i, mr) * (0.25 if r[i] > R else 1.0), R * max_r)
+	_even_out(t * 0.08 * minf(give(), 1.0))
 
 ## the Neapolitan slap: flipped over the back of your hand and slapped down further out, turning a little as it goes
 ## (dir: the way you slapped it; strength 0..1). It stretches along the slap and a little all round, and keeps its crust.
@@ -340,6 +366,7 @@ func slap(dir: Vector2, strength: float) -> void:
 	if s <= 0.0: return
 	used.slap = true
 	if sticky(): s *= 0.5                          # (stuck to the marble, it barely moves)
+	s *= give()
 	_use_flour(0.04)
 	var phi := dir.angle()
 	for i in NS:
@@ -366,7 +393,7 @@ func toss(turns: float, airtime: float) -> String:
 	# it tears at its thinnest place: 1 = as thin there as the recipe wants it all over
 	var thin := thinnest()
 	var th := thickness_mm() / maxf(target_thickness_mm(), 0.1) * minf(float(thin.v), 1.0)
-	var limit := 1.6 + 2.2 * clampf(th - 0.6, 0.0, 1.5)              # the spin it takes before it tears (turns a second)
+	var limit := (1.6 + 2.2 * clampf(th - 0.6, 0.0, 1.5)) / (1.0 + 0.35 * minf(over, 2.0))   # the spin it takes before it tears (turns a second; less if over-proved)
 	if sp > limit:
 		var a := randf() * TAU                                       # (round the dough itself: it turns with it)
 		var u := 0.55
@@ -378,7 +405,7 @@ func toss(turns: float, airtime: float) -> String:
 			if absf(angle_difference(a, i * TAU / NS)) < 0.6: r[i] *= 0.85   # it goes ragged where it tore
 		last = "tore"
 		return last
-	var grow := sp * airtime * 10.0
+	var grow := sp * airtime * 10.0 * give()
 	var mr := mean_r()
 	for i in NS:
 		r[i] = minf(r[i] + grow * _thick(i, mr) * (0.3 if r[i] > R else 1.0), R * max_r)
@@ -419,7 +446,7 @@ func roll(p: Vector2, mv: Vector2) -> void:
 	var phi := mv.angle()
 	for i in NS:
 		var w: float = pow(cos(_ang(i) - phi), 2)
-		r[i] = min(r[i] + ln * w * 0.2 * (0.2 if r[i] > R else 1.0), R * max_r)
+		r[i] = min(r[i] + ln * w * 0.2 * lerpf(1.0, give(), 0.5) * (0.2 if r[i] > R else 1.0), R * max_r)
 		rim[i] = max(0.0, rim[i] - ln * (0.25 + w * 0.5))
 	_even_out(ln * 0.003)
 
@@ -431,7 +458,7 @@ func pan(p: Vector2, mv: Vector2) -> void:
 	for i in NS:
 		var da: float = abs(angle_difference(ang, _ang(i)))
 		var w: float = exp(-pow(da / 0.7, 2))
-		r[i] = min(r[i] + ln * w * 0.35, R)
+		r[i] = min(r[i] + ln * w * 0.35 * give(), R)
 		rim[i] = max(0.0, rim[i] - ln * w * 0.6)
 	_even_out(ln * 0.002)
 

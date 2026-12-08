@@ -53,6 +53,9 @@ func _init(ticket: Dictionary, dough: Dictionary) -> void:
 	if rec.get("well", false): bake_target = 1.15
 	d = Data.DOUGHS[rec.base]
 	base = PizzaBase.new(d)
+	base.temp = float(dough.get("t", 18.0))
+	base.over = float(dough.get("over", 0.0))
+	base.ripe = float(dough.get("ripe", 0.0))
 	dough_q = dough.q
 	dough_cost = dough.cost
 	cost = dough.cost

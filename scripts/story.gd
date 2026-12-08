@@ -146,6 +146,7 @@ func start() -> void:
 	for x in Game.extras_on():
 		if x.make == "oven": sides += Game.extra_rate(x)
 	s.dough = [{"style": "neapolitan", "n": int(ceil(c.total * (1.25 + sides * 1.3))) + 3, "q": 78, "d": 0, "speed": 0, "g": 3.0, "c": 0.3}]
+	Stock.temper_for_service(float(s.day) * 1440.0 + Day.open_time() - 120.0)     # his crew has the first trays out
 	s.stock.erase("mozz")
 	s.stock.erase("tomato")
 	for e in [["flour00", 25000, 3], ["tomato", 5000, 3], ["mozz", 5000, 3], ["basil", 125, 2], ["pepperoni", 1000, 2], ["mushroom", 1000, 2], ["box", 50, 2],

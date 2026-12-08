@@ -135,6 +135,9 @@ func start_morning() -> Array:
 	Hygiene.roll_visit()
 	if Story.role() == "pizzaiolo": thaw_all(-1, Stock.abs_min())     # the boss's crew took it out last night
 	notes.append_array(Upkeep.tick())
+	if Stock.crew_tempers():            # the crew takes the dough out two hours before opening
+		var n := Stock.temper_for_service(float(Game.s.day) * 1440.0 + maxf(open_time() - 120.0, float(Game.s.clock)))
+		if n > 0 and Story.role() != "pizzaiolo": notes.append("Your crew will take %d dough ball%s out to temper at %s." % [n, "" if n == 1 else "s", Data.hhmm(int(maxf(open_time() - 120.0, float(Game.s.clock))))])
 	notes.append_array(arrivals())
 	notes.append_array(staff_prep())
 	notes.append_array(Story.morning())
@@ -352,6 +355,10 @@ func start_evening() -> Array:
 		var res := Stock.put_away(e, false, now())
 		notes.append("%s's delivery was still at the back door at close. It was stacked in front of the old stock.%s" % [Data.SUP[e.sup].name, _waste_text(res)])
 	notes.append_array(Stock.close_rail())
+	if Stock.dough_out() > 0 and (Stock.crew_tempers() or Game.staff_of("porter").size() > 0):
+		var db := Stock.dough_back()
+		if db[0] + db[1] > 0 and Story.role() != "pizzaiolo":
+			notes.append("The dough left on the side went back in the fridge (%d ball%s)%s." % [db[0], "" if db[0] == 1 else "s", (", and %d over-proved ball%s went in the bin" % [db[1], "" if db[1] == 1 else "s"]) if db[1] > 0 else ""])
 	var porters := Game.staff_of("porter")
 	if porters.size() > 0:
 		var washed := Stock.wash_all()

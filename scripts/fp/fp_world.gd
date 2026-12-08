@@ -1230,7 +1230,7 @@ func _back_of_house() -> void:
 	mixer_lamp = _lamp(fl, Color("ff2a1a")) if fl != null else null
 	var trays := _prop("dough_trays", TRAYS_AT, _mk_trays)
 	_job("dough_trays", trays, Vector3(0.3, 0.32, 0.4), Vector3(0, 0.16, 0))
-	# the box open on the bench: the balls ready to use are in it (six to a box)
+	# the box open on the bench: the balls out of the fridge tempering are in it (six to a box)
 	var tray := _prop("dough_tray", TRAY_AT, _mk_tray)
 	job_nodes.dough_tray = tray
 	var ball := tray.find_child("ball_mesh", true, false) as MeshInstance3D
@@ -1240,6 +1240,7 @@ func _back_of_house() -> void:
 			var b := tray.find_child("ball%d" % k, true, false) as Node3D
 			if b != null: pts.append(b)
 		job_nodes.dough_balls = _stack(ball, pts, 0.0, 1)
+	_ball_xf()
 	# the opening checklist on its clipboard, and the sign at the hatch
 	var cb := _prop("clipboard", Vector3(-0.98, 1.55, -1.08), _mk_clipboard)
 	if dine:            # a restaurant is open above the counters: the clipboard hangs from the pass's header on strings
@@ -1444,6 +1445,26 @@ func _mk_tray(r: Node3D) -> void:
 		pts.append(p)
 	var one := _box(Vector3(0.11, 0.05, 0.11), Vector3(0, 0.025, 0), Color("efdcb6"), pts[0])
 	job_nodes.dough_balls = _stack(one, pts, 0.0, 1)
+
+## where each ball in the open box sits as it comes out of the fridge (tight and round); they relax as they warm
+func _ball_xf() -> void:
+	if not job_nodes.has("dough_balls"): return
+	var mm: MultiMesh = job_nodes.dough_balls.multimesh
+	var xf: Array = []
+	for i in mm.instance_count: xf.append(mm.get_instance_transform(i))
+	job_nodes.dough_ball_xf = xf
+	job_nodes.dough_relax = 0.0
+
+## the balls out on the side relax as they warm, spreading and settling lower; over-proved, they slump flat
+func _relax_balls(bm: MultiMesh) -> void:
+	if not job_nodes.has("dough_ball_xf"): return
+	var o := Stock.out_state()
+	var relax: float = clampf((float(o[1]) - Stock.FRIDGE_C) / (Stock.WORKS_C - Stock.FRIDGE_C), 0.0, 1.0) * 0.16 + minf(float(o[2]), 1.5) * 0.14
+	if absf(relax - float(job_nodes.dough_relax)) < 0.01: return
+	job_nodes.dough_relax = relax
+	var b: float = bm.mesh.get_aabb().position.y         # (scaled about its underside, so it stays on the tray)
+	var sc := Transform3D(Basis(), Vector3(0, b, 0)) * Transform3D(Basis.from_scale(Vector3(1.0 + relax, 1.0 - relax * 0.9, 1.0 + relax)), Vector3.ZERO) * Transform3D(Basis(), Vector3(0, -b, 0))
+	for i in bm.instance_count: bm.set_instance_transform(i, (job_nodes.dough_ball_xf[i] as Transform3D) * sc)
 
 ## a thin string between two points in a node's space (they share a depth): what things hang from
 func _string(parent: Node3D, a: Vector3, b: Vector3) -> void:
@@ -1776,11 +1797,10 @@ func _sync_jobs() -> void:
 	if job_nodes.has("boxes_flat"):           # the bundle on edge: 3 mm a box, 100 mm at scale 1
 		job_nodes.boxes_flat.visible = Stock.have("box") >= 1
 		job_nodes.boxes_flat.scale.x = clampf(Stock.have("box") * BLANK_T / 0.1, 0.03, 2.2)
-	var ready := 0
-	for st in G.menu_doughs(G.menu_now()): ready += Stock.dough_ready(st)
-	if job_nodes.has("dough_balls"):
+	if job_nodes.has("dough_balls"):          # the open box on the bench: the balls out of the fridge, tempering
 		var bm: MultiMesh = job_nodes.dough_balls.multimesh
-		bm.visible_instance_count = mini(ready, bm.instance_count)
+		bm.visible_instance_count = mini(Stock.dough_out(), bm.instance_count)
+		_relax_balls(bm)
 	crates.visible = G.s.dock.size() > 0
 	var closed_today: bool = G.s.hygiene.get("closed_day", -1) == G.s.day
 	if sign_text != null:
@@ -4041,6 +4061,7 @@ func _tap(act: Dictionary) -> void:
 	if act.kind == "job" or svc == null:
 		if kitchen != null: kitchen.job(String(act.get("job", act.kind)), act)
 		elif act.get("job", "") == "crates": svc.set_view("prep")
+		elif act.get("job", "") == "dough_trays": svc.temper_tray()        # a tray out of the fridge to temper
 		elif act.get("job", "") in ["temp_fridge", "temp_freezer"]: Kit.main.toast("The %s is reading %.1f °C" % ["fridge" if act.job == "temp_fridge" else "freezer", Checks.temp_of("fridge" if act.job == "temp_fridge" else "freezer")])
 		else: Kit.main.toast("That can wait until after service")
 		return

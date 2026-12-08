@@ -121,6 +121,13 @@ func run() -> void:
 	var nf: int = S.fold(S.boxes_needed() - 2)
 	Dy.spend(nf * S.FOLD_MIN)
 	check(S.folded() > 0, "boxes folded for the takeaways", S.folded())
+	# the dough out of the fridge to temper, a couple of hours before opening (a tap on the trays in 3D, the Jobs page's
+	# button in 2D)
+	if view3d: m.screen()._dough_trays()
+	else:
+		S.temper_for_service()
+		Dy.spend(2)
+	check(S.dough_out() > 0, "the first three hours' dough out on the side to temper", S.dough_out())
 	G.s.level = 3
 	G.s.critic_next = 1
 	G.s.regulars.append({"name": "Rosa", "fav": "pepperoni", "mods": [{"kind": "extra", "ing": "mozz"}], "mood": 0.7,
@@ -139,6 +146,8 @@ func run() -> void:
 	var answered := 0
 	var phone_orders := {}
 	var topped_up := {}                         # tickets whose short pans the bot has already refilled once
+	var tray_at := -INF                         # when the bot last took a tray of dough out
+	var cold := 0                               # balls opened fridge-cold
 	while is_instance_valid(svc) and not svc.done and guard < 30000:
 		guard += 1
 		if not svc.busy.is_empty():
@@ -194,6 +203,11 @@ func run() -> void:
 			if refilled:
 				await process_frame
 				continue
+		cold = svc.cold_balls
+		# a tray more out of the fridge before the dough on the side runs low (once an hour on the clock at most)
+		if svc.bench == null and S.dough_out() < 4 and svc.minute() - tray_at >= 60.0:
+			tray_at = svc.minute()
+			svc.temper_tray()
 		if svc.bench == null and svc.oven.shelf.size() < 2:
 			for tk in svc.tickets:
 				if tk.state == "new" and tk.owner == "" and svc.sellable(tk.rec) and (G.line_short(tk.rec).is_empty() or topped_up.has(tk.id)):
@@ -243,6 +257,7 @@ func run() -> void:
 	var l: Dictionary = G.s.last
 	note("served %d, lost %d, complaints %d, calls %d, food $%d, profit $%d" % [l.served, l.lost, l.complaints, l.calls, l.food, l.profit])
 	check(l.served >= 4, "customers are served", l.served)
+	note("balls opened fridge-cold: %d" % cold)
 	check(l.lost == 0 and l.gave_up == 0, "nobody walks out", [l.lost, l.gave_up])
 	check(answered > 0 and phone_orders.size() > 0, "the phone is answered and the order goes on the rail", [answered, phone_orders.size()])
 	check(l.profit > 0, "the day makes money", int(l.profit))

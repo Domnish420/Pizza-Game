@@ -410,7 +410,7 @@ func job(name: String, act: Dictionary) -> void:
 				Kit.main.toast("Not enough flour for %s dough" % Data.DOUGHS[style].name, true)
 				return
 			Kit.main.modal(DoughGame.new(style), 1040)
-		"dough_trays": open_phone("dough")
+		"dough_trays": _dough_trays()
 		"clean_boh": Kit.main.modal(CleanTask.new("boh"), 900)
 		"clean_foh", "table": Kit.main.modal(CleanTask.new("foh"), 900)
 		"traps": Kit.main.modal(TrapTask.new(), 900)
@@ -459,6 +459,25 @@ func _coil_job() -> void:
 
 ## the oven: a wood oven is lit in the morning, about two hours before opening, and is then kept going; a deck oven
 ## is switched on, three quarters of an hour or so before opening
+## the trays of dough by the counter: in the morning, take today's out to temper (two hours or so before opening);
+## at night, put back what is left on the side; otherwise the dough page
+func _dough_trays() -> void:
+	var G := Game
+	if Story.role() == "pizzaiolo" or G.s.phase not in ["morning", "evening"]:
+		open_phone("dough")
+		return
+	if G.s.phase == "morning" and Stock.dough_out() == 0 and Stock.dough_count() > 0:
+		var mins := Stock.temper_minutes(G.menu_doughs(G.menu_now())[0] if G.menu_doughs(G.menu_now()).size() > 0 else "neapolitan")
+		_spend(2, "You take the trays the first three hours need out of the fridge onto the side, lids on. In a %d °C kitchen the balls are ready to open in about %d minutes." % [
+			roundi(Stock.kitchen_c()), roundi(mins)], func(): Stock.temper_for_service())
+		return
+	if G.s.phase == "evening" and Stock.dough_out() > 0:
+		_spend(2, "", func():
+			var db := Stock.dough_back()
+			Kit.main.toast("%d ball%s back in the fridge%s." % [db[0], "" if db[0] == 1 else "s", (", %d too over-proved to keep went in the bin" % db[1]) if db[1] > 0 else ""], db[1] > 0))
+		return
+	open_phone("dough")
+
 func _oven_job() -> void:
 	var G := Game
 	var kind: String = G.tier("oven").type

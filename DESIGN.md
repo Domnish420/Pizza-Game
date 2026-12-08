@@ -490,6 +490,26 @@ and stretching thin it 1.7 times as fast and the slap barely moves it (the bench
 at the oven the extra burns on the floor: a taste penalty and "Burnt flour underneath: bitter". The shader's `flour`
 dusts raw dough with pale, matte specks. Still to come: the dough's look under the fingers as it is worked.
 
+**Tempering the dough** (`Stock`: a dough lot's `out`; `PizzaBase.temp`, `over`, `give()`). Dough is cold-proved in
+the fridge, and a ball straight out of it (3 °C) is tight: it springs back. A tray comes out onto the side to temper a
+couple of hours before its balls are opened. A ball warms toward the kitchen's temperature by Newton's cooling
+(`Stock.dough_temp`: 63% of the way in 90 minutes for a 250 g ball, longer for a bigger one by its surface against its
+weight; the kitchen is 21 °C in spring and autumn, 24 in summer, 18 in winter, warmer on a sunny day or in a heatwave,
+cooler in a cold snap or snow) and is ready to open at 15 °C (`temper_minutes`: about an hour and a half in spring).
+Out of the fridge it keeps proving, the yeast twice as quick for every 10 °C at the dough's own temperature
+(`dough_over`): after about five hours at 21 °C it is over-proving, slack and weak. Out of the fridge it takes no
+fridge room. `take_dough` takes from a tray on the side first (the one out longest). On the bench `give()` scales
+every stretch, press, slap, drape, toss, the pin and the pan: a third at fridge-cold, all of it from 15 °C, more when
+over-proved; over-proved dough also tears sooner (`through()`, and a lower spin limit for a toss). A ball on its last
+day in the fridge (`ripe`) gives 15% more than a young one and is a little weaker: the longer cold prove relaxes it. A fridge-cold ball
+bakes up dense and pale and an over-proved one flat (the ball's quality drops). The first time in a service you open
+one cold, cool or over-proved, a message says so. On your own you take the first three hours' dough out about two
+hours before opening (the opening checklist; the trays by the counter in 3D, the Jobs page) and a tray more through
+service (the trays, or the card's button: what the next two and a half hours need); the open box on the bench holds
+the balls out on the side. A pizzaiolo, a head chef or a prep cook on your staff keeps trays coming out, and so does
+the boss's crew. At close what is left goes back in the fridge, a little the worse for it (the closing checklist; a
+kitchen porter or the crew does it); left out overnight it is binned.
+
 ### 2. The pizza and the bake
 
 In the 3D kitchen the pizza on the bench and the board is `Pizza3D` (see section 0); in the oven and the classic

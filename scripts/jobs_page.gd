@@ -127,6 +127,24 @@ func _ready() -> void:
 						"The oven is lit: about two hours to come up to 450 °C"), "ghost", 15)
 				lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				lc[1].add_child(lb)
+		# the dough out of the fridge to temper, two hours or so before opening; what is left back in at night (in 3D
+		# you tap the dough trays)
+		if morning and Stock.dough_out() > 0:
+			var o := Stock.out_state()
+			lc[1].add_child(Kit.label("Dough on the side: %d ball%s, at %d °C." % [o[0], "" if o[0] == 1 else "s", roundi(o[1])], 15, Kit.MUTED))
+		elif morning and Stock.dough_count() > 0:
+			var ds: Array = G.menu_doughs(G.menu_now())
+			var mins := roundi(Stock.temper_minutes(ds[0] if ds.size() > 0 else "neapolitan"))
+			var tb := Kit.button("Take the dough out to temper · 2 min (ready to open in about %d min)" % mins, func():
+				_do(2, func(): Stock.temper_for_service(), "The first three hours' dough is out on the side, lids on"), "ghost", 15)
+			tb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			lc[1].add_child(tb)
+		elif not morning and Stock.dough_out() > 0:
+			var pb := Kit.button("Put the dough left on the side back in the fridge · 2 min", func():
+				var db := []
+				_do(2, func(): db.append_array(Stock.dough_back()), "The dough is back in the fridge"), "ghost", 15)
+			pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			lc[1].add_child(pb)
 	add_child(lc[0])
 
 	# the kit: the fridge's condenser coil, the mixer's and the oven's services, the dishwasher's filters, the door

@@ -20,12 +20,26 @@ extends Node
 ## out carries `th`, the minute (counted from day 0) it is thawed; from then on it lives in the fridge and keeps
 ## `thaw.life` days. It never goes back in the freezer.
 ##
+## Dough balls are cold-proved in the fridge for a day or more and are stiff and tight straight out of it. Before they
+## are opened, a tray comes out onto the side to temper: a lot out of the fridge carries `out`, the minute it came out.
+## A 250 g ball warms toward the kitchen's temperature (`dough_temp`, Newton's cooling: most of the way in about two
+## hours), and from then on it keeps proving, faster in a warm kitchen (twice as fast for every 10 °C, `dough_over`):
+## after five hours or so at 21 °C it is over-proved, slack and weak. Out of the fridge it takes no fridge room. Dough
+## still out at close goes back in the fridge (a little the worse for it) or is binned overnight.
+##
 ## The fridge and dry store each have a vent setting (0 closed .. 4 wide open). How much airflow they need
 ## depends on how full they are. Too little: the fridge runs warm and the dry store damp, and food spoils early.
 ## Too much: the fridge freezes delicate food, and the dry store lets bugs and mice in.
 
 const VENT_NAME := ["Closed", "Low", "Medium", "High", "Wide open"]
 const DOUGH_LITRES := 0.8      # a dough ball in its tray
+const FRIDGE_C := 3.0          # dough in the fridge
+const KITCHEN_C := [21.0, 24.0, 21.0, 18.0]      # the kitchen by season (spring, summer, autumn, winter)
+const KITCHEN_WX := {"sun": 1.0, "heat": 5.0, "cold": -2.0, "snow": -3.0}   # and by the day's weather
+const TEMPER_TAU := 90.0       # minutes a 250 g ball takes to come 63% of the way to the kitchen's temperature
+const WORKS_C := 15.0          # at this and above a ball opens freely; colder, it fights back and springs back
+const PROVE_MIN := 300.0       # minutes of proving out of the fridge (counted at 21 °C) before it starts to over-prove
+const OVER_MIN := 180.0        # and how many more till it is well over (over = 1)
 
 # ---------- ingredients ----------
 func lots(id: String) -> Array:
@@ -537,7 +551,7 @@ func store_used(store: String) -> float:
 		if it.store == store: u += (have(id) - out_of_freezer(id)) * it.space
 		elif store == "fridge" and it.store == "freezer": u += out_of_freezer(id) * it.space
 	if store == "fridge":
-		u += dough_count() * DOUGH_LITRES
+		u += dough_in_fridge() * DOUGH_LITRES
 		for id in Game.s.prepped:
 			for l in Game.s.prepped[id]: u += float(l.get("size", 4))
 	return u
@@ -642,6 +656,13 @@ func dough_count() -> int:
 	for l in Game.s.dough: t += int(l.n)
 	return t
 
+## balls in the fridge (not out tempering)
+func dough_in_fridge() -> int:
+	var t := 0
+	for l in Game.s.dough:
+		if not l.has("out"): t += int(l.n)
+	return t
+
 func dough_age(l: Dictionary, day: int = -1) -> int:
 	return (Game.s.day if day < 0 else day) - int(l.d)
 
@@ -665,6 +686,10 @@ func dough_ready(style: String, day: int = -1) -> int:
 
 ## [state, text]: state is proof / ok / peak / last
 func dough_status(l: Dictionary) -> Array:
+	if l.has("out"):
+		var t := dough_temp(l)
+		if dough_over(l) >= 0.5: return ["last", "On the side: %d °C, over-proving" % roundi(t)]
+		return ["ok", "On the side: %d °C, ready to open" % roundi(t)] if t >= WORKS_C else ["proof", "On the side: %d °C, warming" % roundi(t)]
 	var a := dough_age(l)
 	var w := dough_window(l)
 	if a < w[0]:
@@ -672,17 +697,168 @@ func dough_status(l: Dictionary) -> Array:
 	if a >= w[1]: return ["last", "Use today: overproofs tonight"]
 	return ["ok", "Ready"] if a == w[0] else ["peak", "At its best"]
 
-## take one ball from the oldest usable tray. Returns {} if there is none, else {q, g, cost}
-func take_dough(style: String) -> Dictionary:
+## take one ball: from a tray out on the side if there is one (the one out longest), else the oldest in the fridge.
+## `at` is the minute it is now (counted from day 0; a service passes its own clock). Returns {} if there is none, else
+## {q, g, cost, t (its temperature, °C), over (how over-proved, 0 none), ripe (0 its first usable day .. 1 its last)}. A fridge-cold ball bakes up dense and pale
+## and an over-proved one flat: both cost it.
+func take_dough(style: String, at: float = -1.0) -> Dictionary:
+	var now := abs_min() if at < 0.0 else at
 	var best = null
 	for l in Game.s.dough:
-		if l.style == style and l.n > 0 and dough_usable(l) and (best == null or l.d < best.d): best = l
+		if l.style != style or l.n <= 0 or not dough_usable(l): continue
+		if best == null: best = l
+		elif l.has("out") != best.has("out"):
+			if l.has("out"): best = l
+		elif l.has("out") and float(l.out) != float(best.out):
+			if float(l.out) < float(best.out): best = l
+		elif l.d < best.d: best = l
 	if best == null: return {}
 	best.n -= 1
 	var a := dough_age(best)
 	var w := dough_window(best)
 	var adj := -6.0 if a >= w[1] else (4.0 if a > w[0] else 0.0)
-	return {"q": clamp(best.q + adj, 0.0, 100.0), "g": float(best.get("g", 2.0)), "cost": float(best.get("c", 0.0))}
+	var t := dough_temp(best, now)
+	var over := dough_over(best, now)
+	adj -= maxf(0.0, WORKS_C - 2.0 - t) * 0.9 + minf(over, 3.0) * 8.0
+	var o := {"q": clamp(best.q + adj, 0.0, 100.0), "g": float(best.get("g", 2.0)), "cost": float(best.get("c", 0.0)), "t": t, "over": over,
+		"ripe": clampf(float(a - int(w[0])) / maxf(1.0, float(int(w[1]) - int(w[0]))), 0.0, 1.0)}
+	if best.n <= 0 and best.has("out"): Game.s.dough.erase(best)
+	return o
+
+## the kitchen's temperature on a day (°C): the season and the weather
+func kitchen_c(day: int = -1) -> float:
+	return float(KITCHEN_C[Game.season(day)]) + float(KITCHEN_WX.get(Weather.kind(day), 0.0))
+
+## how long a ball of this style takes to warm (minutes): a bigger ball, longer (by its surface against its weight)
+static func temper_tau(style: String) -> float:
+	return TEMPER_TAU * pow(float(Data.DOUGHS[style].ball) / 250.0, 2.0 / 3.0)
+
+## minutes a ball of this style out of the fridge takes to come up to WORKS_C in today's kitchen
+func temper_minutes(style: String) -> float:
+	var room := kitchen_c()
+	if room <= WORKS_C + 0.5: return 600.0
+	return -temper_tau(style) * log((room - WORKS_C) / (room - FRIDGE_C))
+
+## a lot's dough temperature at a minute (°C): fridge-cold in the fridge, warming toward the kitchen once out
+func dough_temp(l: Dictionary, at: float = -1.0) -> float:
+	if not l.has("out"): return FRIDGE_C
+	var now := abs_min() if at < 0.0 else at
+	var room := kitchen_c(int(floor(float(l.out) / 1440.0)))
+	return room - (room - FRIDGE_C) * exp(-maxf(0.0, now - float(l.out)) / temper_tau(l.style))
+
+## how over-proved a lot out of the fridge is at a minute: 0 fine, 1 well over (slack, weak, flat in the oven). The
+## yeast works twice as fast for every 10 °C, at the dough's own temperature as it warms.
+func dough_over(l: Dictionary, at: float = -1.0) -> float:
+	if not l.has("out"): return 0.0
+	var now := abs_min() if at < 0.0 else at
+	var mins := maxf(0.0, now - float(l.out))
+	if mins <= 0.0: return 0.0
+	var room := kitchen_c(int(floor(float(l.out) / 1440.0)))
+	var tau := temper_tau(l.style)
+	var n := clampi(int(ceil(mins / 10.0)), 4, 144)
+	var dt := mins / n
+	var eff := 0.0
+	for i in n:
+		var t := room - (room - FRIDGE_C) * exp(-(i + 0.5) * dt / tau)
+		eff += dt * pow(2.0, (t - 21.0) / 10.0)
+	return maxf(0.0, (eff - PROVE_MIN) / OVER_MIN)
+
+## take n balls of a style out of the fridge to temper, from the oldest usable dough, at a minute. Returns how many.
+func temper(style: String, n: int, at: float = -1.0) -> int:
+	var now := abs_min() if at < 0.0 else at
+	var got := 0
+	var lots: Array = Game.s.dough.filter(func(l): return l.style == style and not l.has("out") and l.n > 0 and dough_usable(l))
+	lots.sort_custom(func(a, b): return a.d < b.d)
+	for l in lots:
+		if got >= n: break
+		var k := mini(int(l.n), n - got)
+		l.n -= k
+		got += k
+		var out: Dictionary = l.duplicate()
+		out.n = k
+		out.out = now
+		Game.s.dough.append(out)
+	Game.s.dough = Game.s.dough.filter(func(l): return l.n > 0)
+	return got
+
+## balls of a style out tempering (usable, not yet over-proved past saving)
+func dough_out(style: String = "") -> int:
+	var t := 0
+	for l in Game.s.dough:
+		if l.has("out") and (style == "" or l.style == style) and dough_usable(l): t += int(l.n)
+	return t
+
+## the dough out on the side as [balls, coolest temperature, most over-proved] for a style ("" every style), at a minute
+func out_state(style: String = "", at: float = -1.0) -> Array:
+	var n := 0
+	var lo := INF
+	var hi := 0.0
+	for l in Game.s.dough:
+		if not l.has("out") or (style != "" and l.style != style) or l.n <= 0: continue
+		n += int(l.n)
+		lo = minf(lo, dough_temp(l, at))
+		hi = maxf(hi, dough_over(l, at))
+	return [n, lo if n > 0 else FRIDGE_C, hi]
+
+## balls of a style a service gets through in `mins` minutes of trading (today's covers spread over the day)
+func dough_rate(style: String, mins: float) -> int:
+	var recs := Game.recipes_on(Game.s.day)
+	if recs.is_empty(): return 0
+	var share := 0.0
+	for r in recs:
+		if r.base == style: share += 1.0 / recs.size()
+	var day_min := maxf(60.0, Day.close_time() - Day.open_time())
+	return int(ceil(float(Game.covers(Game.s.day)) * share * mins / day_min))
+
+## someone else keeps the dough coming out: the boss's crew (your first stage in the story), a pizzaiolo, a head chef
+## or a prep cook on your staff. On your own it is your job.
+func crew_tempers() -> bool:
+	if Story.role() == "pizzaiolo": return true
+	for role in ["pizzaiolo", "headchef", "prep"]:
+		if Game.staff_of(role).size() > 0: return true
+	return false
+
+## the morning job: take out what the first three hours of service need, two hours before opening (or now, if that
+## is past). `at` < 0: now. Returns the balls taken out.
+func temper_for_service(at: float = -1.0) -> int:
+	var now := abs_min() if at < 0.0 else at
+	var got := 0
+	for st in Game.menu_doughs(Game.menu_now()):
+		var want := maxi(4, dough_rate(st, 180.0)) - dough_out(st)
+		if want > 0: got += temper(st, want, now)
+	return got
+
+## keeping dough coming out through a service (the crew does it; you do it yourself on your own): a tray more of any
+## style whose dough out on the side will not last the next `ahead` minutes. Returns the balls taken out.
+func temper_top_up(at: float, ahead: float = 150.0) -> int:
+	var got := 0
+	for st in Game.menu_doughs(Game.menu_now()):
+		var need := maxi(3, dough_rate(st, ahead))
+		if dough_out(st) < ceili(need * 0.5): got += temper(st, need - dough_out(st), at)
+	return got
+
+## dough still out on the side at close goes back in the fridge, a little the worse for it (it has proved; tomorrow
+## it must temper again). Too far gone to save and it is binned. Returns [put back, binned].
+func dough_back() -> Array:
+	var back := 0
+	var lost := 0
+	var keep := []
+	for l in Game.s.dough:
+		if not l.has("out"):
+			keep.append(l)
+			continue
+		if l.n <= 0: continue
+		if dough_over(l) >= 1.0:
+			lost += int(l.n)
+			log_waste("dough:" + l.style, l.n, l.n * float(l.get("c", 0.0)), "over-proved on the side")
+			continue
+		l.erase("out")
+		l.q = int(round(maxf(0.0, float(l.q) - 5.0)))
+		keep.append(l)
+		back += int(l.n)
+	Game.s.dough = keep
+	if back + lost > 0: Game.s.dough_back = Game.s.day
+	return [back, lost]
 
 ## put a tray in the fridge; returns how many balls fitted
 func add_dough(style: String, n: int, q: float, speed: int, grade: float, ball_cost: float) -> int:
@@ -802,7 +978,10 @@ func dough_night() -> int:
 	var keep := []
 	for l in Game.s.dough:
 		if l.n <= 0: continue
-		if dough_age(l, Game.s.day + 1) > dough_window(l)[1]:
+		if l.has("out"):
+			lost += int(l.n)
+			log_waste("dough:" + l.style, l.n, l.n * float(l.get("c", 0.0)), "left out of the fridge overnight")
+		elif dough_age(l, Game.s.day + 1) > dough_window(l)[1]:
 			lost += int(l.n)
 			log_waste("dough:" + l.style, l.n, l.n * float(l.get("c", 0.0)), "overproofed dough")
 		else:

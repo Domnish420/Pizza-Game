@@ -53,6 +53,11 @@ func log_rate(days: int = 7, since: int = 1) -> float:
 
 # ---------- checklists ----------
 ## the items on today's opening ("open") or closing ("close") list: [{id, text, done, hint}]
+## the first dough style on today's menu
+func _style() -> String:
+	var ds := Game.menu_doughs(Game.menu_now())
+	return ds[0] if ds.size() > 0 else "neapolitan"
+
 func items(kind: String) -> Array:
 	var role: String = Story.role()
 	var out := []
@@ -75,6 +80,9 @@ func items(kind: String) -> Array:
 			else:
 				out.append(_item("oven", "Switch the oven on, %d minutes before opening" % int(Oven.warm_minutes(Game.tier("oven").type)),
 					int(lit.get("day", -1)) == Game.s.day, "The oven"))
+			if Stock.dough_out() > 0 or Stock.dough_count() > 0:
+				out.append(_item("temper", "Take the dough out to temper, about %d minutes before opening" % (roundi(Stock.temper_minutes(_style()) / 15.0) * 15),
+					Stock.dough_out() > 0, "The dough trays"))
 		var prep_done := true
 		for row in Day.prep_list():
 			if row.todo > row.need * 0.15 and row.raw > 0: prep_done = false
@@ -105,6 +113,8 @@ func items(kind: String) -> Array:
 			var wiped: bool = Upkeep.has("seals") and int(Game.s.upkeep.get("seal", -1)) == Game.s.day
 			if wiped or Upkeep.due("seals"):
 				out.append(_item("seals", "Wipe the fridge and freezer door seals", wiped, "Jobs: the kit"))
+			if Stock.dough_out() > 0 or int(Game.s.get("dough_back", -1)) == Game.s.day:
+				out.append(_item("dough_back", "Put the dough left on the side back in the fridge", Stock.dough_out() == 0, "The dough trays"))
 			if Game.venue().tables > 0 or Game.s.venue > 0: out.append(_item("front", "Clean the front of house", Hygiene.level("foh") >= 85.0, "Jobs: cleaning"))
 			out.append(_item("rotate", "Rotate the stores", Stock.rotation_problems().is_empty(), "Jobs: the stores"))
 			var plan := Game.dough_plan()

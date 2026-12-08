@@ -57,9 +57,12 @@ func open_game() -> void:
 	root.add_child(m)
 	await process_frame
 
-## the oven switched on (a deck) or lit (a wood oven) two hours ago: the morning job a player does first
+## the oven switched on (a deck) or lit (a wood oven) two hours ago, and the dough out of the fridge two hours before
+## opening to temper: the morning jobs a player does first (a bot's session at the bench is short on the clock and long
+## on pizzas, so it takes out up to 20 balls of each style)
 func oven_on() -> void:
 	G.s.oven_lit = {"day": G.s.day, "at": G.s.clock - 120, "g": 2.0}
+	for st in G.menu_doughs(G.menu_now()): S.temper(st, 20, G.s.day * 1440.0 + maxf(G.s.clock, Dy.open_time()) - 120.0)
 
 func frames(n: int) -> void:
 	for i in n: await process_frame

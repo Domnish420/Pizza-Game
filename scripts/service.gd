@@ -33,6 +33,9 @@ var workers := []                # pizzaioli
 var foh := []                    # front-of-house staff
 var oven: Oven
 var pilot_outs := 0                # times the oven's pilot went out this service (a worn thermocouple)
+var temper_at := -INF              # the clock minute the crew last looked at the dough on the side
+var dough_told := {}               # what the toast has said about the dough this service (cold, cool, over)
+var cold_balls := 0                # balls you opened fridge-cold this service
 var board := []                  # your baked pizzas waiting to be sliced
 var bench: Pizza = null          # the pizza you are making
 var tool := ""                   # ingredient in your hand ("" on the board = the pizza wheel)
@@ -471,6 +474,10 @@ func room_text() -> String:
 ## the clock, in minutes after midnight
 func minute() -> float:
 	return c.open + t * gm
+
+## the minute it is, counted from day 0 (as Stock counts the dough's time out of the fridge)
+func abs_now() -> float:
+	return float(Game.s.day) * 1440.0 + minute()
 
 ## seconds of play that `mins` game minutes take
 func secs(mins: float) -> float:
@@ -1573,6 +1580,10 @@ func step(dt: float) -> void:
 	if c.fornaio or helps.has("oven"):
 		for o in oven.mine():
 			if o.pz.bake_avg() >= o.pz.bake_target: oven_pull(o, helps.has("oven"))
+	# the dough on the side: the crew keeps trays coming out to temper (on your own, you take them out yourself)
+	if minute() - temper_at >= 10.0:
+		temper_at = minute()
+		if Stock.crew_tempers() and Stock.temper_top_up(abs_now()) > 0: dirty = true
 	if helps.has("board") and board.size() > 0:
 		marco_board_t += dt
 		if marco_board_t >= 2.5 * k:
@@ -1611,7 +1622,7 @@ func _staff_sauce(want_g: float) -> Dictionary:
 
 ## a pizzaiolo takes the dough and weighs out the toppings. Less skilled cooks are heavier-handed.
 func staff_make(x: Dictionary, rec: Dictionary) -> Dictionary:
-	var dq := Stock.take_dough(rec.base)
+	var dq := Stock.take_dough(rec.base, abs_now())
 	var over: float = max(0.0, 0.16 - 0.03 * x.skill - c.chef * 0.004) + randf_range(-0.02, 0.03)
 	var spec: Dictionary = rec.spec.duplicate()
 	var ignored := false
@@ -1729,7 +1740,7 @@ func claim(tk: Dictionary) -> void:
 	if not tin_free(tk.rec.base):
 		Kit.main.toast("Every pizza tin is in use. Buy more tins from %s." % Equip.SHOP.name if Equip.has("pan_tin") else "Deep pan needs a pizza tin. Order some from %s." % Equip.SHOP.name, true)
 		return
-	var dq := Stock.take_dough(tk.rec.base)
+	var dq := Stock.take_dough(tk.rec.base, abs_now())
 	if dq.is_empty():
 		Kit.main.toast("No %s dough balls left" % Data.DOUGHS[tk.rec.base].name, true)
 		return
@@ -1737,6 +1748,7 @@ func claim(tk: Dictionary) -> void:
 	tk.state = "make"
 	ladle_g = 0.0
 	bench = Pizza.new(tk, dq)
+	_dough_feel(bench)
 	if helps.has("stretch"): _marco_stretches(bench)
 	else: _style_tip(bench)
 	if bench.rec.sauce != "":
@@ -2074,6 +2086,36 @@ func relight() -> void:
 	Kit.main.toast("You hold the knob in and click the igniter, count to thirty: the pilot holds, and the burners catch." +
 		(" It will not hold for long." if oven.fault == "thermocouple" else ""))
 
+## the ball just taken: fridge-cold or over-proved, say so (once a service for each)
+func _dough_feel(pz: Pizza) -> void:
+	var b := pz.base
+	if b.temp < 9.0: cold_balls += 1
+	var feel := b.feel()
+	if feel == "" or tk_training(pz): return
+	var key := feel.get_slice(":", 0)
+	if dough_told.has(key): return
+	dough_told[key] = true
+	var fix := ("Your crew keeps trays coming out." if Stock.crew_tempers() else
+		"Take a tray out to temper about %d minutes before you need it (tap the dough trays)." % (roundi(Stock.temper_minutes(pz.rec.base) / 5.0) * 5))
+	if key == "over-proved": fix = "Take out only what the next few hours need."
+	Kit.main.toast("This ball is %s (%d °C):%s. %s" % [key, roundi(b.temp), feel.get_slice(":", 1), fix], b.temp < 9.0 or b.over >= 0.5)
+
+## take a tray of dough out of the fridge onto the side to temper: what the next two and a half hours need of each
+## style on the menu
+func temper_tray() -> void:
+	var n := 0
+	var st0 := ""
+	for st in Game.menu_doughs(Game.menu_now()):
+		var k := Stock.temper(st, maxi(3, Stock.dough_rate(st, 150.0)), abs_now())
+		if k > 0 and st0 == "": st0 = st
+		n += k
+	if n == 0:
+		Kit.main.toast("There is no dough in the fridge to take out", true)
+		return
+	Art.sfx("tap", true)
+	Kit.main.toast("You take %d ball%s out of the fridge onto the side to temper: ready to open in about %d minutes." % [n, "" if n == 1 else "s", roundi(Stock.temper_minutes(st0) / 5.0) * 5])
+	dirty = true
+
 func add_log() -> void:
 	var lg := Stock.take("wood", 1.0)
 	if lg.got >= 1.0:
@@ -2150,7 +2192,7 @@ func _refresh() -> void:
 	var styles := {}
 	for rc in G.active_recipes(): styles[rc.base] = true
 	for st in styles: dn += Stock.dough_ready(st)
-	top_lbl.dough.text = "Dough %d" % dn
+	top_lbl.dough.text = "Dough %d" % dn + ((" (%d out)" % Stock.dough_out()) if Stock.dough_out() > 0 else "")
 	for id in tick_bars:
 		var e = tick_bars[id]
 		if is_instance_valid(e.bar): e.bar.value = clamp(e.tk.p.pat / max(1.0, e.tk.p.max), 0, 1)
@@ -2365,6 +2407,7 @@ func _build_side() -> void:
 	if pz == null:
 		info.add_child(Kit.label("Tap a ticket on the rail above the counter to start it." if fp_mode else "Tap an order on the left to start it.", 17, Kit.MUTED, true))
 		_detail(Kit.label("Open the base, top it by weight, bake it, slice it, send it to the pass.", 15, Kit.MUTED, true))
+		_side_dough()
 		return
 	info.add_child(Kit.label("#%d %s" % [pz.tk.id, pz.rec.name], 21))
 	if view == "board":
@@ -2437,6 +2480,20 @@ func _build_side() -> void:
 				if id != pz.rec.sauce and not Data.ING[id].after and pz.grams.get(id, 0.0) < pz.spec_of(id) * 0.9: left.append(Data.ING[id].name.to_lower())
 			if left.size() > 0: return ["Sauce done. Now the %s: tap the pan, then put it on where your finger goes." % " and ".join(left.slice(0, 2)), Kit.INK]
 			return ["All on. Take it to the oven to bake.", Kit.BASIL], 15)
+
+## the dough out on the side tempering, and (on your own) a tray more out of the fridge
+func _side_dough() -> void:
+	_info(func():
+		var o := Stock.out_state("", abs_now())
+		if o[0] <= 0: return ["No dough out on the side: every ball is fridge-cold (%d in the fridge)" % Stock.dough_in_fridge(), Kit.CHEESE]
+		var word := "over-proving" if o[2] >= 0.5 else ("ready to open" if o[1] >= Stock.WORKS_C else "still warming")
+		return ["Dough on the side: %d ball%s at %d °C, %s" % [o[0], "" if o[0] == 1 else "s", roundi(o[1]), word], Kit.TOMATO if o[2] >= 0.5 else (Kit.BASIL if o[1] >= Stock.WORKS_C else Kit.CHEESE)], 15)
+	if Stock.crew_tempers():
+		_detail(Kit.label("Your crew keeps trays of dough coming out of the fridge to temper.", 14, Kit.MUTED, true))
+		return
+	var tb := Kit.button("", temper_tray, "ghost", 16)
+	palette.add_child(tb)
+	info_rows.append([tb, func(): return ["Take a tray of dough out", Kit.DARK]])
 
 func _side_oven() -> void:
 	info.add_child(Kit.label(oven.tier.n, 20))

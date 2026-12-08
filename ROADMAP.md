@@ -105,6 +105,10 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       knob under the landing to light it again), its jets choke (lazy yellow flames), a rotating hearth's motor stops;
       the dishwasher's filters every night (neglected, the pump jams: the sink); the door seals wiped weekly
       (neglected, one splits: a warmer fridge, a frostier freezer)
+- [x] Tempering the dough: a tray out of the fridge a couple of hours before its balls are opened (it warms toward the
+      kitchen's temperature, slower for a big ball, quicker in summer), then over-proves after five hours or so;
+      fridge-cold dough springs back on the bench and bakes dense, over-proved dough is slack, tears and bakes flat;
+      the opening and closing checklists, the trays and the open box in 3D, the card, the Jobs page; the crew does it
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business
