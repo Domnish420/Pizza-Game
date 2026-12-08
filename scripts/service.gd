@@ -110,6 +110,9 @@ var busy_stop: Button
 var ear_away := false             # (3D, in a headset) on a call with the handset away from your ear: the caller waits
 var pal_btns := []               # [[Button, ingredient id]]
 
+func _exit_tree() -> void:
+	Stock.live_min = -1.0
+
 func _ready() -> void:
 	var G := Game
 	c = G.calc()
@@ -1404,6 +1407,7 @@ func step(dt: float) -> void:
 	var G := Game
 	t += dt
 	var now := minute()
+	Stock.live_min = abs_now()                                     # (the clock the stock sees while the service runs)
 	if not busy.is_empty() and not (ear_away and on_call()):         # (a caller talks only while you are listening)
 		busy.left -= dt
 		if busy.left <= 0:
@@ -2920,6 +2924,7 @@ func _side_prep() -> void:
 func finish(sold_out: bool) -> void:
 	if done: return
 	done = true
+	Stock.live_min = -1.0
 	var G := Game
 	if oven.def.feeds and Story.role() != "pizzaiolo": G.s.oven_ash = oven.ash         # (the boss's oven is the boss's)
 	if not busy.is_empty(): stop_busy()

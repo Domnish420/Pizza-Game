@@ -288,6 +288,11 @@ func do_prep(id: String, raw_g: float) -> Dictionary:
 	var res := Stock.prep(id, raw_g)
 	res.minutes = mins
 	res.notes = spend(mins)
+	var newest = null                                       # (the tub just made)
+	for l in Stock.prepped_lots(id):
+		if newest == null or float(l.get("at", -1e9)) > float(newest.get("at", -1e9)): newest = l
+	if res.made > 0.0 and newest != null and Stock.wetness(id, newest) > 0.0:
+		res.notes.append("Fresh mozzarella torn: it drains in its tub in the fridge. Give it a few hours before it goes on a pizza (tear it first thing, or the night before), or it weeps whey into the middle.")
 	return res
 
 ## prep cooks work through the prep list with the time they have left this morning. Returns notes.

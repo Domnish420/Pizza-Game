@@ -117,7 +117,7 @@ func show_pizza(p) -> void:
 	var avg := pz.bake_avg()
 	_mat.set_shader_parameter("bake", PackedFloat32Array(pz.bake) if baked else _zero_bake)
 	_mat.set_shader_parameter("spots", PackedFloat32Array(pz.spots) if baked and pz.spots.size() == Pizza.NSEC else _zero_bake)
-	_mat.set_shader_parameter("mid_b", avg * 0.75 if baked else 0.0)
+	_mat.set_shader_parameter("mid_b", avg * 0.75 * (1.0 - clampf((pz.whey - Pizza.SOUPY) / 16.0, 0.0, 0.5)) if baked else 0.0)   # (a soupy middle stays pale)
 	_mat.set_shader_parameter("flour", 0.0 if baked else pz.base.flour)
 	var hs: Array = pz.base.holes()
 	_mat.set_shader_parameter("n_holes", mini(hs.size(), 3))

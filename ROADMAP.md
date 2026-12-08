@@ -114,6 +114,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       toppings slide and stuck fast it tears; the review says so
 - [x] The heated pass: a pizza left standing dries under the lamp after three minutes (the bell goes again), a boxed
       takeaway steams itself soft; in 3D the first one waiting stands on the shelf, steaming while it is fresh
+- [x] Draining the fresh mozzarella: fior di latte and buffalo torn too recently weep whey into the pizza (a soupy
+      middle, a slower underside, paler in 3D); torn first thing or the night before they have drained
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

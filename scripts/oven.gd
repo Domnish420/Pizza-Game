@@ -217,7 +217,7 @@ func step(dt: float, speed: float) -> Array:
 				var h := heat(o.at, j * TAU / Pizza.NSEC + pz.turn) * (1.6 if domed else 1.0)
 				pz.bake[j] += h * dt / t * (def.soft if pz.bake[j] > 1.0 else 1.0)
 				_spot(pz, j, (h - def.ambient * level()) * 0.8, dt, t)          # (gas flames spot it a little; elements barely)
-			if not domed: pz.floor += (def.ambient + def.fire * 0.5) * level() * dt / t * (def.soft if pz.floor > 1.0 else 1.0)
+			if not domed: pz.floor += (def.ambient + def.fire * 0.5) * level() * dt / t * (def.soft if pz.floor > 1.0 else 1.0) * pz.floor_k()
 		o.p = pz.bake_avg()
 	return done
 
@@ -437,7 +437,7 @@ func _bake_wood(o: Dictionary, pz: Pizza, dt: float, t: float) -> void:
 		pz.bake[j] += h * dt / t * (def.soft if pz.bake[j] > 1.0 else 1.0)
 		_spot(pz, j, flames, dt, t)
 	if domed: return
-	pz.floor += fr * dt / t * (def.soft if pz.floor > 1.0 else 1.0) * (0.35 if o.get("lifted", false) else 1.0)
+	pz.floor += fr * dt / t * (def.soft if pz.floor > 1.0 else 1.0) * (0.35 if o.get("lifted", false) else 1.0) * pz.floor_k()
 
 const DOMED := 2.4         # held up to the dome, the top gets this much more of the dome's heat
 

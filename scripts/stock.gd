@@ -228,7 +228,7 @@ func prep(id: String, raw_g: float, quality: float = 0.8) -> Dictionary:
 		var fit: float = min(left, size / float(p.vol) * 1000.0)
 		var lab := Equip.label_tub()
 		if not lab: out.unlabelled += 1
-		prepped_lots(id).append({"q": fit, "x": x, "g": t.g, "c": unit_c, "size": size, "made": Game.s.day, "pq": quality, "lab": lab})
+		prepped_lots(id).append({"q": fit, "x": x, "g": t.g, "c": unit_c, "size": size, "made": Game.s.day, "pq": quality, "lab": lab, "at": now_min()})
 		out.tubs.append(size)
 		left -= fit
 		litres -= fit / 1000.0 * float(p.vol)
@@ -251,7 +251,7 @@ func _shrink_rail(n: int) -> void:
 	while r.size() > n:
 		var pan: Dictionary = r.pop_back()
 		if pan.ing == "" or pan.q <= 0.5: continue
-		if Data.needs_prep(pan.ing): prepped_lots(pan.ing).append({"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": 4, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": true})
+		if Data.needs_prep(pan.ing): prepped_lots(pan.ing).append({"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": 4, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": true, "at": float(pan.get("at", -1e9))})
 		else: add(pan.ing, pan.q, int(round(pan.g)), pan.c, pan.x)
 
 func rail_chilled() -> bool:
@@ -284,12 +284,13 @@ func rail_quality(id: String) -> float:
 
 ## take something off the rail to put on a pizza
 func take_use(id: String, q: float) -> Dictionary:
-	var out := {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0}
+	var out := {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "w": 0.0}
 	for pan in rail():
 		if pan.ing != id or q <= 0.00001: continue
 		var u: float = min(pan.q, q)
 		pan.q -= u
 		q -= u
+		out.w = (out.w * out.got + wetness(id, pan) * u) / max(out.got + u, 0.0001)
 		out.g = (out.g * out.got + pan.g * u) / max(out.got + u, 0.0001)
 		out.got += u
 		out.cost += u * pan.c
@@ -315,7 +316,7 @@ func refill(i: int) -> Dictionary:
 	if room <= 0.5: return out
 	var got := {}
 	if Data.needs_prep(id):
-		got = {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "pq": 0.0}
+		got = {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "pq": 0.0, "at": -1e9}
 		var ls := prepped_lots(id)
 		while room > 0.5 and ls.size() > 0:
 			var tub: Dictionary = ls[0]
@@ -324,6 +325,7 @@ func refill(i: int) -> Dictionary:
 			room -= u
 			got.g = (got.g * got.got + tub.g * u) / (got.got + u)
 			got.pq = (got.pq * got.got + float(tub.get("pq", 0.8)) * u) / (got.got + u)
+			got.at = (got.at * got.got + float(tub.get("at", -1e9)) * u) / (got.got + u) if got.got > 0.0 else float(tub.get("at", -1e9))
 			got.got += u
 			got.cost += u * tub.c
 			got.x = min(got.x, tub.x)
@@ -339,6 +341,7 @@ func refill(i: int) -> Dictionary:
 	pan.c = (pan.c * pan.q + got.cost) / total
 	pan.g = (pan.g * pan.q + got.g * got.got) / total
 	pan.pq = (float(pan.get("pq", 0.8)) * pan.q + got.pq * got.got) / total
+	if got.has("at"): pan.at = got.at if pan.q <= 0.5 else (float(pan.get("at", -1e9)) * pan.q + got.at * got.got) / total
 	pan.x = got.x if pan.q <= 0.5 else min(pan.x, got.x)
 	pan.q = total
 	out.grams = got.got
@@ -378,7 +381,7 @@ func close_rail() -> Array:
 				notes.append("No clean tub for the %s left on the counter: binned." % Data.ING[id].name.to_lower())
 			else:
 				take("tub%d" % size, 1)
-				prepped_lots(id).append({"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": size, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": Equip.label_tub()})
+				prepped_lots(id).append({"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": size, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": Equip.label_tub(), "at": float(pan.get("at", -1e9))})
 				prepped_lots(id).sort_custom(func(a, b): return a.x < b.x)
 		else:
 			add(id, pan.q, int(round(pan.g)), pan.c, pan.x)
@@ -444,6 +447,31 @@ func wash_all() -> int:
 ## the minute it is now, counted from day 0 (thawing runs across the night)
 func abs_min() -> float:
 	return float(Game.s.day) * 1440.0 + float(Game.s.clock)
+
+# ---------- draining fresh mozzarella ----------
+## Fior di latte and buffalo mozzarella are high-moisture cheeses: torn and put straight on a pizza they weep whey into
+## it. Torn and left in the fridge (in their tub, in a colander) they drain: most of the free whey is gone in five hours,
+## all of it overnight. A low-moisture block does not weep.
+const DRAIN_TAU := 150.0     # minutes
+var live_min := -1.0         # the clock as a service has it (a service does not move Game.s.clock); -1 out of service
+
+func now_min() -> float:
+	return live_min if live_min >= 0.0 else abs_min()
+
+## how much free whey this grade weeps torn fresh: 0 for a low-moisture block, 1 fior di latte, more for buffalo
+func weeps(id: String, g: float) -> float:
+	var w = Data.ING[id].get("weeps", null)
+	if w == null: return 0.0
+	return float(w.get(str(clampi(int(round(g)), 1, 5)), 0.0))
+
+## how wet it still is, torn at minute `at`: 1 just torn .. about 0 drained overnight
+func wet_left(at: float, now: float = -1.0) -> float:
+	return exp(-maxf(0.0, (now_min() if now < 0.0 else now) - at) / DRAIN_TAU)
+
+## how wet a pan or a tub of it is now (weeps by grade times what is left to drain); 0 if it was never torn here
+func wetness(id: String, lot: Dictionary) -> float:
+	if not lot.has("at"): return 0.0
+	return weeps(id, float(lot.g)) * wet_left(float(lot.at))
 
 func needs_thaw(id: String) -> bool:
 	return Data.ING[id].has("thaw") and Data.ING[id].store == "freezer"

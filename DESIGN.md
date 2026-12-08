@@ -529,6 +529,16 @@ goes again once so somebody runs it; it has stopped steaming by then. A boxed ta
 soft after four minutes (`SOFT_S`, a point and a half a minute up to fifteen). What it is when it is handed over is what
 they eat, and the review says so ("Dried out under the lamp", "Gone soft in the box").
 
+**Draining the fresh mozzarella** (`Stock.weeps`, `wet_left`, `wetness`, `DRAIN_TAU`; `Pizza.whey`, `floor_k()`). Fior
+di latte and buffalo (the cheese's grades 3 to 5) are high-moisture: torn and put straight on a pizza they weep whey
+into it as it bakes. Torn and left in the fridge in their tub they drain: a third of the free whey is left after three
+hours, none overnight (`DRAIN_TAU` 150 minutes); buffalo weeps more. A grated blend or a low-moisture block (grades 1
+and 2) never weeps. A tub records when it was torn (`at`) and the pan it fills carries that; in service the stock sees
+the service's own clock (`Stock.live_min`). A pizza takes about an eighth of the cheese's weight in whey times how wet
+it still is: past four grams (`Pizza.SOUPY`) the middle goes soupy (the review says so, a point and a half of taste a
+gram up to fifteen), the underside bakes slower (`floor_k`: the water boils off first) and in 3D the middle stays
+pale. Torn, you are told to give it a few hours: tear it first thing, or the night before.
+
 ### 2. The pizza and the bake
 
 In the 3D kitchen the pizza on the bench and the board is `Pizza3D` (see section 0); in the oven and the classic

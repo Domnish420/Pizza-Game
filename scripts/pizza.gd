@@ -47,8 +47,11 @@ var inside_n := -1         # how many sauce cells lie on the base (worked out on
 var wet := 0.0             # how long the sauce has sat on the raw base (real seconds): it soaks into the underside,
                            #   and the longer it sits the more it sticks to the peel
 var stuck := 0.0           # how badly it stuck to the peel going in (0 slid off .. 1 stuck fast)
+var whey := 0.0            # grams of free whey on it, from fresh mozzarella torn too recently to have drained
 
 const SOAK := 60.0         # real seconds sauced before a base with no flour under it starts to stick; flour buys more
+const WHEY_K := 0.12       # torn fresh, a fior di latte weeps about an eighth of its weight in whey as it bakes
+const SOUPY := 4.0         # grams of whey a pizza takes before the middle goes soupy
 
 func _init(ticket: Dictionary, dough: Dictionary) -> void:
 	id = _next_id
@@ -90,6 +93,7 @@ func use(ing: String, g: float) -> float:
 	var t := Stock.take_use(ing, g)
 	if t.got <= 0.0: return 0.0
 	grams[ing] = grams.get(ing, 0.0) + t.got
+	whey += t.got * WHEY_K * float(t.get("w", 0.0))
 	costs[ing] = costs.get(ing, 0.0) + t.cost
 	cost += t.cost
 	gsum += t.g * t.got
@@ -301,6 +305,10 @@ func cut_score() -> float:
 	for i in min(3, best.size()): sc += best[i]
 	return sc / 3.0
 
+## the underside bakes slower where whey has soaked into it (the water has to boil off first)
+func floor_k() -> float:
+	return 1.0 / (1.0 + maxf(0.0, whey - SOUPY * 0.5) / 10.0)
+
 # ---------- the peel ----------
 ## the sauce soaking into the raw base while it waits to go in (dt in seconds of play; counted in real seconds)
 func soak(dt: float) -> void:
@@ -398,6 +406,7 @@ func assess(c: Dictionary) -> Dictionary:
 	var raw: bool = avg < 0.6
 	var burnt: bool = rng[1] > 1.5 or avg > 1.4
 	if raw: a.notes.push_front("Raw in the middle")
+	if whey > SOUPY: a.notes.append("Soupy in the middle: the mozzarella was not drained")
 	elif burnt: a.notes.push_front("Burnt")
 	elif a.bake_even < 0.6: a.notes.push_front("Pale one side, dark the other")
 	# the leopard spotting a wood fire gives the crust: all round if the pizza was turned, one side if not
@@ -447,6 +456,7 @@ func assess(c: Dictionary) -> Dictionary:
 	if base.flour > PizzaBase.BURNS and not raw:
 		a.taste -= 10.0 * clampf((base.flour - PizzaBase.BURNS) / 0.6 + 0.5, 0.5, 1.5)     # floury: it burns on the floor
 		a.notes.append("Burnt flour underneath: bitter")
+	if whey > SOUPY: a.taste -= clampf((whey - SOUPY) * 1.5, 0.0, 15.0)                   # whey pooled in the middle
 	a.look = clamp(a.look, 0.0, 100.0)
 	a.taste = clamp(a.taste, 0.0, 100.0)
 
