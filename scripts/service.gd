@@ -121,7 +121,7 @@ func _ready() -> void:
 	training = Tutor.training_service()
 	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * day_s
 	oven = Oven.new(G.tier("oven"))
-	oven.tempo = k
+	oven.tempo = Day.oven_slow(oven.kind)
 	if oven.def.feeds: _light_for_service()
 	helps = Story.marco_does()
 	if Story.stage() == "pizzaiolo":
@@ -714,7 +714,7 @@ func food_patience(p: Dictionary) -> float:
 	var hands: float = 1.0 + workers.size()
 	var make: float = 45.0 if workers.is_empty() else 14.0
 	var ahead := tickets.filter(func(tk): return tk.p != p and tk.state in ["new", "make"]).size()
-	var expect: float = (float(ahead) / hands + p.n) * make + c.bake * oven_rounds(p.n)      # (test-pace seconds: set_pat stretches them)
+	var expect: float = (float(ahead) / hands + p.n) * make + c.bake * oven.tempo / k * oven_rounds(p.n)      # (test-pace seconds: set_pat stretches them)
 	var base: float = {"take": 70.0, "dine": 90.0, "deliv": 100.0}.get(p.type, 80.0)
 	return clamp(base + expect * 1.25, 100.0, 480.0)
 

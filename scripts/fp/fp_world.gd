@@ -550,7 +550,7 @@ func _oven() -> void:
 		_job("oven", spot, Vector3(0.12, dh + 0.04, dw + 0.08), Vector3.ZERO, Vector3(-0.04, dh / 2.0 + 0.1, 0))     # its label over the door
 		if Data.OVENS[kind].feeds:
 			fire_oven = Oven.new(Game.tier("oven"))
-			fire_oven.tempo = Day.slow()
+			fire_oven.tempo = Day.oven_slow(fire_oven.kind)
 			fire_oven.start_day(120.0)
 			_oven_inside(kind, fire_oven)
 		return

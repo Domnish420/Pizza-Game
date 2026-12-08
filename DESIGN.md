@@ -452,19 +452,24 @@ blistered rim, melted and browned cheese, charring on the side that faced the fl
 
 ### 2a. The pace (owner, December 2026)
 
-The owner wants it real: a pizza takes as long as it does in a real oven. `Day.PACES` (`scripts/day.gd`) has three,
-chosen in Settings (`Pace:`):
-- **Real** (the default): the oven, the fire, the staff's hands and how long people wait run in real time; only the
-  clock is squeezed, so a day's trading lasts 30 minutes in the van rising to 45 in the big rooms (by the venue's size).
-- **Fast**: everything twice as quick (15 to 22 minutes a day).
-- **Full shift**, a secret (five quick taps on Pace): the clock runs 1:1 as well, an eight-hour shift up to closing
-  time, with as many people a minute as Real (so many more over the day; `Day.covers_mult`).
+The owner wants the cooking real, with time to work several pizzas at once, and a day that is busy enough solo after
+the tutorial without being overbearing. Service is an eight-hour shift up to closing time; the clock runs fast.
+`Day.PACES` (`scripts/day.gd`) has three, chosen in Settings (`Pace:`):
+- **Real** (the main one): the oven, the fire, the staff's hands and how long people wait run in real time, except
+  that electric decks bake twice as quick (the van's in about 80 s, a wood-fired pizza 60-90 s, gas about 2 minutes);
+  the clock runs 16 times as fast in the van (the shift lasts 30 minutes) down to 12 in the big rooms (40 minutes).
+- **Fast**: everything twice as quick (15 to 20 minutes).
+- **Full shift**, a secret (five quick taps on Pace): the clock 1:1 as well and electric decks at their true speed,
+  eight real hours, with as many people a minute as Real (so many more over the day; `Day.covers_mult`).
+
+With electric decks at twice their speed the wood oven is no quicker than the van's deck: its edge is capacity,
+the fire and the leopard spots.
 
 The kitchen's times in the code and data (bake seconds in `upgrades.json`, the fire in `oven.gd`, staff and patience
-in `service.gd`) are written at the quick **test** pace the bots play (five-minute days); `Day.slow()` stretches them
-(7.5 times for Real: the van's electric deck 22 s becomes 2¾ minutes, a wood oven's 10 s becomes 75 s). The oven
-takes it as `Oven.tempo`, the service as `ServiceScreen.k`. The bots set `Day.pace_override = "test"`; `test_pace`
-plays the real ones.
+in `service.gd`) are written at the quick **test** pace the bots play (the venue's whole day in five minutes);
+`Day.slow()` stretches them (7.5 times for Real) and `Day.oven_slow(kind)` an oven's (3.75 for an electric deck at
+Real). The oven takes it as `Oven.tempo`, the service as `ServiceScreen.k`; the clock is `Day.clock_x()`. The bots
+set `Day.pace_override = "test"`; `test_pace` plays the real ones.
 
 ### 3. The oven
 

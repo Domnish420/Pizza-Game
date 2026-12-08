@@ -1,6 +1,7 @@
 extends "res://tests/bot.gd"
-## The pace (Settings): Real cooks in real time and a day's trading lasts 30 to 45 minutes; Fast is twice as fast;
-## five quick taps on Pace find the secret full shift, eight hours on a real clock.
+## The pace (Settings): Real cooks in real time (electric decks twice as quick) and runs an eight-hour shift on a
+## clock 16 times as fast in the van (30 minutes) to 12 in the big rooms (40); Fast is twice as fast; five quick taps
+## on Pace find the secret full shift, eight hours on a real clock.
 
 var OV: GDScript
 var PZ: GDScript
@@ -57,12 +58,17 @@ func run() -> void:
 	Dy.pace_override = ""
 	await open_game()
 	check(Dy.pace_id() == "real" and Dy.slow() == 7.5, "a new game plays at the real pace", [Dy.pace_id(), Dy.slow()])
-	check(is_equal_approx(Dy.trading_secs(), 1800.0), "a day in the van lasts 30 minutes", Dy.trading_secs())
-	check(Dy.bake_words(22.0).begins_with("About 2¾ minutes") and Dy.bake_words(10.0).begins_with("About 75 seconds"),
-		"the oven cards say how long a pizza takes at this pace", [Dy.bake_words(22.0), Dy.bake_words(10.0)])
+	check(is_equal_approx(Dy.trading_secs(), 1800.0) and is_equal_approx(Dy.clock_x(), 16.0), "a day in the van lasts 30 minutes, the clock 16 times as fast",
+		[Dy.trading_secs(), Dy.clock_x()])
+	check(is_equal_approx(Dy.open_time(), Dy.close_time() - 480.0), "an eight-hour shift up to closing time (%s to %s)" % [D.hhmm(Dy.open_time()), D.hhmm(Dy.close_time())])
+	check(Dy.bake_words(22.0, "electric").begins_with("About 85 seconds") and Dy.bake_words(10.0, "wood").begins_with("About 75 seconds")
+		and Dy.bake_words(17.0, "gas").begins_with("About 2¼ minutes"),
+		"the oven cards say how long a pizza takes at this pace (electric decks twice as quick)",
+		[Dy.bake_words(22.0, "electric"), Dy.bake_words(10.0, "wood"), Dy.bake_words(17.0, "gas")])
 	var real_customers: int = G.calc().customers
 	G.s.venue = 4
-	check(is_equal_approx(Dy.trading_secs(), 2700.0), "a day in the big restaurant lasts 45", Dy.trading_secs())
+	check(is_equal_approx(Dy.trading_secs(), 2400.0) and is_equal_approx(Dy.clock_x(), 12.0), "in the big restaurant 40 minutes, the clock 12 times as fast",
+		[Dy.trading_secs(), Dy.clock_x()])
 	G.s.venue = 0
 
 	m.show_hub("home")
@@ -80,8 +86,8 @@ func run() -> void:
 	check(G.s.get("shift_found", false) and Dy.pace_id() == "shift", "five quick taps find the full shift", Dy.pace_id())
 	check(m.modal_root.visible and press_modal("OK"), "and say so")
 	await frames(3)
-	check(is_equal_approx(Dy.trading_secs(), 8.0 * 3600.0), "the shift is eight hours", Dy.trading_secs())
-	check(is_equal_approx(Dy.open_time(), Dy.close_time() - 480.0), "up to closing time (%s to %s)" % [D.hhmm(Dy.open_time()), D.hhmm(Dy.close_time())])
+	check(is_equal_approx(Dy.trading_secs(), 8.0 * 3600.0), "the shift is eight real hours", Dy.trading_secs())
+	check(Dy.bake_words(22.0, "electric").begins_with("About 2¾ minutes"), "and the electric deck bakes at its true speed", Dy.bake_words(22.0, "electric"))
 	check(G.calc().customers > real_customers * 10, "as busy a minute as the real pace: more people over the day", [G.calc().customers, real_customers])
 	await shot("shift")
 
@@ -106,7 +112,8 @@ func run() -> void:
 	m.start_service()
 	await frames(5)
 	svc = m.screen()
-	check(svc.k == 7.5 and svc.oven.tempo == 7.5, "in a real service the kitchen runs in real time", [svc.k, svc.oven.tempo])
+	check(svc.k == 7.5 and svc.oven.tempo == 3.75, "in a real service the kitchen runs in real time (the electric deck twice as quick)", [svc.k, svc.oven.tempo])
+	check(is_equal_approx(svc.gm, 16.0 / 60.0), "the clock runs 16 minutes a minute", svc.gm)
 	var o = svc.oven
 	var it := {"slot": 0, "at": o.pos[0], "owner": "staff", "tk": {}, "p": 0.0, "mult": 1.0, "auto": true}
 	o.items.append(it)
@@ -114,7 +121,7 @@ func run() -> void:
 	while it.p < 1.0 and secs < 600.0:
 		o.step(0.5, 1.0)
 		secs += 0.5
-	check(secs >= 150.0 and secs <= 180.0, "the van's electric deck bakes a pizza in about two and three quarter minutes", secs)
+	check(secs >= 75.0 and secs <= 90.0, "the van's electric deck bakes a pizza in about a minute and a half", secs)
 	o.items.erase(it)
 	var p := {"max": 0.0, "pat": 0.0, "waits": []}
 	svc.set_pat(p, 55)

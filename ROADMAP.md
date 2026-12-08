@@ -76,11 +76,11 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 
 ## 3. Running a real kitchen
 
-- [x] The pace (Settings): **Real** cooks in real time (a wood-fired pizza 60-90 s, the van's electric deck about
-      2¾ minutes, a log burning about 9 minutes, staff working and customers waiting as long as real ones) and squeezes
-      the clock so a day's trading lasts 30 minutes in the van up to 45 in the big rooms; **Fast** is all of it twice
-      as quick; and a secret, **Full shift** (tap Pace five times quickly): the clock 1:1 too, eight hours up to
-      closing time, as busy every minute as Real
+- [x] The pace (Settings): **Real**, the main one, cooks in real time (a wood-fired pizza 60-90 s, the van's electric
+      deck about 80 s, twice its true speed; a log burning about 9 minutes; staff working and customers waiting as
+      long as real ones) through an eight-hour shift on a fast clock: 16 times as fast in the van (30 minutes), 12 in
+      the big rooms (40); **Fast** is all of it twice as quick; and a secret, **Full shift** (tap Pace five times
+      quickly): the clock 1:1 too, eight real hours up to closing time, as busy every minute as Real
 - [x] Allergen chart (the 14 allergens, from the ingredients) and a waste log with the reasons, on the phone
 - [ ] Defrosting frozen stock the day before; freezer frost
 - [ ] Oven preheating, ash clearing, maintenance; fridges and mixers breaking down

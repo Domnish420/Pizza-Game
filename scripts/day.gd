@@ -9,22 +9,25 @@ extends Node
 ##   servers        clean the front of house at close
 ## Service runs from the venue's opening to closing time (see ServiceScreen).
 ##
-## The pace (Settings) sets how long a service lasts and how fast the kitchen works:
-##   real   the oven, the fire, the staff's hands and how long people wait all run in real time; the clock is
-##          squeezed so a day's trading lasts 30 minutes (the van) to 45 (the big rooms)
-##   fast   all of it twice as fast: 15 to 22 minutes
-##   shift  (secret: tap Pace five times) the clock runs 1:1 too, an eight-hour shift up to closing time, as
-##          busy a minute as the real pace
-##   test   the quick pace the bots play at (five-minute days; everything in the kitchen 7.5 times as fast)
+## The pace (Settings) sets how long a service lasts and how fast the kitchen works. Service is an eight-hour shift
+## up to closing time, on a clock that runs fast:
+##   real   (the main one) cooking, the fire, the staff's hands and how long people wait all run in real time
+##          (electric decks twice as quick); the clock runs 16 times as fast in the van (the shift lasts 30 minutes)
+##          down to 12 times in the big rooms (40 minutes)
+##   fast   all of it twice as fast: 15 to 20 minutes
+##   shift  (secret: tap Pace five times) the clock runs 1:1 too and electric decks bake at their real speed: eight
+##          real hours, as busy a minute as the real pace
+##   test   the quick pace the bots play at (the venue's whole day in five minutes; everything in the kitchen 7.5
+##          times as fast)
 ## The kitchen's timings in the code (bake seconds in upgrades.json, the fire, staff and patience) are written for
-## the test pace; `slow()` is how many times longer each takes at this one.
+## the test pace; `slow()` is how many times longer each takes at this one (`oven_slow()` for an oven).
 
 const START := 7 * 60
 const PACES := {
-	"real": {"name": "Real", "slow": 7.5, "mins": [30.0, 45.0]},
-	"fast": {"name": "Fast", "slow": 3.75, "mins": [15.0, 22.5]},
-	"shift": {"name": "Full shift", "slow": 7.5, "hours": 8.0},
-	"test": {"name": "Test", "slow": 1.0, "mins": [5.0, 5.0]},
+	"real": {"name": "Real", "slow": 7.5, "electric": 2.0, "hours": 8.0, "clock": [16.0, 12.0]},
+	"fast": {"name": "Fast", "slow": 3.75, "electric": 2.0, "hours": 8.0, "clock": [32.0, 24.0]},
+	"shift": {"name": "Full shift", "slow": 7.5, "electric": 1.0, "hours": 8.0, "clock": [1.0, 1.0]},
+	"test": {"name": "Test", "slow": 1.0, "electric": 1.0, "mins": 5.0},
 }
 var pace_override := ""          # the bots set "test"
 
@@ -40,11 +43,23 @@ func pace() -> Dictionary:
 func slow() -> float:
 	return float(pace().slow)
 
+## the same for an oven of this type (electric decks are quicker at the real and fast paces)
+func oven_slow(kind: String) -> float:
+	return slow() / (float(pace().electric) if kind == "electric" else 1.0)
+
+## how many minutes on the clock pass in a real minute, at this pace (or another) in the venue you have
+func clock_x(id: String = "") -> float:
+	var p: Dictionary = PACES[id if id != "" else pace_id()]
+	if not p.has("clock"): return (close_time() - open_time()) / float(p.mins)
+	return lerp(float(p.clock[0]), float(p.clock[1]), clamp((float(Game.venue().size) - 1.0) / 3.5, 0.0, 1.0))
+
 ## real seconds of trading at 1x
 func trading_secs() -> float:
-	var p := pace()
-	if p.has("hours"): return (close_time() - open_time()) * 60.0
-	return lerp(float(p.mins[0]), float(p.mins[1]), clamp((float(Game.venue().size) - 1.0) / 3.5, 0.0, 1.0)) * 60.0
+	return (close_time() - open_time()) * 60.0 / clock_x()
+
+## the full shift runs as busy a minute as the real pace: that many more people come over the day
+func covers_mult() -> float:
+	return clock_x("real") / clock_x() if pace_id() == "shift" else 1.0
 
 ## the settings button
 func pace_name() -> String:
@@ -54,14 +69,14 @@ func pace_name() -> String:
 func pace_note() -> String:
 	var mins := int(round(trading_secs() / 60.0))
 	match pace_id():
-		"fast": return "Everything twice as fast: about %d minutes a day." % mins
-		"shift": return "The full shift: eight hours on a real clock, up to closing time."
+		"fast": return "Everything twice as fast: an eight-hour shift in about %d minutes." % mins
+		"shift": return "The full shift: eight real hours up to closing time, cooking in real time."
 		"test": return "The test pace."
-	return "Cooking in real time: about %d minutes a day." % mins
+	return "Cooking in real time, the clock %d times as fast: an eight-hour shift in about %d minutes." % [int(round(clock_x())), mins]
 
 ## an oven's bake (seconds at the test pace) in words at this pace: "About 2¾ minutes a pizza"
-func bake_words(test_secs: float) -> String:
-	var secs := test_secs * slow()
+func bake_words(test_secs: float, kind: String) -> String:
+	var secs := test_secs * oven_slow(kind)
 	if secs < 100.0: return "About %d seconds a pizza at this pace." % int(round(secs / 5.0) * 5)
 	var q := int(round(secs / 15.0))          # quarter minutes
 	return "About %d%s minutes a pizza at this pace." % [q / 4, ["", "¼", "½", "¾"][q % 4]]
@@ -83,14 +98,7 @@ func tap_pace() -> bool:
 	Game.s.pace = order[(order.find(pace_id()) + 1) % order.size()]
 	return false
 
-const SHIFT_FOUND := "You found the full shift: the clock runs in real time and a day's service is eight hours, up to closing time, as busy every minute as the real pace. Tap Pace to go back."
-
-## the full shift runs as busy a minute as the real pace: that many more people come over the day
-func covers_mult() -> float:
-	var p := pace()
-	if not p.has("hours"): return 1.0
-	var real: Dictionary = PACES.real
-	return float(p.hours) * 60.0 / lerp(float(real.mins[0]), float(real.mins[1]), clamp((float(Game.venue().size) - 1.0) / 3.5, 0.0, 1.0))
+const SHIFT_FOUND := "You found the full shift: the clock runs in real time, so a day's service is eight real hours up to closing time, as busy every minute as the Real pace, and the electric decks bake at their true speed. Tap Pace to go back."
 
 func now() -> float:
 	return float(Game.s.clock)

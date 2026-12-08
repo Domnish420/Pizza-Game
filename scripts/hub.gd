@@ -627,13 +627,13 @@ func _upg_card(id: String) -> Control:
 	var cd = Kit.card("%s  %d/%d" % [u.name, int(G.s.upg[id]) + 1, u.tiers.size()])
 	cd[1].add_child(Kit.label(cur.n, 19))
 	cd[1].add_child(Kit.label(cur.d, 15, Kit.MUTED, true))
-	if id == "oven": cd[1].add_child(Kit.label(Day.bake_words(float(cur.bake)), 14, Kit.MUTED, true))
+	if id == "oven": cd[1].add_child(Kit.label(Day.bake_words(float(cur.bake), String(cur.type)), 14, Kit.MUTED, true))
 	if nx == null:
 		cd[1].add_child(_tag("Top of the range", Kit.BASIL))
 	else:
 		cd[1].add_child(Kit.label("Next: " + nx.n, 17, Kit.CHEESE, true))
 		cd[1].add_child(Kit.label(nx.d, 15, Kit.MUTED, true))
-		if id == "oven": cd[1].add_child(Kit.label(Day.bake_words(float(nx.bake)), 14, Kit.MUTED, true))
+		if id == "oven": cd[1].add_child(Kit.label(Day.bake_words(float(nx.bake), String(nx.type)), 14, Kit.MUTED, true))
 		if id == "prep" and nx.has("rail"):
 			var pid := "gn13" if float(nx.pan) >= 2.0 else "gn16"
 			cd[1].add_child(Kit.label("Takes %d %ss (%s): you own %d." % [int(nx.rail), Equip.ITEM[pid].short, Equip.SHOP.name, Equip.count(pid)], 14, Kit.TOMATO if Equip.count(pid) < int(nx.rail) else Kit.BASIL, true))
