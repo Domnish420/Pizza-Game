@@ -14,7 +14,8 @@
 				0,
 				1,
 				2,
-				4
+				3,
+				5
 			]
 		}
 	],
@@ -32,12 +33,20 @@
 			"name":"flames"
 		},
 		{
+			"name":"pilot",
+			"translation":[
+				0.7400000095367432,
+				0.7749999761581421,
+				0.09000000357627869
+			]
+		},
+		{
 			"mesh":3,
 			"name":"temp_needle_mesh"
 		},
 		{
 			"children":[
-				3
+				4
 			],
 			"name":"temp_needle",
 			"translation":[

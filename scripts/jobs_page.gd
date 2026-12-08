@@ -129,21 +129,32 @@ func _ready() -> void:
 				lc[1].add_child(lb)
 	add_child(lc[0])
 
-	# the kit: the fridge's condenser coil, the mixer's service, the engineer
-	if Upkeep.has("fridge") or Upkeep.has("mixer"):
+	# the kit: the fridge's condenser coil, the mixer's and the oven's services, the dishwasher's filters, the door
+	# seals, the engineer
+	if Upkeep.MACHINES.any(func(x): return Upkeep.has(x)):
 		var kc = Kit.card("The kit")
 		for mm in Upkeep.MACHINES:
 			if not Upkeep.has(mm): continue
-			kc[1].add_child(Kit.label(Upkeep.status(mm), 15, Kit.TOMATO if Upkeep.broken(mm) else (Kit.CHEESE if Upkeep.due(mm) else Kit.MUTED), true))
+			kc[1].add_child(Kit.label(Upkeep.status(mm), 15, Kit.TOMATO if Upkeep.broken(mm) else (Kit.CHEESE if Upkeep.due(mm) and mm != "dish" else Kit.MUTED), true))
 			var kh := Kit.hbox(8)
 			if mm == "fridge" and not Upkeep.broken(mm):
 				var cb := Kit.button("Clean the condenser coil · %d min" % Upkeep.COIL_MIN, func():
 					_do(Upkeep.COIL_MIN, func(): Upkeep.clean_coil(), "The coil is clean: the fridge breathes again"), "ghost", 15)
 				cb.disabled = int(G.s.upkeep.coil) == G.s.day
 				kh.add_child(cb)
-			if (Upkeep.broken(mm) or mm == "mixer") and not Upkeep.coming(mm):
-				var cost: int = int(Upkeep.fault(mm).cost) if Upkeep.broken(mm) else Upkeep.service_cost()
-				kh.add_child(Kit.button(("Call the engineer · %s" if Upkeep.broken(mm) else "Book the mixer's service · %s") % Kit.money(cost), func():
+			if mm == "dish" and not Upkeep.broken(mm):
+				var db := Kit.button("Clean the filters and wash arms · %d min" % Upkeep.DISH_MIN, func():
+					_do(Upkeep.DISH_MIN, func(): Upkeep.clean_dish(), "The filters and wash arms are clean: scraps in the bin, the jets clear"), "ghost", 15)
+				db.disabled = int(G.s.upkeep.get("dish", -1)) == G.s.day
+				kh.add_child(db)
+			if mm == "seals" and not Upkeep.broken(mm):
+				var sb := Kit.button("Wipe the door seals · %d min" % Upkeep.SEAL_MIN, func():
+					_do(Upkeep.SEAL_MIN, func(): Upkeep.wipe_seals(), "The door seals are clean and dry: they close soft and tight"), "ghost", 15)
+				sb.disabled = int(G.s.upkeep.get("seal", -1)) == G.s.day
+				kh.add_child(sb)
+			if (Upkeep.broken(mm) or mm in ["mixer", "oven"]) and not Upkeep.coming(mm):
+				var cost: int = int(Upkeep.fault(mm).cost) if Upkeep.broken(mm) else Upkeep.service_cost(mm)
+				kh.add_child(Kit.button(("Call the engineer · %s" if Upkeep.broken(mm) else "Book " + Upkeep.service_name(mm) + " · %s") % Kit.money(cost), func():
 					var r := Upkeep.call_engineer(mm)
 					Game.save_game()
 					Kit.main.toast(r.text, not r.ok)

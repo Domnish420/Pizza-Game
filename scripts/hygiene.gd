@@ -26,7 +26,7 @@ func chem_needed(area: String) -> float:
 ## minutes a full clean takes (staff: pass their skill)
 func clean_minutes(area: String, skill: int = 0) -> float:
 	var base: float = (32.0 if area == "boh" else 20.0) * float(Game.venue().size)
-	if area == "boh": base *= 0.6 + 0.4 * float(Game.tier("dish").turn)
+	if area == "boh": base *= 0.6 + 0.4 * Upkeep.dish_turn()
 	if skill > 0: base *= 1.15 - 0.08 * skill
 	return ceil(base * (1.0 - level(area) / 100.0 * 0.6))
 

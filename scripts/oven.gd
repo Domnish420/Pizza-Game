@@ -14,7 +14,9 @@ extends RefCounted
 ## service (the morning job) and kept fed with logs.
 ##
 ## A deck oven (electric, gas, the rotating hearth) is switched on in the morning: its stone comes up from the room to
-## its thermostat (see "a deck oven's heat"), and every cold pizza on it draws the stone down for a while.
+## its thermostat (see "a deck oven's heat"), and every cold pizza on it draws the stone down for a while. What has gone
+## on it (Upkeep.oven_fault: an element, the contactor, the pilot's thermocouple, the jets, the hearth's motor) changes
+## how it heats (`fault`).
 
 const VW := 400.0          # the oven view is VW x VH units
 const VH := 320.0
@@ -150,18 +152,31 @@ func on_floor(p: Vector2, r: float) -> bool:
 # ---------- heat ----------
 func level() -> float:
 	if def.feeds: return clamp((dome - 150.0) / 330.0, 0.1, 1.5)
-	return clamp((deck_t - 100.0) / (set_t() - 100.0), 0.02, 1.2)
+	return clamp((deck_t - 100.0) / (set_t() - 100.0), 0.02, 1.45)
+
+## the heat over the pizzas on a deck: the stone's, except that a dead top element leaves the tops only what the stone
+## gives off, and a dead bottom one leaves the top elements running flat out (the thermostat is never satisfied)
+func top_level() -> float:
+	match fault:
+		"top": return level() * 0.45
+		"bottom": return minf(1.0, level() * 1.45) if on else level()
+	return level()
+
+## how fast the hearth turns the pizzas (none when its motor has gone)
+func spin() -> float:
+	return 0.0 if fault == "motor" else float(def.spin)
 
 ## heat reaching the edge of a pizza at `at` that faces world angle `ang` (deck ovens and the rotary hearth)
 func heat(at: Vector2, ang: float) -> float:
-	if def.fire <= 0.0: return def.ambient * level()
+	if def.fire <= 0.0: return def.ambient * top_level()
 	var facing := -PI / 2.0
 	var k := 1.0
 	if kind != "gas":
 		var v: Vector2 = fire_pos - at
 		facing = v.angle()
 		k = lerp(1.25, 0.8, clamp(v.length() / far, 0.0, 1.0))
-	return (def.ambient + def.fire * k * (1.0 + cos(ang - facing)) / 2.0) * level()
+	var fl := 0.6 if fault == "jets" else 1.0                   # (lazy yellow flames off choked jets)
+	return (def.ambient + def.fire * fl * k * (1.0 + cos(ang - facing)) / 2.0) * top_level()
 
 func add_log(grade: float) -> void:
 	wood_grade = grade
@@ -178,6 +193,11 @@ func step(dt: float, speed: float) -> Array:
 	dt /= tempo
 	if def.feeds: _burn(dt)
 	else: _heat_deck(dt)
+	if fault == "thermocouple" and on:           # a worn thermocouple: the pilot holds a while, then the valve shuts
+		pilot -= dt
+		if pilot <= 0.0:
+			on = false
+			went_out = true
 	for o in items.duplicate():
 		var t: float = bake_time * speed * o.mult
 		if o.owner == "staff":
@@ -187,7 +207,7 @@ func step(dt: float, speed: float) -> Array:
 				done.append(o)
 			continue
 		var pz: Pizza = o.pz
-		if def.spin > 0.0: pz.turn += def.spin * dt
+		if spin() > 0.0: pz.turn += spin() * dt
 		elif o.auto and def.fire > 0.0: pz.turn += 1.3 * dt
 		if def.feeds:
 			_bake_wood(o, pz, dt, t)
@@ -212,16 +232,39 @@ const DECK_DRAW := 0.004       # how fast a raw base draws the stone down (a sha
 const MIN_S := 8.0             # the oven's seconds in a minute of real heating (the test pace's: 60 / Day's 7.5)
 var deck_t := 330.0            # a deck oven's stone, °C
 var on := true
+var fault := ""                # what has gone on it (Upkeep.oven_fault), set by the service
+var pilot := INF               # a worn thermocouple: oven seconds until its pilot goes out again
+var went_out := false          # its pilot has just gone out (the service tells you and clears it)
+const PILOT := [20.0, 40.0]    # minutes a worn thermocouple holds the pilot once it is lit
 
 ## its thermostat
 func set_t() -> float:
 	return float(def.get("set", 330.0))
 
-## the heat of a deck oven of this kind `minutes` (clock minutes, between services) after it was switched on (-1: never)
+## the heat of a deck oven of this kind `minutes` (clock minutes, between services) after it was switched on (-1: never),
+## with what has gone on yours
 static func warm_deck(k: String, minutes: float) -> float:
-	var d: Dictionary = Data.OVENS[k]
 	if minutes < 0.0: return ROOM
-	return ROOM + (float(d.get("set", 330.0)) - ROOM) * (1.0 - exp(-minutes / float(d.get("warm", 15.0))))
+	var f := Upkeep.oven_fault() if String(Game.tier("oven").type) == k else ""
+	return ROOM + (fault_to(k, f) - ROOM) * (1.0 - exp(-minutes / fault_tau(k, f)))
+
+## where a deck oven's stone settles with the fault `f`: a dead bottom element leaves it the heat from above (about 70%
+## of the way), a stuck contactor never switches the elements off, choked jets burn lazy
+static func fault_to(k: String, f: String) -> float:
+	var st := float(Data.OVENS[k].get("set", 330.0))
+	match f:
+		"bottom": return ROOM + (st - ROOM) * 0.7
+		"contactor": return st + 90.0
+		"jets": return st - 45.0
+	return st
+
+## its heating time constant (minutes) with the fault `f`: half its elements, or lazy flames, heat it slower
+static func fault_tau(k: String, f: String) -> float:
+	var w := float(Data.OVENS[k].get("warm", 15.0))
+	match f:
+		"top", "bottom": return w * 1.6
+		"jets": return w * 1.8
+	return w
 
 ## minutes from switching on until it is within 15 °C of its setting (ready)
 static func warm_minutes(k: String) -> float:
@@ -229,8 +272,8 @@ static func warm_minutes(k: String) -> float:
 	return float(d.get("warm", 15.0)) * log((float(d.get("set", 330.0)) - ROOM) / 15.0)
 
 func _heat_deck(dt: float) -> void:
-	var tau: float = float(def.get("warm", 15.0)) * MIN_S
-	var to: float = set_t() if on else ROOM
+	var tau: float = fault_tau(kind, fault) * MIN_S
+	var to: float = fault_to(kind, fault) if on else ROOM
 	deck_t += (to - deck_t) * (1.0 - exp(-dt / (tau if on else tau * 4.0)))
 	var raw := 0.0
 	for o in items:
@@ -341,8 +384,9 @@ func _fill_deck(d_dome: float) -> void:
 ## the day starts: the oven was lit `minutes` (game minutes) before opening and kept going, or (-1) never lit
 func start_day(minutes: float, grade: float = 2.0) -> void:
 	if not def.feeds:
-		deck_t = warm_deck(kind, minutes)
+		deck_t = ROOM + (fault_to(kind, fault) - ROOM) * (1.0 - exp(-minutes / fault_tau(kind, fault))) if minutes >= 0.0 else ROOM
 		on = true                                  # (never switched on: it is, the moment you open)
+		if fault == "thermocouple": pilot = randf_range(10.0, PILOT[1]) * MIN_S
 		return
 	wood_grade = grade
 	logs = []
@@ -363,6 +407,12 @@ func start_day(minutes: float, grade: float = 2.0) -> void:
 	for k in 2: logs.append({"age": 20.0, "m": 0.8, "g": grade})          # kept fed: two logs going at opening
 	lit = true
 	fire = power()
+
+## light a gas deck's pilot again (the knob held in till the thermocouple warms): a worn one holds a while
+func relight() -> void:
+	on = true
+	went_out = false
+	if fault == "thermocouple": pilot = randf_range(PILOT[0], PILOT[1]) * MIN_S
 
 ## the dome's heat for a morning oven lit `minutes` ago (for the kitchen between services), over this much ash
 static func warm_dome(minutes: float, ash_kg: float = 0.0) -> float:
@@ -427,6 +477,6 @@ func status(o: Dictionary) -> String:
 	if rng[1] > 1.4: return "BURNING"
 	var tg: float = pz.bake_target
 	if avg >= 0.95 * tg and rng[0] >= 0.85 * tg: return "READY"
-	if def.fire > 0.0 and def.spin <= 0.0 and not o.auto and rng[1] - rng[0] > 0.22: return "TURN"
+	if def.fire > 0.0 and spin() <= 0.0 and not o.auto and rng[1] - rng[0] > 0.22: return "TURN"
 	if avg >= 1.12 * tg: return "OVERDONE"
 	return "baking"

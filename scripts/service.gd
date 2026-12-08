@@ -32,6 +32,7 @@ var tables := []
 var workers := []                # pizzaioli
 var foh := []                    # front-of-house staff
 var oven: Oven
+var pilot_outs := 0                # times the oven's pilot went out this service (a worn thermocouple)
 var board := []                  # your baked pizzas waiting to be sliced
 var bench: Pizza = null          # the pizza you are making
 var tool := ""                   # ingredient in your hand ("" on the board = the pizza wheel)
@@ -122,6 +123,7 @@ func _ready() -> void:
 	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * day_s
 	oven = Oven.new(G.tier("oven"))
 	oven.tempo = Day.oven_slow(oven.kind)
+	oven.fault = Upkeep.oven_fault()
 	_light_for_service()
 	helps = Story.marco_does()
 	if Story.stage() == "pizzaiolo":
@@ -1563,6 +1565,11 @@ func step(dt: float) -> void:
 					break
 	# oven
 	for o in oven.step(dt, c.bake / oven.bake_time): to_pass(o.tk, staff_result(o.tk))
+	if oven.went_out:                       # a worn thermocouple let the pilot go: the safety valve shut the gas
+		oven.went_out = false
+		pilot_outs += 1
+		Art.sfx("bad")
+		Kit.main.toast("The oven's flame has gone out: the pilot dropped (its thermocouple is worn). Hold the knob in and light it again.", true)
 	if c.fornaio or helps.has("oven"):
 		for o in oven.mine():
 			if o.pz.bake_avg() >= o.pz.bake_target: oven_pull(o, helps.has("oven"))
@@ -2055,6 +2062,18 @@ func _light_for_service() -> void:
 		r.notes.append("The wood oven was never lit this morning, so you opened with a cold oven.")
 		Kit.main.toast("The oven is stone cold: nobody lit it this morning. Throw logs on and give it time to heat.", true)
 
+## light a gas deck's pilot again: the knob held in and the igniter clicked, a count of thirty while the thermocouple
+## warms, then the burners catch
+func relight() -> void:
+	if oven.def.feeds: return
+	if oven.on:
+		Kit.main.toast("The oven is lit")
+		return
+	oven.relight()
+	Art.sfx("tap", true)
+	Kit.main.toast("You hold the knob in and click the igniter, count to thirty: the pilot holds, and the burners catch." +
+		(" It will not hold for long." if oven.fault == "thermocouple" else ""))
+
 func add_log() -> void:
 	var lg := Stock.take("wood", 1.0)
 	if lg.got >= 1.0:
@@ -2427,7 +2446,12 @@ func _side_oven() -> void:
 			var dt: float = oven.deck_t
 			var st: float = oven.set_t()
 			var word := "ready" if dt >= st - 15.0 else ("recovering" if dt >= st - 60.0 else "heating up: slow bakes")
+			if not oven.on: return ["The flame is OUT: deck %d °C and falling. Light the pilot again" % dt, Kit.TOMATO]
 			return ["Deck %d °C · set to %d °C · %s" % [dt, st, word], Kit.BASIL if dt >= st - 40.0 else Kit.CHEESE], 17)
+		if oven.fault == "thermocouple":          # (in a headset: the knob under the landing, which the card's button stands in for)
+			var pb := Kit.button("", relight, "primary", 18)
+			palette.add_child(pb)
+			info_rows.append([pb, func(): return ["Light the pilot again" if not oven.on else "Pilot lit (it keeps going out)", Kit.DARK]])
 	if c.fornaio: info.add_child(Kit.label("Your oven tender is loading, turning and pulling for you.", 15, Kit.BASIL, true))
 	if oven.def.feeds:
 		_info(func():

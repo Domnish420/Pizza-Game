@@ -99,7 +99,12 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       door thermometer's needle, the freezer's display, a deck oven's lamps and glowing elements, the dust on the coil,
       the mixer's fault lamp, the ash in the wood oven, an infrared thermometer in your hand), the pans' names on tape
       on the rail, the ladles' sizes stamped on their grips; nothing over the pizzas or the people
-- [ ] More of the kit wearing out: oven elements and thermocouples, the dishwasher, the freezer's seals
+- [x] More of the kit wearing out: a deck oven's yearly service (a gas one's safety check); overdue, an element burns
+      out (dark elements and pale tops, or a stone heated from above only and the heat lamp never out), the contactor
+      sticks (it runs 90 °C hot), a gas deck's thermocouple lets the pilot go (the flames out, the deck cooling, the
+      knob under the landing to light it again), its jets choke (lazy yellow flames), a rotating hearth's motor stops;
+      the dishwasher's filters every night (neglected, the pump jams: the sink); the door seals wiped weekly
+      (neglected, one splits: a warmer fridge, a frostier freezer)
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

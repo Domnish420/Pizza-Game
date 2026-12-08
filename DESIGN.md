@@ -590,6 +590,30 @@ seven in the evening), for the call-out ($45) and the part (a share of what the 
 services the mixer while he is there. A new fridge or mixer starts clean. While you work for the boss, the kit is the
 boss's.
 
+**The kit wearing out** (`Upkeep`: the oven, the dishwasher, the door seals; `Oven.fault`). A deck oven wants the
+engineer once a year (the game's year, four seasons): an electric deck has its elements tested and its thermostat
+checked against his probe; a gas deck has its gas safety check (the burners and jets cleaned, the pilot and its
+thermocouple, the flue). Book it from the Jobs page's kit card. A wood oven has nothing to service (its ash is the
+morning's job). Overdue, any night something may go (one night in a hundred at first, about one in eight long overdue),
+and it shows the way a real oven shows it. On an electric deck a top element burns out: the elements under the ceiling
+stay dark and the tops bake at under half the speed. Or a bottom element: the stone is heated from above only, so it
+stops at about 240 °C, the bases bake pale and slow, and the amber heat lamp never goes out. Long overdue, the
+contactor's contacts weld shut: the elements never switch off, the needle climbs 90 °C past the setting and everything
+bakes fast. On a gas deck the pilot's thermocouple wears: lit, the pilot holds 20 to 40 minutes, then the safety valve
+shuts the gas, the flames go out (the burner along the back and the flame window under the landing go dark) and the
+deck cools. You light it again with the knob under the landing (held in, the igniter clicked, a count of thirty; on the
+flat screen the oven's card has the button too). Or its jets choke with flour: lazy yellow flames, a slow oven 45 °C
+short of its setting. A rotating hearth's jets choke too, and long overdue its drive motor goes: the hearth stands still
+and you turn the pizzas. The engineer mends it for the call-out and the part ($25 for a thermocouple, $70 for an element)
+and services the oven while he is there. A dishwasher (from the undercounter one up) has its filters and wash arms
+pulled out and rinsed every night (five minutes, on the closing checklist). Three nights without, and the scraps get
+through toward the pump: any night after, the drain pump may jam or the arms' jets block. Then you wash up in the
+sink, the tables turn as slowly as with the three-compartment sink, and the night's clean-down takes longer, until the
+engineer has been. The door seals of the fridge and the freezer want a wipe every week (ten minutes, on the closing
+checklist when it is due). Grime and flour dry in their folds and harden, and a fortnight on one may split. A split
+fridge seal lets warm air in (it runs 2.5 °C warmer). A split freezer seal lets the damp in: it runs 2 °C warmer, and a
+chest freezer's ice builds three times as fast. The engineer fits a new seal; a new fridge or freezer comes with one.
+
 **Frozen food and the freezer** (`Stock.defrost`, `Day.thaw_list`, `Upkeep.frost`, `scripts/freezer_card.gd`). Frozen
 sausage, chicken, meatballs, prawns and the seafood mix (an ingredient with `thaw` in `data/ingredients.json`; not the
 ice cream, which is served frozen) cannot be prepped frozen solid. The day before, their bags come out of the freezer

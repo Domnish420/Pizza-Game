@@ -585,6 +585,8 @@ func _oven() -> void:
 		if lp != null: oven_lamps[k] = _lamp(lp, Color("3cff6a") if k == "lamp_power" else Color("ffb02a"))
 	oven_elements = om.find_child("elements", true, false) as MeshInstance3D
 	oven_flames = om.find_child("flames", true, false) as Node3D
+	var pk := om.find_child("pilot", true, false) as Node3D       # a gas deck's pilot knob and igniter, under the landing
+	if pk != null: _tappable(pk, Vector3(0.1, 0.12, 0.24), Vector3.ZERO, {"kind": "pilot"})
 	ash_heap = om.find_child("ash_heap", true, false) as Node3D
 	if not dome_oven: _prop("wall.patch" + ("" if dine else "_van"), Vector3.ZERO, func(_r: Node3D): pass)     # (the dome's opening in the wall, filled)
 	if Game.tier("oven").type == "wood":       # the logs, stacked in the store under the landing
@@ -1803,11 +1805,14 @@ func _sync_oven_kit(blink: bool) -> void:
 		var lt: Dictionary = G.s.get("oven_lit", {})
 		on = int(lt.get("day", -1)) == G.s.day or Story.role() == "pizzaiolo"
 		if on: t = Oven.warm_deck(okind, 150.0 if Story.role() == "pizzaiolo" else float(G.s.clock) - float(lt.get("at", G.s.clock)))
-	var heating: bool = on and t < set_t - 10.0
+	# what has gone shows too: a dead bottom element or a stuck contactor keeps the heat lamp lit (the thermostat never
+	# cuts them), a dead top element leaves the elements under the ceiling dark, choked jets burn lazy and yellow
+	var f: String = svc.oven.fault if svc != null else Upkeep.oven_fault()
+	var heating: bool = on and (t < set_t - 10.0 or f in ["bottom", "contactor"])
 	if oven_lamps.has("lamp_power"): oven_lamps.lamp_power.visible = on
 	if oven_lamps.has("lamp_heat"): oven_lamps.lamp_heat.visible = heating
 	if oven_elements != null:
-		var glow: float = 0.0 if not on else (1.0 if heating else (0.45 if blink else 0.3))
+		var glow: float = 0.0 if not on or f == "top" else (1.0 if heating else (0.45 if blink else 0.3))
 		if glow <= 0.0: oven_elements.material_override = null
 		else:
 			var em := oven_elements.material_override as StandardMaterial3D
@@ -1818,7 +1823,20 @@ func _sync_oven_kit(blink: bool) -> void:
 				em.emission = Color("ff4a12")
 				oven_elements.material_override = em
 			em.emission_energy_multiplier = 1.6 * glow
-	if oven_flames != null: oven_flames.visible = on
+	if oven_flames != null:
+		oven_flames.visible = on
+		var lazy: bool = f == "jets"
+		if lazy != (oven_flames.get_meta("lazy", false) as bool):
+			oven_flames.set_meta("lazy", lazy)
+			var yl: StandardMaterial3D = null
+			if lazy:
+				yl = StandardMaterial3D.new()
+				yl.albedo_color = Color("ffa22a")
+				yl.emission_enabled = true
+				yl.emission = Color("ff8a1a")
+				yl.emission_energy_multiplier = 1.4
+			for mi in oven_flames.find_children("*", "MeshInstance3D", true, false) + ([oven_flames] if oven_flames is MeshInstance3D else []):
+				(mi as MeshInstance3D).material_override = yl
 	if ash_heap != null:
 		var ash: float = svc.oven.ash if svc != null else float(G.s.get("oven_ash", 0.0))
 		ash_heap.visible = ash > 0.02
@@ -4051,6 +4069,8 @@ func _tap(act: Dictionary) -> void:
 		"log":
 			svc.add_log()
 			Art.sfx("tap")
+		"pilot":
+			svc.relight()
 		"flour":
 			if svc.bench == null or svc.bench.base.method != "hand":
 				Kit.main.toast("Bench flour: for opening a ball by hand")

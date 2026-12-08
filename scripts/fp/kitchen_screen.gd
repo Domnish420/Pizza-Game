@@ -435,7 +435,7 @@ func job(name: String, act: Dictionary) -> void:
 			if Story.role() == "pizzaiolo": Kit.main.toast("%s looks after the stores" % Story.BOSS)
 			else: open_phone("stores")
 		"checklist": open_phone("jobs")
-		"oven": _oven_job()
+		"oven", "pilot": _oven_job()
 		"ladle": Kit.main.toast("Ladles hang here ready for service")
 
 ## the fridge's condenser grille: clean the coil (a quarter of an hour), or, the fridge broken, call the engineer
@@ -466,13 +466,16 @@ func _oven_job() -> void:
 		var on: Dictionary = G.s.get("oven_lit", {})
 		var want := int(Oven.warm_minutes(kind))
 		var st := int(Data.OVENS[kind].get("set", 330))
+		var warn := (" " + String(Upkeep.OVEN_NOTES[Upkeep.oven_fault()]) % Upkeep.fault("oven").name) if Upkeep.broken("oven") else ""
 		if Story.role() == "pizzaiolo": Kit.main.toast("%s switched the oven on first thing." % Story.BOSS)
 		elif G.s.phase != "morning": Kit.main.toast("The oven is off for the night")
 		elif int(on.get("day", -1)) == G.s.day:
-			Kit.main.toast("The oven is at about %d °C (on since %s). It is set to %d °C: about %d minutes from cold." % [
-				Oven.warm_deck(kind, float(G.s.clock) - float(on.at)), Data.hhmm(int(on.at)), st, want])
+			Kit.main.toast("The oven is at about %d °C (on since %s). It is set to %d °C: about %d minutes from cold.%s" % [
+				Oven.warm_deck(kind, float(G.s.clock) - float(on.at)), Data.hhmm(int(on.at)), st, want, warn], warn != "")
 		else:
-			_spend(1, "You switch the oven on and set it to %d °C. It takes about %d minutes to come up to heat." % [st, want], func():
+			_spend(1, "You %s and set it to %d °C. It takes about %d minutes to come up to heat.%s" % [
+				"hold the gas knob in, click the igniter and count to thirty till the pilot holds, then turn the burners up" if kind != "electric" else "switch the oven on",
+				st, want, warn], func():
 				G.s.oven_lit = {"day": G.s.day, "at": G.s.clock})
 		return
 	if Story.role() == "pizzaiolo":

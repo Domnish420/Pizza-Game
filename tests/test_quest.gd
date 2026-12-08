@@ -231,6 +231,7 @@ func run() -> void:
 	check(m.vr.caption.visible and m.vr.caption.text.contains("Keep up with the rail") and m.vr.caption.text.contains("A or X carries on") and not T.panel.is_visible_in_tree(),
 		"Marco's words are in the room (no panel), with how to carry on", m.vr.caption.text.replace("\n", " / "))
 	check(T.read_secs("x".repeat(150)) > 10.0 and T.read_secs("x".repeat(150)) < 16.0, "and a line stays up long enough to read it", T.read_secs("x".repeat(150)))
+	await until(func(): return T.wait <= 0.0, 3.0)        # (a new line ignores A for a moment, so a press meant for the last one does not skip it)
 	var ra: Dictionary = rest(1.0)
 	ra.ax = true
 	set_hands(ra, rest(-1.0))

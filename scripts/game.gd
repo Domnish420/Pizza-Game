@@ -316,7 +316,7 @@ func calc() -> Dictionary:
 	c.brush = tier("prep").brush
 	c.proof_q = tier("proofer").q
 	c.roll_auto = tier("roller").auto
-	c.turn = tier("dish").turn
+	c.turn = Upkeep.dish_turn()          # (a dishwasher out of action: the sink)
 	c.patience = 1.0 + tier("pos").pat + tier("comfort").pat
 	c.queue_cap = 5 + staff_of("cashier").size() * 3 + int(s.upg.pos) * 2
 	c.rep_mult = 0.4 + s.rep * 0.22

@@ -479,6 +479,7 @@ def deck_oven(key):
             cyl(0.028, 0.03, (xf - 0.02, py + 0.03, zz), black(), axis="x", seg=16, bevel=0.008, name="knob")
             box((0.005, 0.02, 0.006), (xf - 0.0365, py + 0.04, zz), white(), name="knob_mark")
         cyl(0.012, 0.016, (xf - 0.012, py + 0.03, zc - 0.07), red(), axis="x", seg=12, name="igniter")
+        empty("pilot", (xf - 0.03, py + 0.03, zc - 0.13))     # the pilot's knob and igniter (the game: hold it in to light it)
         box((0.004, 0.05, 0.3), (xf - 0.007, py - 0.04, zc + 0.18), mat("slot", "#141617", rough=0.6), bevel=0, name="flame_window")
         flame = mat("gas_flame", "#4aa8ff", rough=0.4, emit="#3a9cff", emit_k=3.5)
         for i in range(6):

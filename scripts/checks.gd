@@ -100,6 +100,11 @@ func items(kind: String) -> Array:
 			var defrosted: bool = Upkeep.frosts() and int(Game.s.upkeep.get("frost", -1)) == Game.s.day
 			if defrosted or Upkeep.frost() >= Upkeep.FROST_DUE:
 				out.append(_item("defrost", "Defrost the freezer (%d mm of ice)" % roundi(Upkeep.frost()) if not defrosted else "Defrost the freezer", defrosted, "The freezer"))
+			if Upkeep.has("dish") and not Upkeep.broken("dish"):
+				out.append(_item("dish", "Clean the dishwasher's filters and wash arms", int(Game.s.upkeep.get("dish", -1)) == Game.s.day, "Jobs: the kit"))
+			var wiped: bool = Upkeep.has("seals") and int(Game.s.upkeep.get("seal", -1)) == Game.s.day
+			if wiped or Upkeep.due("seals"):
+				out.append(_item("seals", "Wipe the fridge and freezer door seals", wiped, "Jobs: the kit"))
 			if Game.venue().tables > 0 or Game.s.venue > 0: out.append(_item("front", "Clean the front of house", Hygiene.level("foh") >= 85.0, "Jobs: cleaning"))
 			out.append(_item("rotate", "Rotate the stores", Stock.rotation_problems().is_empty(), "Jobs: the stores"))
 			var plan := Game.dough_plan()

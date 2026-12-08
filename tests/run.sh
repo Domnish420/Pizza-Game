@@ -3,10 +3,10 @@
 #   name = the part after test_, e.g.  tests/run.sh wood_oven look_stick
 # Each bot plays the real game on a virtual screen. Its log and screenshots go to tests/out/<name>/.
 # A bot passes when it exits 0, prints PASS, and the log has no script errors or engine errors from our code.
-# GODOT=<path> picks the Godot 4.7 binary (default: godot on the PATH); T=<seconds> is the time limit per bot.
+# GODOT=<path> picks the Godot 4.7 binary (default: godot on the PATH); T=<seconds> is the time limit per bot (default 20 minutes, first_week 40).
 cd "$(dirname "$0")/.." || exit 2
 GODOT=${GODOT:-godot}
-ORDER="stores kitbox pace wood_oven deck_ovens oven_heat ash upkeep defrost indicators side_counter back_of_house mop peel dough crust skills traps boxes people look_stick phone_look pad vr ar quest grab kitchen controls clock telephone smartphone sound weather senior_training day day_2d day_wood first_week"
+ORDER="stores kitbox pace wood_oven deck_ovens oven_heat ash upkeep defrost wear indicators side_counter back_of_house mop peel dough crust skills traps boxes people look_stick phone_look pad vr ar quest grab kitchen controls clock telephone smartphone sound weather senior_training day day_2d day_wood first_week"
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
 	names=($ORDER)
@@ -22,7 +22,9 @@ for n in "${names[@]}"; do
 	dir=tests/out/$n
 	rm -rf "$dir"; mkdir -p "$dir"
 	start=$(date +%s)
-	timeout "${T:-1200}" xvfb-run -a "$GODOT" --path . --audio-driver Dummy --rendering-driver opengl3 \
+	limit=${T:-1200}
+	[ "$n" = first_week ] && limit=${T:-2400}      # (four whole services on a software renderer: 13 to 24 minutes)
+	timeout "$limit" xvfb-run -a "$GODOT" --path . --audio-driver Dummy --rendering-driver opengl3 \
 		--resolution 1280x720 -s "$f" -- "$PWD/$dir" > "$dir/log.txt" 2>&1
 	code=$?
 	secs=$(( $(date +%s) - start ))
@@ -32,7 +34,7 @@ for n in "${names[@]}"; do
 		printf "pass  %-16s %4ss  %s\n" "$n" "$secs" "$(grep '^PASS' "$dir/log.txt")"
 	else
 		fail=1
-		why="exit $code"; [ $code -eq 124 ] && why="timed out after ${T:-1200}s"
+		why="exit $code"; [ $code -eq 124 ] && why="timed out after ${limit}s"
 		printf "FAIL  %-16s %4ss  (%s)  log: %s\n" "$n" "$secs" "$why" "$dir/log.txt"
 		{ grep -E "^  FAIL" "$dir/log.txt"; echo "$bad"; } | grep -v '^$' | head -10 | sed 's/^ */      /'
 	fi
