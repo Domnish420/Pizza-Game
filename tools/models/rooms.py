@@ -1,5 +1,6 @@
 """The rooms and what is outside them: the van, the restaurant kitchen, the street, the dining room.
 All in room coordinates: you stand at the origin facing -Z, eyes at 1.62 m, the floor at y = 0."""
+import lib
 from lib import *
 from common import *
 
@@ -7,11 +8,48 @@ G = -0.42      # the street is this far below the van floor
 
 
 def _canopy():
-    """the extraction hood over the oven"""
-    hood = slab([(1.65, 1.92), (1.65, 2.25), (0.95, 2.25), (0.95, 2.06), (1.04, 1.92)], 1.32, (0, 0, -0.37), steel(), name="hood")
-    box((0.52, 0.012, 1.14), (1.36, 1.915, 0.29), mat("filter", "#6d7376", rough=0.5, metal=0.6), name="filters")
-    for i in range(5):
-        box((0.52, 0.004, 0.012), (1.36, 1.908, -0.2 + i * 0.24), steel_dark(), name="filter_bar")
+    """the extraction canopy over the oven (Aera): a stainless hood with a sloped front, a grease gutter round its
+    lower edge, baffle filters set at an angle inside, a vapour-proof light and a maker's plate"""
+    s = steel()
+    z0, z1 = -0.37, 0.95                     # along the right wall
+    x_in, x_out, y_lo, y_hi = 1.62, 0.95, 1.92, 2.25
+    # the front: upright from the ceiling, then sloping in to the lip
+    box((0.012, 0.19, z1 - z0), (x_out + 0.006, 2.155, (z0 + z1) / 2), s, name="hood_front")
+    L = math.hypot(1.04 - x_out, 2.06 - y_lo)
+    a = math.degrees(math.atan2(1.04 - x_out, 2.06 - y_lo))      # leaning in from upright
+    box((0.012, L, z1 - z0), ((x_out + 1.04) / 2 + 0.006, (2.06 + y_lo) / 2, (z0 + z1) / 2), s, rot=(0, 0, a), name="hood_slope")
+    # the ends
+    for z in (z0, z1):
+        slab([(x_in, y_lo), (x_in, y_hi), (x_out, y_hi), (x_out, 2.06), (1.04, y_lo)], 0.012, (0, 0, z - 0.006), s, name="hood_end")
+    # the gutter along the lip and the drain tap at its end
+    box((0.05, 0.03, z1 - z0), (1.05, y_lo - 0.012, (z0 + z1) / 2), s, name="gutter")
+    cyl(0.008, 0.04, (1.05, y_lo - 0.04, z1 - 0.04), chrome(), seg=10, name="drain_tap")
+    # inside: the plenum (where the filters lean), seen from below
+    box((x_in - 1.08, 0.01, z1 - z0 - 0.02), ((x_in + 1.08) / 2, y_hi - 0.03, (z0 + z1) / 2), steel_dark(), name="hood_top_in")
+    # baffle filters, 495 wide x 48 deep, leaning back at 45 degrees from the gutter to the wall
+    n = 2
+    fw = (z1 - z0 - 0.06) / n
+    fx0, fy0, fx1, fy1 = 1.1, y_lo + 0.02, 1.5, 2.17
+    fl = math.hypot(fx1 - fx0, fy1 - fy0)
+    fa = math.degrees(math.atan2(fy1 - fy0, fx1 - fx0))
+    frame = mat("baffle_frame", "#b9bdbf", rough=0.3, metal=1.0)
+    for i in range(n):
+        zc = z0 + 0.03 + fw * (i + 0.5)
+        cx, cy = (fx0 + fx1) / 2, (fy0 + fy1) / 2
+        box((fl, 0.048, fw - 0.01), (cx, cy, zc), steel_dark(), rot=(0, 0, fa), bevel=0.003, name="baffle")
+        for k in range(12):                 # the baffles' blades, seen as ribs across the face
+            t = (k + 0.5) / 12 - 0.5
+            box((0.01, 0.052, fw - 0.03), (cx + t * fl * math.cos(math.radians(fa)), cy + t * fl * math.sin(math.radians(fa)), zc), frame, rot=(0, 0, fa), bevel=0, name="baffle_blade")
+        ca, sa = math.cos(math.radians(fa)), math.sin(math.radians(fa))
+        hx, hy = cx - 0.15 * ca + 0.03 * sa, cy - 0.15 * sa - 0.03 * ca          # low on the face, just under it
+        box((0.02, 0.012, 0.1), (hx, hy, zc), chrome(), rot=(0, 0, fa), name="baffle_handle")
+    box((x_in - fx1, 0.012, z1 - z0 - 0.02), ((x_in + fx1) / 2, fy1, (z0 + z1) / 2), steel_dark(), name="filter_back")
+    # the vapour-proof light in the plenum, near the front
+    box((0.09, 0.05, 0.6), (1.2, y_hi - 0.06, 0.29), mat("lamp_body", "#d8dcdc", rough=0.4), bevel=0.01, name="hood_lamp")
+    box((0.07, 0.006, 0.56), (1.2, y_hi - 0.087, 0.29), emit_cool(), name="hood_lamp_diffuser")
+    # the maker's plate on the front
+    box((0.004, 0.035, 0.11), (x_out - 0.002, 2.2, 0.6), mat("plate_black", "#1c1e20", rough=0.4), name="aera_plate")
+    text("AERA", (x_out - 0.0045, 2.2, 0.6), mat("plate_text", "#d9dcdd", rough=0.3, metal=1.0), size=0.022, depth=0.001, rot=(0, -90, 0), name="aera_text")
 
 
 def _extinguisher(pos):
@@ -22,23 +60,88 @@ def _extinguisher(pos):
     box((0.1, 0.05, 0.02), (x, y + 0.25, z + 0.075), steel_dark(), name="ext_bracket")
 
 
+def _cove(m, wall, a, b):
+    """the coved skirting where a tiled wall meets the floor (a hygienic kitchen has no square corner there): a quarter
+    round of floor tile, 50 mm, along a wall's inner face from a to b"""
+    r = 0.05
+    prof = [(0.0, 0.0), (r, 0.0)] + [(r - r * math.sin(math.pi / 2 * i / 6), r - r * math.cos(math.pi / 2 * i / 6)) for i in range(1, 7)]
+    lo, hi = min(a, b), max(a, b)
+    if wall == "back": slab(prof, hi - lo, (lo, 0, 1.28), m, rot=(0, 90, 0), name="cove")
+    elif wall == "right": slab(prof, hi - lo, (1.62, 0, hi), m, rot=(0, 180, 0), name="cove")
+    elif wall == "left": slab(prof, hi - lo, (-1.62, 0, lo), m, rot=(0, 0, 0), name="cove")
+    elif wall == "front": slab(prof, hi - lo, (hi, 0, -1.1), m, rot=(0, -90, 0), name="cove")
+
+
+def _socket(pos, facing):
+    """a double switched socket, 146 x 86 mm, white; facing is the way its face looks (+z, -z, +x, -x)"""
+    x, y, z = pos
+    plate = mat("socket_white", "#f2f1ec", rough=0.35)
+    hole = mat("socket_hole", "#1d1f20", rough=0.6)
+    rocker = mat("socket_rocker", "#e6e4de", rough=0.4)
+    rot = {"-z": (0, 180, 0), "+z": (0, 0, 0), "+x": (0, 90, 0), "-x": (0, -90, 0)}[facing]
+    rm = lib._rot(rot)
+    def at(dx, dy, dz): return tuple(Vector((x, y, z)) + (rm @ Vector((dx, dy, dz, 1.0))).to_3d())
+    box((0.146, 0.086, 0.01), at(0, 0, 0.005), plate, rot=rot, bevel=0.002, name="socket")
+    for sx in (-0.036, 0.036):
+        for (hx, hy, w, h) in ((0, 0.012, 0.004, 0.008), (-0.011, -0.008, 0.008, 0.004), (0.011, -0.008, 0.008, 0.004)):
+            box((w, h, 0.002), at(sx + hx, hy, 0.0105), hole, rot=rot, bevel=0, name="socket_pin")
+        box((0.012, 0.018, 0.004), at(sx, 0.026, 0.011), rocker, rot=rot, bevel=0.001, name="socket_switch")
+
+
+def _right_wall(wall):
+    """the kitchen's right wall, with an opening the shape of the dome oven's vault where it passes through the wall
+    (oven_hole): the oven's half-dome covers it in the room, and you see into the vault through the mouth. A deck
+    oven, standing in front of it, is given a patch for it (wall.patch)."""
+    hole = oven_hole()
+    z0, z1 = 0.08 - 1.24, 0.08 + 1.24
+    hz0, hz1 = min(p[0] for p in hole), max(p[0] for p in hole)
+    hy0, hy1 = min(p[1] for p in hole), max(p[1] for p in hole) + 0.03
+
+    def part(za, zb, ya, yb):
+        box((0.04, yb - ya, zb - za), (1.64, (ya + yb) / 2, (za + zb) / 2), wall, bevel=0, name="wall_r")
+    part(z0, z1, 0.0, hy0)
+    part(z0, z1, hy1, 2.25)
+    part(z0, hz0, hy0, hy1)
+    part(hz1, z1, hy0, hy1)
+    # between them, the opening cut out of the bottom of the band (drawn in z-y, extruded back into the wall)
+    profile = [p for p in hole[1:-1]][::-1]                       # left to right along the vault's section
+    poly = [(hz1, hy0), (hz1, hy1), (hz0, hy1), (hz0, hy0)] + profile
+    slab(poly, 0.04, (1.66, 0, 0), wall, rot=(0, -90, 0), name="wall_r_arch")
+
+
+@model("wall.patch", dine=True)
+@model("wall.patch_van", dine=False)
+def wall_patch(dine):
+    """the patch for the right wall behind a deck oven, where a dome oven's vault would pass through it (tiled in the
+    kitchen, clad in the van), with its stretch of the coloured band"""
+    wall = pbr("tiles", "subway", uvs=0.6) if dine else mat("cladding", "#f7f1e6", rough=0.45)
+    band = pbr("band_tiles", "subway", uvs=0.6, tint="#3f8a5c") if dine else mat("band", TOMATO, rough=0.45)
+    hole = oven_hole()
+    slab([(z, y) for (z, y) in hole], 0.03, (1.65, 0, 0), wall, rot=(0, -90, 0), name="patch")
+    hz0, hz1 = min(p[0] for p in hole), max(p[0] for p in hole)
+    box((0.012, 0.07, hz1 - hz0), (1.614, 1.06, (hz0 + hz1) / 2), band, bevel=0, name="band")
+
+
+wall_patch.bake = False
+
+
 @model("room.van", dine=False)
 @model("room.kitchen", dine=True)
 def room(dine):
     if dine:
-        wall = mat("subway", "#ffffff", rough=0.22, tex="subway", normal="subway", uvs=0.6)
-        floor_m = mat("quarry", "#ffffff", rough=0.55, tex="quarry", normal="quarry", uvs=0.6)
+        wall = pbr("tiles", "subway", uvs=0.6)                       # 150 x 75 mm white metro tiles
+        floor_m = pbr("quarry", "ph:anti_skid_tiles", uvs=1.8)       # anti-slip quarry tiles (a photo scan)
     else:
         wall = mat("cladding", "#f7f1e6", rough=0.45)
         floor_m = mat("checker", "#ffffff", rough=0.5, tex="checker", uvs=0.6)          # red and cream pizzeria tiles
-    ceil = mat("ceiling", "#f3f3f0", rough=0.75)
+    ceil = pbr("ceiling", "ceiling", uvs=1.0) if dine else mat("ceiling", "#f3f3f0", rough=0.75)
     alu = mat("alu", "#c4c9cc", rough=0.3, metal=0.7)
     paint = mat("van_paint", TOMATO, rough=0.4)
     # floor and ceiling
     box((3.32, 0.06, 2.48), (0, -0.03, 0.08), floor_m, name="floor")
     box((3.32, 0.04, 2.48), (0, 2.27, 0.08), ceil, name="ceiling")
-    # right and back walls
-    box((0.04, 2.25, 2.48), (1.64, 1.125, 0.08), wall, name="wall_r")
+    # right and back walls (the kitchen's right wall has an opening behind the dome oven: _right_wall)
+    _right_wall(wall)
     box((3.32, 2.25, 0.04), (0, 1.125, 1.3), wall, name="wall_back")
     # left wall, with the back door in it (z 0.35..1.15)
     box((0.04, 2.25, 1.5), (-1.64, 1.125, -0.4), wall, name="wall_l1")
@@ -54,7 +157,10 @@ def room(dine):
     if dine:
         box((0.04, 0.05, 0.6), (-1.6, 1.05, 0.75), chrome(), bevel=0.01, name="push_bar")           # a fire door's push bar
         for side in (-1, 1): box((0.06, 0.08, 0.04), (-1.62, 1.05, 0.75 + side * 0.3), steel_dark(), name="push_bar_end")
-        box((0.01, 0.12, 0.3), (-1.635, 1.65, 0.75), mat("sign_green", "#2e9a4c", rough=0.4), name="fire_exit")
+        # the lit exit sign over the door
+        box((0.05, 0.16, 0.38), (-1.595, 2.1, 0.75), white(), bevel=0.004, name="exit_box")
+        box((0.004, 0.13, 0.35), (-1.569, 2.1, 0.75), mat("exit_green", "#1f9a4a", rough=0.3, emit="#22b455", emit_k=1.6), name="exit_face")
+        text("EXIT", (-1.566, 2.1, 0.78), mat("exit_text", "#ffffff", rough=0.3, emit="#ffffff", emit_k=1.8), size=0.07, depth=0.002, rot=(0, 90, 0), name="exit_text")
     else:
         box((0.012, 0.5, 0.42), (-1.64, 1.55, 0.75), mat("door_glass", "#bcd7e6", rough=0.1, emit="#cfe4f2", emit_k=0.8), name="door_window")
         box((0.03, 0.03, 0.14), (-1.6, 1.0, 1.02), chrome(), bevel=0.008, name="door_handle")
@@ -97,9 +203,11 @@ def room(dine):
             box((sx, 0.08, sz), (cx, 0.04, cz2), alu, name="coving")
     # the ceiling: lights, and a roof vent in the van
     if dine:
+        # recessed LED panels, 1200 x 300, in aluminium frames
+        frame = mat("panel_frame", "#d4d7d8", rough=0.35, metal=1.0)
         for x in (-0.7, 0.4):
-            box((0.16, 0.06, 1.3), (x, 2.22, 0.1), white(), bevel=0.01, name="light_box")
-            box((0.12, 0.01, 1.24), (x, 2.19, 0.1), emit_cool(), name="light_diffuser")
+            box((0.32, 0.016, 1.22), (x, 2.244, 0.1), frame, bevel=0.002, name="led_frame")
+            box((0.3, 0.004, 1.2), (x, 2.234, 0.1), emit_cool(), name="led_panel")
     else:
         for x in (-0.55, 0.45):
             box((0.05, 0.015, 2.0), (x, 2.245, 0.05), emit_cool(), name="led_strip")
@@ -107,8 +215,12 @@ def room(dine):
         for i in range(6): box((0.38, 0.006, 0.012), (-0.1, 2.213, 0.38 + i * 0.065), mat("vent_slot", "#9aa0a3", rough=0.5), name="vent_slot")
     _canopy()
     # a band of colour round the walls, just above the counters
-    band = mat("band", TOMATO if not dine else BASIL, rough=0.45)
-    for (sx, sz, cx, cz) in [(3.24, 0.012, 0, 1.274), (0.012, 2.4, 1.614, 0.08), (0.012, 1.48, -1.614, -0.4), (0.012, 0.15, -1.614, 1.22)]:
+    band = mat("band", TOMATO, rough=0.45) if not dine else pbr("band_tiles", "subway", uvs=0.6, tint="#3f8a5c")    # a row of green tiles
+    runs = [(3.24, 0.012, 0, 1.274), (0.012, 1.48, -1.614, -0.4), (0.012, 0.15, -1.614, 1.22)]
+    # (along the right wall it stops either side of the oven's half-dome, or its patch: wall.patch)
+    hz0, hz1 = min(p[0] for p in oven_hole()), max(p[0] for p in oven_hole())
+    runs += [(0.012, hz0 + 1.12, 1.614, (hz0 - 1.12) / 2), (0.012, 1.28 - hz1, 1.614, (hz1 + 1.28) / 2)]
+    for (sx, sz, cx, cz) in runs:
         box((sx, 0.07, sz), (cx, 1.06, cz), band, bevel=0, name="band")
     # on the back wall: the fuse box, a paper towel dispenser, a fire extinguisher (the clock is its own model,
     # fp.timeclock, above the pass: you tap it to clock in and out)
@@ -116,6 +228,15 @@ def room(dine):
     box((0.26, 0.3, 0.12), (-0.16, 1.45, 1.22), white(), bevel=0.02, name="towels")
     box((0.18, 0.02, 0.01), (-0.16, 1.32, 1.16), mat("towel_paper", "#fbfbf8", rough=0.9), name="towel_end")
     _extinguisher((-1.5, 0.55, 1.2))
+    if dine:
+        floor_tile = floor_m
+        _cove(floor_tile, "back", -1.62, 1.62)
+        _cove(floor_tile, "right", -1.1, 1.28)
+        _cove(floor_tile, "left", -1.1, 0.35)
+        _cove(floor_tile, "left", 1.15, 1.28)
+        _cove(floor_tile, "front", -1.62, 1.62)
+        _socket((-0.16, 1.15, 1.28), "-z")              # under the towels, between the fridge and the shelves
+        _socket((-1.62, 1.12, -1.0), "+x")              # the mixer's, on the prep counter's wall
 
 
 # ---------------------------------------------------------------- the street outside the van and kiosk

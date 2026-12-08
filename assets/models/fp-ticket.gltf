@@ -20,16 +20,16 @@
 	],
 	"materials":[
 		{
-			"name":"flat",
+			"name":"flat_r09_m0",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"roughnessFactor":0.8999999761581421
 			}
 		},
 		{
-			"name":"flat_metal",
+			"name":"flat_r04_m0",
 			"pbrMetallicRoughness":{
-				"metallicFactor":0.2800000011920929,
+				"metallicFactor":0,
 				"roughnessFactor":0.4000000059604645
 			}
 		}
@@ -106,14 +106,14 @@
 		{
 			"bufferView":5,
 			"componentType":5123,
-			"count":107,
+			"count":104,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":6,
 			"componentType":5126,
-			"count":107,
+			"count":104,
 			"max":[
 				0.02500000037252903,
 				0.15000000596046448,
@@ -129,13 +129,13 @@
 		{
 			"bufferView":7,
 			"componentType":5126,
-			"count":107,
+			"count":104,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":107,
+			"count":104,
 			"type":"VEC2"
 		},
 		{
@@ -178,38 +178,38 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":856,
+			"byteLength":832,
 			"byteOffset":9072,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1284,
-			"byteOffset":9928,
+			"byteLength":1248,
+			"byteOffset":9904,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1284,
-			"byteOffset":11212,
+			"byteLength":1248,
+			"byteOffset":11152,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":856,
-			"byteOffset":12496,
+			"byteLength":832,
+			"byteOffset":12400,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":648,
-			"byteOffset":13352,
+			"byteOffset":13232,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":14000,
+			"byteLength":13880,
 			"uri":"fp-ticket.bin"
 		}
 	]

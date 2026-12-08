@@ -1,6 +1,7 @@
 """The fixtures you work at: the pizza counter and its rail, the side counter with the cutting board, the pass, the
 bin, the sheeter, the ovens, the prep station and the logs for a wood oven. Room coordinates unless a docstring
 says the model is a prop (then it is built round its own origin, base at y = 0)."""
+import lib
 from lib import *
 from common import *
 
@@ -17,51 +18,108 @@ def _door_front(cx, cy, w, h, zf, handle_y):
     box((w * 0.62, 0.036, 0.04), (cx, handle_y, zf + 0.03), red(), bevel=0.014, name="handle")
 
 
+def _legs(xs, zs, top=0.12):
+    """adjustable stainless legs with black plastic feet, as a counter stands on (150 mm class)"""
+    for x in xs:
+        for z in zs:
+            cyl(0.019, top - 0.02, (x, 0.02 + (top - 0.02) / 2, z), steel(), seg=12, name="leg")
+            cyl(0.025, 0.02, (x, 0.01, z), black(), seg=12, name="foot")
+
+
+def _fridge_door(x0, x1, y0, y1, zf, handle_x, facing="+z"):
+    """a counter's refrigerated door on a front facing +Z (or +X: then x0/x1 are z, zf is the x of the front): a
+    stainless panel standing proud of the cabinet on its grey magnetic gasket, a vertical bar handle by its free edge"""
+    gasket = mat("gasket", "#3a3d3f", rough=0.8)
+    w, h, c = x1 - x0, y1 - y0, (x0 + x1) / 2
+    if facing == "+z":
+        box((w + 0.006, h + 0.006, 0.006), (c, (y0 + y1) / 2, zf + 0.003), gasket, bevel=0, name="gasket")
+        box((w, h, 0.025), (c, (y0 + y1) / 2, zf + 0.018), steel(), bevel=0.003, name="door")
+        bar_handle((handle_x, y1 - 0.38, zf + 0.03), (handle_x, y1 - 0.08, zf + 0.03), (0, 0, 1), off=0.032)
+    else:
+        box((0.006, h + 0.006, w + 0.006), (zf + 0.003, (y0 + y1) / 2, c), gasket, bevel=0, name="gasket")
+        box((0.025, h, w), (zf + 0.018, (y0 + y1) / 2, c), steel(), bevel=0.003, name="door")
+        bar_handle((zf + 0.03, y1 - 0.38, handle_x), (zf + 0.03, y1 - 0.08, handle_x), (1, 0, 0), off=0.032)
+
+
+def _controller(pos, facing="+z", reading="3.0"):
+    """a refrigeration controller: a black bezel, a red LED reading, three small buttons"""
+    x, y, z = pos
+    rot = (0, 0, 0) if facing == "+z" else (0, 90, 0)
+    led = mat("led_red", "#ff4a2a", emit="#ff3a1a", emit_k=2.5)
+    if facing == "+z":
+        box((0.11, 0.045, 0.01), (x, y, z + 0.005), black(), bevel=0.002, name="controller")
+        text(reading, (x - 0.018, y + 0.003, z + 0.0105), led, size=0.022, depth=0.001, name="controller_led")
+        for i in range(3):
+            cyl(0.005, 0.004, (x + 0.02 + i * 0.014, y - 0.003, z + 0.011), mat("btn_grey", "#8d9294", rough=0.5), axis="z", seg=10, name="controller_btn")
+    else:
+        box((0.01, 0.045, 0.11), (x + 0.005, y, z), black(), bevel=0.002, name="controller")
+        text(reading, (x + 0.0105, y + 0.003, z + 0.018), led, size=0.022, depth=0.001, rot=rot, name="controller_led")
+        for i in range(3):
+            cyl(0.005, 0.004, (x + 0.011, y - 0.003, z - 0.02 - i * 0.014), mat("btn_grey", "#8d9294", rough=0.5), axis="x", seg=10, name="controller_btn")
+
+
+def _louvres(x0, x1, y0, y1, zf, n, facing="+z"):
+    """a louvred grille in front of a compressor"""
+    slot = mat("louvre_slot", "#151718", rough=0.7)
+    for i in range(n):
+        y = y0 + (y1 - y0) * (i + 0.5) / n
+        if facing == "+z":
+            box((x1 - x0, 0.007, 0.004), ((x0 + x1) / 2, y, zf + 0.001), slot, bevel=0, name="louvre")
+        else:
+            box((0.004, 0.007, x1 - x0), (zf + 0.001, y, (x0 + x1) / 2), slot, bevel=0, name="louvre")
+
+
 @model("counter")
 def counter():
+    """the refrigerated pizza counter (Gelida, after the common 1600 x 800 two-door type): a stainless cabinet on legs,
+    the compressor bay on the left behind a louvred grille with the controller, two doors with bar handles, the marble
+    worktop, the chilled rail of gastronorm pans behind a glass guard; the ticket rail on the wall above"""
     s = steel()
-    # the refrigerated base: body, feet, kick plate, two doors
-    box((1.6, 0.82, 0.7), (0, 0.47, -0.75), s, bevel=0.01, name="body")
-    _feet((-0.74, 0.74), (-1.04, -0.46))
-    box((1.56, 0.06, 0.02), (0, 0.09, -0.395), steel_dark(), name="kick")
-    for x in (-0.4, 0.4):
-        _door_front(x, 0.5, 0.76, 0.66, -0.392, 0.79)
-    box((0.16, 0.05, 0.01), (0.62, 0.18, -0.383), black(), bevel=0.004, name="display")
-    box((0.08, 0.025, 0.004), (0.6, 0.18, -0.377), mat("led_red", "#ff4a2a", emit="#ff3a1a", emit_k=2.5), name="display_led")
-    # the marble top, deep enough for the bench and the sheeter
-    box((1.62, 0.04, 0.8), (0, 0.9, -0.72), marble(), bevel=0.006, name="marble")
-    # the chilled rail of gastro pans along the back
-    box((1.62, 0.08, 0.02), (0, 0.96, -0.88), s, bevel=0.004, name="rail_front")
-    box((1.62, 0.08, 0.02), (0, 0.96, -1.12), s, bevel=0.004, name="rail_back")
-    for x in (-0.8, 0.8):
-        box((0.02, 0.08, 0.26), (x, 0.96, -1.0), s, bevel=0.004, name="rail_end")
-    box((1.6, 0.01, 0.24), (0, 0.926, -1.0), mat("rail_cold", "#7f8c93", rough=0.3, metal=0.6), name="rail_well")
-    # the sneeze guard over the rail
-    box((1.56, 0.006, 0.22), (0, 1.13, -1.0), glass(), rot=(25, 0, 0), name="guard")
+    zf = -0.4                                    # the cabinet's front
+    box((1.6, 0.76, 0.7), (0, 0.5, -0.75), s, bevel=0.005, name="body")            # y 0.12..0.88
+    _legs((-0.76, 0.76), (-1.06, -0.44))
+    # the compressor bay (x -0.8..-0.52)
+    _louvres(-0.77, -0.55, 0.2, 0.6, zf, 16)
+    _controller((-0.66, 0.79, zf))
+    badge("GELIDA", (-0.66, 0.705, zf + 0.001), (0, 0, 0), 0.13, 0.03, plate_col="#eef0f1", text_col="#1f4f9a", metal_text=False)
+    # two doors
+    _fridge_door(-0.515, 0.13, 0.17, 0.83, zf, 0.095)
+    _fridge_door(0.14, 0.785, 0.17, 0.83, zf, 0.175)
+    # the marble worktop (top at 0.92, as the bench is), deep enough for the bench and the sheeter
+    box((1.62, 0.04, 0.8), (0, 0.9, -0.72), marble(), bevel=0.003, name="marble")
+    # the chilled topping rail along the back: a stainless trough the pans sit in
+    for (sx, sz, cx, cz) in ((1.62, 0.02, 0, -0.88), (1.62, 0.02, 0, -1.12), (0.02, 0.26, -0.8, -1.0), (0.02, 0.26, 0.8, -1.0)):
+        box((sx, 0.08, sz), (cx, 0.96, cz), s, bevel=0.003, name="rail_wall")
+    box((1.6, 0.01, 0.24), (0, 0.926, -1.0), steel_dark(), bevel=0, name="rail_well")
+    # the sneeze guard: 6 mm glass on chrome posts
+    box((1.56, 0.006, 0.22), (0, 1.13, -1.0), glass(), rot=(25, 0, 0), bevel=0, name="guard")
     for x in (-0.79, 0.0, 0.79):
         tube([(x, 0.99, -1.1), (x, 1.17, -1.06), (x, 1.13, -0.92)], 0.008, chrome(), name="guard_post")
     tube([(-0.8, 1.13 + 0.047, -1.1), (0.8, 1.13 + 0.047, -1.1)], 0.007, chrome(), name="guard_bar")
     # the ticket rail on the wall above the hatch
-    alu = mat("alu", "#c4c9cc", rough=0.3, metal=0.7)
-    box((1.72, 0.032, 0.036), (0, 1.96, -1.077), alu, bevel=0.006, name="ticket_rail")
+    alu = mat("alu", "#c4c9cc", rough=0.3, metal=1.0)
+    box((1.72, 0.032, 0.036), (0, 1.96, -1.077), alu, bevel=0.003, name="ticket_rail")
     box((1.72, 0.006, 0.004), (0, 1.951, -1.058), black(), name="ticket_slot")
     for x in (-0.87, 0.87):
-        box((0.03, 0.06, 0.06), (x, 1.96, -1.09), alu, bevel=0.005, name="ticket_bracket")
+        box((0.03, 0.06, 0.06), (x, 1.96, -1.09), alu, bevel=0.003, name="ticket_bracket")
 
 
 @model("counter.side")
 def side():
+    """the side counter where you cut and box: a refrigerated two-drawer base (Gelida) with a stainless top, the
+    wooden cutting board, the ladle rail on the wall and a peel hanging on the right wall"""
     s = steel()
-    box((0.82, 0.82, 0.84), (1.22, 0.47, -0.70), s, bevel=0.01, name="body")
-    _feet((0.86, 1.58), (-1.06, -0.34))
-    box((0.84, 0.04, 0.86), (1.22, 0.9, -0.70), s, bevel=0.006, name="top")
-    # two dough drawers on the front
-    for k, y in enumerate((0.69, 0.33)):
-        box((0.76, 0.32, 0.02), (1.22, y, -0.272), s, bevel=0.006, name="drawer")
-        box((0.46, 0.036, 0.04), (1.22, y + 0.12, -0.245), red(), bevel=0.014, name="drawer_handle")
-    box((0.78, 0.06, 0.02), (1.22, 0.09, -0.275), steel_dark(), name="kick")
-    # the wooden cutting board (the board you slice on sits on it in service)
-    box((0.56, 0.02, 0.5), (1.16, 0.93, -0.72), oak(), bevel=0.004, name="board")
+    zf = -0.28
+    box((0.82, 0.76, 0.84), (1.22, 0.5, -0.70), s, bevel=0.005, name="body")
+    _legs((0.85, 1.59), (-1.08, -0.32))
+    box((0.84, 0.04, 0.86), (1.22, 0.9, -0.70), s, bevel=0.003, name="top")
+    gasket = mat("gasket", "#3a3d3f", rough=0.8)
+    for y0, y1 in ((0.52, 0.85), (0.17, 0.5)):
+        box((0.78, y1 - y0 + 0.006, 0.006), (1.22, (y0 + y1) / 2, zf + 0.003), gasket, bevel=0, name="gasket")
+        box((0.772, y1 - y0, 0.025), (1.22, (y0 + y1) / 2, zf + 0.018), s, bevel=0.003, name="drawer")
+        bar_handle((1.02, y1 - 0.05, zf + 0.03), (1.42, y1 - 0.05, zf + 0.03), (0, 0, 1), off=0.032)
+    # the cutting board (the board you slice on sits on it in service)
+    box((0.56, 0.03, 0.5), (1.16, 0.935, -0.72), oak(), bevel=0.003, name="board")
     # the ladle rail on the wall, with a hook for each ladle (they hang at x 0.9 + i * 0.11)
     tube([(0.84, 1.3, -1.075), (1.64, 1.3, -1.075)], 0.008, chrome(), name="ladle_rail")
     for x in (0.86, 1.6):
@@ -69,26 +127,30 @@ def side():
     for i in range(6):                       # six ladle sizes (data/equipment.json)
         x = 0.9 + i * 0.11
         tube([(x, 1.3, -1.075), (x, 1.32, -1.06), (x, 1.31, -1.045), (x, 1.295, -1.05)], 0.003, chrome(), caps=False, name="hook")
-    # a peel hanging on the right wall
-    alu = mat("peel_alu", "#d5d9db", rough=0.25, metal=0.8)
-    slab([(-0.15, 0.0), (0.15, 0.0), (0.16, 0.2), (0.12, 0.29), (0.0, 0.32), (-0.12, 0.29), (-0.16, 0.2)], 0.004, (1.611, 1.34, -0.52), alu, rot=(0, -90, 180), name="peel_blade")
-    tube([(1.613, 1.34, -0.52), (1.613, 2.0, -0.52)], 0.014, oak(), name="peel_handle")
+    # a spare peel (Palata, 330 mm perforated anodised aluminium) hanging on the right wall
+    alu = mat("peel_alu", "#c9cdd0", rough=0.3, metal=1.0)
+    slab([(-0.165, 0.0), (0.165, 0.0), (0.165, 0.25), (0.12, 0.33), (-0.12, 0.33), (-0.165, 0.25)], 0.003, (1.611, 1.34, -0.52), alu, rot=(0, -90, 180), name="peel_blade")
+    tube([(1.613, 1.34, -0.52), (1.613, 2.0, -0.52)], 0.014, mat("peel_handle", "#2a2c2e", rough=0.4, metal=1.0), name="peel_handle")
 
 
 @model("pass")
 def pass_shelf():
-    """prop: the heated pass shelf with its heat lamp (origin on the counter top)"""
+    """prop: the heated pass (Caldoluce): a heated stainless plate on short legs under an infrared strip warmer on a
+    chrome gantry (origin on the counter top)"""
     s = steel()
-    for x in (-0.12, 0.12):
-        for z in (-0.08, 0.08):
-            cyl(0.01, 0.04, (x, 0.02, z), steel_dark(), seg=8, name="leg")
-    box((0.28, 0.025, 0.2), (0, 0.052, 0), s, bevel=0.005, name="plate")
-    box((0.25, 0.004, 0.17), (0, 0.066, 0), mat("hot_plate", "#c9784a", rough=0.4, emit="#ff7a3a", emit_k=0.6), name="hot")
     for x in (-0.13, 0.13):
-        tube([(x, 0.06, -0.095), (x, 0.43, -0.095), (x, 0.45, -0.06)], 0.009, chrome(), name="gantry")
-    box((0.32, 0.045, 0.1), (0, 0.46, -0.02), s, bevel=0.01, name="lamp_housing")
-    for x in (-0.07, 0.07):
-        sphere(0.025, (x, 0.43, -0.02), mat("heat_bulb", "#ff5a2a", rough=0.3, emit="#ff4a1a", emit_k=3.0), seg=12, rings=8, name="bulb")
+        for z in (-0.085, 0.085):
+            cyl(0.008, 0.04, (x, 0.02, z), chrome(), seg=8, name="leg")
+    box((0.3, 0.025, 0.2), (0, 0.052, 0), s, bevel=0.003, name="plate")
+    box((0.27, 0.003, 0.17), (0, 0.0655, 0), mat("hot_plate", "#9fa6aa", rough=0.35, metal=1.0), bevel=0, name="hot")
+    box((0.006, 0.02, 0.05), (0.151, 0.05, 0.05), black(), bevel=0.002, name="plate_switch")
+    for x in (-0.14, 0.14):
+        tube([(x, 0.064, -0.092), (x, 0.43, -0.092), (x, 0.455, -0.06)], 0.008, chrome(), name="gantry")
+    # the strip warmer: an aluminium housing, a reflector and the glowing element under it
+    box((0.32, 0.05, 0.1), (0, 0.47, -0.03), mat("warmer_alu", "#bfc4c7", rough=0.3, metal=1.0), bevel=0.004, name="lamp_housing")
+    box((0.3, 0.004, 0.08), (0, 0.443, -0.03), mat("reflector", "#e6e9ea", rough=0.1, metal=1.0), bevel=0, name="reflector")
+    tube([(-0.13, 0.452, -0.03), (0.13, 0.452, -0.03)], 0.006, mat("ir_element", "#ff4a1a", rough=0.4, emit="#ff3a10", emit_k=2.5), seg=8, name="element")
+    badge("CALDOLUCE", (0, 0.475, 0.0205), (0, 0, 0), 0.12, 0.02, plate_col="#bfc4c7", text_col="#1c1e20", metal_text=False)
 
 
 @model("bin")
@@ -102,17 +164,38 @@ def scrap_bin():
 
 @model("sheeter")
 def sheeter():
-    """prop: a tabletop dough sheeter"""
+    """prop: a compact two-stage dough sheeter (Stendi, 420 x 300 x 500): two side plates carrying the top rollers (the
+    dough goes in down the chute at the back) and the bottom rollers turned across them, the thickness levers on the
+    right, the switch on the left, the guards, and the tray the rolled base comes out onto at the front"""
     s = steel()
-    box((0.28, 0.12, 0.24), (0, 0.06, 0), s, bevel=0.01, name="base")
-    for x in (-0.135, 0.135):
-        box((0.02, 0.2, 0.2), (x, 0.2, 0), s, bevel=0.006, name="side")
-    cyl(0.03, 0.25, (0, 0.2, -0.015), chrome(), axis="x", seg=16, name="roller_a")
-    cyl(0.03, 0.25, (0, 0.2, 0.048), chrome(), axis="x", seg=16, name="roller_b")
-    box((0.24, 0.004, 0.16), (0, 0.27, -0.1), s, rot=(-35, 0, 0), name="tray_in")
-    box((0.24, 0.004, 0.18), (0, 0.14, 0.17), s, rot=(15, 0, 0), name="tray_out")
-    cyl(0.035, 0.035, (0.165, 0.2, 0.0), red(), axis="x", seg=16, bevel=0.01, name="knob")
-    box((0.18, 0.006, 0.12), (0, 0.15, 0.17), mat("dough", "#efdcb6", rough=0.8), rot=(15, 0, 0), name="dough_sheet")
+    rollers = mat("roller", "#d9dde0", rough=0.25, metal=1.0)
+    nylon = mat("roller_nylon", "#ecebe4", rough=0.4)
+    box((0.42, 0.03, 0.3), (0, 0.015, 0), s, bevel=0.004, name="base")
+    for x in (-0.2, 0.2):
+        slab([(-0.15, 0.03), (0.15, 0.03), (0.15, 0.3), (0.06, 0.5), (-0.15, 0.5)], 0.02, (x - 0.01, 0, 0), s, rot=(0, 90, 0), bevel=0.003, name="side")
+    # the top rollers (across x), fed from the chute at the back
+    for dz in (-0.027, 0.027):
+        cyl(0.025, 0.38, (0, 0.42, -0.05 + dz), nylon, axis="x", seg=18, name="roller_top")
+    box((0.38, 0.004, 0.18), (0, 0.47, -0.13), s, rot=(-35, 0, 0), bevel=0, name="chute")
+    # the bottom rollers: the base comes down the front slide and through them
+    for dy in (-0.027, 0.027):
+        cyl(0.025, 0.38, (0, 0.17 + dy, 0.02), rollers, axis="x", seg=18, name="roller_bottom")
+    box((0.38, 0.004, 0.16), (0, 0.3, 0.07), s, rot=(40, 0, 0), bevel=0, name="slide")
+    box((0.38, 0.004, 0.2), (0, 0.08, 0.13), s, rot=(18, 0, 0), bevel=0, name="tray_out")
+    box((0.3, 0.004, 0.13), (0, 0.083, 0.13), mat("dough", "#efdcb6", rough=0.8), rot=(18, 0, 0), bevel=0.002, name="dough_sheet")
+    # the wire guards over both pairs of rollers
+    for (y, z) in ((0.455, -0.05), (0.2, 0.065)):
+        for k in range(5):
+            tube([(-0.18 + k * 0.09, y, z - 0.04), (-0.18 + k * 0.09, y + 0.02, z), (-0.18 + k * 0.09, y, z + 0.04)], 0.0025, chrome(), seg=6, name="guard")
+    # the thickness levers on the right, the switch box on the left
+    for (y, z) in ((0.42, -0.05), (0.17, 0.02)):
+        cyl(0.015, 0.012, (0.216, y, z), steel_dark(), axis="x", seg=12, name="lever_hub")
+        tube([(0.222, y, z), (0.226, y + 0.07, z + 0.05)], 0.005, chrome(), seg=8, name="lever")
+        sphere(0.013, (0.226, y + 0.075, z + 0.055), black(), seg=10, rings=6, name="lever_knob")
+    box((0.04, 0.08, 0.07), (-0.232, 0.12, 0.05), mat("switch_box", "#2c2f31", rough=0.5), bevel=0.004, name="switch_box")
+    for k, c in enumerate(("#2fb35a", "#c8352b")):
+        cyl(0.01, 0.008, (-0.254, 0.1 + k * 0.035, 0.05), mat("btn_" + c, c, rough=0.35), axis="x", seg=10, name="button")
+    badge("STENDI", (0.211, 0.32, 0.0), (0, 90, 0), 0.1, 0.022, plate_col="#1c1e20", text_col="#d9dcdd")
 
 
 # ---------------------------------------------------------------- the ovens (all against the right wall, mouth facing the player)
@@ -153,23 +236,44 @@ def _chamber(x0, x1, z0, z1, y1, soot, deck_m, bevel):
     box((x1 - x0, 0.02, z1 - z0), ((x0 + x1) / 2, YD - 0.01, (z0 + z1) / 2), deck_m, bevel=0, name="deck")
 
 
-# the vault of a dome oven: its floor is an ellipse round (VX, VZ) with radii VRX (front to back) and VRZ (across),
-# reaching the mouth at x 1.05; the crown is VH above the deck. The game keeps pizzas inside the same ellipse
-# (Oven.on_floor), and the fire burns against the left wall at FIRE (the deck map's fire_pos).
-VX, VZ, VRX, VRZ, VH = 1.335, 0.2, 0.285, 0.465, 0.71
-FIRE = (1.33, -0.135)
+# ---------------------------------------------------------------- the dome ovens: real size, built into the right wall
+# A real Neapolitan oven (Ardente Forni, see REFERENCE.md): a round floor 1.2 m across inside (it bakes 5 pizzas), the
+# crown 0.42 m over the deck, a mouth 0.52 wide and 0.27 high, the deck 1.05 m from the floor. That is too big for the
+# room, so it is built into the right wall, as many pizzerias build theirs: the chamber is behind the wall (x 1.62), and
+# in the kitchen you see its front, a mosaic half-dome against the wall round a flat entrance arch, on a brick base with
+# the log store, the stone landing in front of the mouth and the flue rising into the hood. The kitchen has an arched
+# opening in its wall behind the half-dome (rooms.OVEN_HOLE), so the chamber shows through the mouth.
+# The game lays its deck map (400 x 320 units; the floor an ellipse round Oven.FLOOR_C with radii Oven.FLOOR_R) on the
+# round floor, stretched: D_SZ metres a unit across (z) and D_SX into the oven (x). FPWorld's DOME_* follow these.
+D_FW = 0.40                                  # the entrance arch's half-width
+D_FD = 0.08                                  # its depth, back to where the vault begins at the mouth's sides
+
+
+def _mouth_top(u):
+    """the height of the mouth's top over the deck, u across from its middle: upright jambs, then a shallow arch (a
+    segment of a circle), the shape of a Neapolitan oven's mouth"""
+    a, rise = DMW / 2, DMH - DMJ
+    R = (a * a + rise * rise) / (2 * rise)
+    return DMH - R + math.sqrt(max(R * R - u * u, 0.0))
+
+
+def _mouth_arch(n=12):
+    """the mouth's arch from its right springing to its left, as (z offset, height over the deck)"""
+    a = DMW / 2
+    return [(a - 2 * a * i / n, _mouth_top(a - 2 * a * i / n)) for i in range(n + 1)]
 
 
 def _vault(lining, deck_m):
     """the inside of a dome oven: an inside-out low dome (seen from within, invisible from outside) standing on a
-    short upright wall, over an elliptical stone deck that runs forward to the mouth under the entrance tunnel"""
+    short upright wall, over the round stone deck, which runs forward to the mouth under the entrance"""
     n = 12
-    prof = [(0.0, 0.0), (1.0, 0.0), (1.0, 0.07)]
-    prof += [(math.cos(math.pi / 2 * i / n), 0.07 + 0.93 * math.sin(math.pi / 2 * i / n)) for i in range(1, n + 1)]
-    lathe(prof, (VX, YD - 0.01, VZ), lining, seg=40, scale=(VRX, VH, VRZ), flip=True, name="chamber")
-    lathe([(0.0, -0.01), (1.0, -0.01), (1.0, 0.01), (0.0, 0.01)], (VX, YD - 0.01, VZ), deck_m, seg=40, scale=(VRX, 1.0, VRZ), name="deck")
-    # the tunnel's floor, a hair below the deck so the two never fight where they overlap
-    box((VX - 1.03, 0.02, MZ1 - MZ0), ((1.03 + VX) / 2, YD - 0.0105, (MZ0 + MZ1) / 2), deck_m, bevel=0, name="deck_mouth")
+    prof = [(0.0, 0.0), (1.0, 0.0), (1.0, 0.1)]
+    prof += [(math.cos(math.pi / 2 * i / n), 0.1 + 0.9 * math.sin(math.pi / 2 * i / n)) for i in range(1, n + 1)]
+    lathe(prof, (DVX, DYD - 0.01, DVZ), lining, seg=48, scale=(DR, DVH + 0.01, DR), flip=True, name="chamber")
+    lathe([(0.0, -0.01), (1.0, -0.01), (1.0, 0.01), (0.0, 0.01)], (DVX, DYD - 0.01, DVZ), deck_m, seg=48, scale=(DR, 1.0, DR), name="deck")
+    # the entrance's floor, a hair below the deck so the two never fight where they overlap
+    x1 = DVX - math.sqrt(DR * DR - (DMW / 2) ** 2) + 0.03
+    box((x1 - DXM, 0.02, DMW), ((DXM + x1) / 2, DYD - 0.0105, DVZ), deck_m, bevel=0, name="deck_mouth")
 
 
 def _soot(kind):
@@ -177,13 +281,13 @@ def _soot(kind):
     toward the mouth, where the smoke leaves, and low down away from the fire"""
     ob = bpy.data.objects.get("chamber")
     if kind != "wood" or ob is None: return
-    fx, fz = FIRE
+    fx, fz = DFIRE
 
     def col(p):
-        h = max(0.0, min(1.0, (p.y - YD) / VH))
-        d = math.sqrt((p.x - fx) ** 2 + (p.y - (YD + 0.08)) ** 2 + (p.z - fz) ** 2)
-        clean = max(0.0, 1.2 - d / 0.4) + 0.45 * h * h
-        front = max(0.0, min(1.0, (VX - p.x) / VRX)) * h
+        h = max(0.0, min(1.0, (p.y - DYD) / DVH))
+        d = math.sqrt((p.x - fx) ** 2 + (p.y - (DYD + 0.08)) ** 2 + (p.z - fz) ** 2)
+        clean = max(0.0, 1.2 - d / 0.5) + 0.45 * h * h
+        front = max(0.0, min(1.0, (DVX - p.x) / DR)) * h
         c = max(0.0, min(1.0, clean - 0.55 * front)) ** 1.2
         soot, white = (0.13, 0.1, 0.085), (1.0, 0.95, 0.88)
         return tuple(soot[i] + (white[i] - soot[i]) * c for i in range(3))
@@ -314,107 +418,185 @@ def deck_oven(kind):
         tube([(1.5, 0.2, 0.7), (1.5, 0.6, 0.7)], 0.02, mat("gas_pipe", "#d4a72c", rough=0.4, metal=0.3), name="gas_pipe")
 
 
-def _arch_facade(m, x_front, depth, z0, z1, y_spring, y_base):
-    """an arch-topped front wall round the mouth: a semicircle over the springline, the pillars either side of the
-    mouth, and the wall under it"""
-    zc, R = (z0 + z1) / 2, (z1 - z0) / 2
-    pts = [(R * math.cos(math.pi * i / 24), R * math.sin(math.pi * i / 24)) for i in range(25)]
-    slab(pts, depth, (x_front + depth, y_spring, zc), m, rot=(0, -90, 0), name="facade_arch")
-    box((depth, MY0 - y_base, z1 - z0), (x_front + depth / 2, (y_base + MY0) / 2, zc), m, bevel=0, name="facade_low")
-    box((depth, y_spring - MY0, MZ0 - z0), (x_front + depth / 2, (MY0 + y_spring) / 2, (z0 + MZ0) / 2), m, bevel=0, name="pillar")
-    box((depth, y_spring - MY0, z1 - MZ1), (x_front + depth / 2, (MY0 + y_spring) / 2, (MZ1 + z1) / 2), m, bevel=0, name="pillar")
+def _half_dome(m, rx, ry, rz, y0, name="dome"):
+    """the part of the dome you see in the kitchen: a quarter of an ellipsoid standing against the wall (x < WALL_X)
+    on its springline y0, round the oven's middle, with its flat underside closed"""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=56, v_segments=28, radius=1.0)
+    c = Vector((WALL_X + 0.01, y0, DVZ))
+    bm.transform(Matrix.Translation(c) @ Matrix.Diagonal(Vector((rx + 0.01, ry, rz, 1.0))))
+    for no in ((1, 0, 0), (0, -1, 0)):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=c, plane_no=Vector(no), clear_outer=True)
+    # the entrance passes through it: open the mouth's shape (and a little more, its ragged edge hidden behind the
+    # entrance arch's face) so you see into the vault
+    a, mg = DMW / 2, 0.04
+    cut = []
+    for f in bm.faces:
+        p = f.calc_center_median()
+        u, h = abs(p.z - DVZ), p.y - DYD
+        if u < a + mg and -0.01 < h < _mouth_top(min(u, a)) + mg: cut.append(f)
+    bmesh.ops.delete(bm, geom=cut, context="FACES")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = lib._finish_bm(bm, name, m, (0, 0, 0), (0, 0, 0), True, None)
+    # the underside, where it overhangs the base: a half-ellipse plate
+    pts = [(math.cos(math.pi / 2 + math.pi * i / 24) * rx, math.sin(math.pi / 2 + math.pi * i / 24) * rz) for i in range(25)]
+    slab([(x, -z) for (x, z) in pts], 0.012, (WALL_X, y0, DVZ), m, rot=(90, 0, 0), name=name + "_under")
+    return ob
 
 
-def _voussoirs(stone_m, key_m, x, y_spring, zc, r_in, r_out, n=13):
-    """the stones of the arch, wedge-shaped round the opening, with a keystone"""
+def _entrance_arch(face_m, stone_m, iron_m, key_m):
+    """the flat arch in front of the dome that the mouth is in: pillars either side of the mouth, the ring of stones
+    round it with a keystone, the iron frame on its edge, and a deeper cap over it that meets the dome"""
+    a, W = DMW / 2, D_FW
+    ring = 0.36                               # the arch's top edge over the mouth; the cap above runs up to the outer arch
+    arch = _mouth_arch()                      # (right to left)
+    inner = arch[::-1][1:-1]                  # (left to right, without the springings)
+
+    def put(poly, depth, m, name, x=DXM):
+        # a shape drawn in z-y round the oven's middle and the deck, extruded back into the oven from x
+        slab(poly, depth, (x + depth, DYD, DVZ), m, rot=(0, -90, 0), name=name)
+    for s in (-1, 1):
+        put([(s * a, -0.05), (s * W, -0.05), (s * W, DMJ), (s * a, DMJ)], D_FD, face_m, "pillar")
+    put([(-W, DMJ), (-a, DMJ)] + inner + [(a, DMJ), (W, DMJ), (W, ring), (-W, ring)], D_FD, face_m, "arch_face")
+    outer = [(W * math.cos(math.pi * i / 20), DMJ + W * math.sin(math.pi * i / 20)) for i in range(21)]
+    put([(W, ring)] + [p for p in outer if p[1] > ring + 0.005] + [(-W, ring)], 0.26, face_m, "arch_cap")
+    # the stones round the mouth, wedge-shaped, the keystone at the crown, with a little gap between them; two upright
+    # stones down each jamb
+    n = len(arch) - 1
     for i in range(n):
-        a0 = math.pi * i / n
-        a1 = math.pi * (i + 1) / n
-        gap = 0.012
-        poly = [(math.cos(a0 + gap) * r_in, math.sin(a0 + gap) * r_in), (math.cos(a0 + gap) * r_out, math.sin(a0 + gap) * r_out),
-                (math.cos(a1 - gap) * r_out, math.sin(a1 - gap) * r_out), (math.cos(a1 - gap) * r_in, math.sin(a1 - gap) * r_in)]
-        poly.reverse()
-        slab(poly, 0.035, (x, y_spring, zc), key_m if i == n // 2 else stone_m, rot=(0, -90, 0), name="voussoir")
+        (z0, y0), (z1, y1) = arch[i], arch[i + 1]
+        (nz0, ny0), (nz1, ny1) = _arch_out(z0), _arch_out(z1)
+        poly = [(z0, y0), (z0 + nz0 * 0.075, y0 + ny0 * 0.075), (z1 + nz1 * 0.075, y1 + ny1 * 0.075), (z1, y1)]
+        cz, cy = sum(p[0] for p in poly) / 4, sum(p[1] for p in poly) / 4
+        poly = [(cz + (pz - cz) * 0.93, cy + (py - cy) * 0.93) for (pz, py) in poly]
+        put(poly, 0.014, key_m if i == n // 2 else stone_m, "voussoir", x=DXM - 0.012)
+    for s in (-1, 1):
+        for k in range(2):
+            y0, y1 = k * DMJ / 2 + 0.003, (k + 1) * DMJ / 2 - 0.003
+            put([(s * (a + 0.003), y0), (s * (a + 0.075), y0), (s * (a + 0.075), y1), (s * (a + 0.003), y1)], 0.014, stone_m, "jamb_stone", x=DXM - 0.012)
+    # the iron frame on the mouth's edge
+    pts = [(-a, 0.0), (-a, DMJ)] + inner + [(a, DMJ), (a, 0.0)]
+    tube([(DXM - 0.006, DYD + y, DVZ + z) for (z, y) in pts], 0.006, iron_m, seg=8, name="mouth_frame")
+
+
+def _tunnel_lining(m):
+    """the entrance's inside, through the arch's depth: its sides and the soffit of its arch lined with firebrick, as
+    the vault is (just inside the arch's own faces)"""
+    a, d = DMW / 2 - 0.003, D_FD + 0.02
+    x = DXM + 0.004 + d / 2
+    for s in (-1, 1):
+        box((d, DMJ, 0.006), (x, DYD + DMJ / 2, DVZ + s * a), m, bevel=0, name="tunnel_side")
+    arch = _mouth_arch(16)
+    for i in range(len(arch) - 1):
+        (z0, y0), (z1, y1) = arch[i], arch[i + 1]
+        ln = math.hypot(z1 - z0, y1 - y0)
+        ang = math.degrees(math.atan2(y1 - y0, z1 - z0))
+        box((d, 0.006, ln + 0.004), (x, DYD + (y0 + y1) / 2 - 0.003, DVZ + (z0 + z1) / 2), m, rot=(-ang, 0, 0), bevel=0, name="tunnel_soffit")
+
+
+def _arch_out(z):
+    """the outward direction from the mouth's arch at z (its normal, in z-y)"""
+    a = DMW / 2
+    R = (a * a + (DMH - DMJ) ** 2) / (2 * (DMH - DMJ))
+    cy = DMH - R
+    y = _mouth_top(z)
+    v = Vector((z, y - cy))
+    v.normalize()
+    return v.x, v.y
+
+
+def _base(base_m, stone_m, wood):
+    """the oven's base: brick (or steel cladding) from the floor to the hearth, with the log store, an opening under
+    the landing; the landing itself, a stone slab in front of the mouth on two corbels"""
+    x0, z0, z1, top = DXM - 0.04, DVZ - 0.48, DVZ + 0.48, DYD - 0.02
+    nz0, nz1, ny0, ny1 = DVZ - 0.28, DVZ + 0.28, 0.12, 0.62          # the log store's opening (fp.logs stands in it)
+    xc = (x0 + WALL_X) / 2
+    d = WALL_X - x0
+    box((d, ny0, z1 - z0), (xc, ny0 / 2, (z0 + z1) / 2), base_m, bevel=0, name="base")
+    box((d, top - ny1, z1 - z0), (xc, (ny1 + top) / 2, (z0 + z1) / 2), base_m, bevel=0, name="base")
+    box((d, ny1 - ny0, nz0 - z0), (xc, (ny0 + ny1) / 2, (z0 + nz0) / 2), base_m, bevel=0, name="base")
+    box((d, ny1 - ny0, z1 - nz1), (xc, (ny0 + ny1) / 2, (nz1 + z1) / 2), base_m, bevel=0, name="base")
+    # inside the log store: soot-dark brick, its floor, logs stacked at the back with their ends to you
+    dark = mat("store_in", "#3a2a22", rough=0.9)
+    box((0.02, ny1 - ny0, nz1 - nz0), (1.55, (ny0 + ny1) / 2, (nz0 + nz1) / 2), dark, bevel=0, name="store_back")
+    for z in (nz0 + 0.01, nz1 - 0.01):
+        box((1.55 - x0, ny1 - ny0, 0.02), ((x0 + 1.55) / 2, (ny0 + ny1) / 2, z), dark, bevel=0, name="store_side")
+    box((1.55 - x0, 0.02, nz1 - nz0), ((x0 + 1.55) / 2, ny1 - 0.01, (nz0 + nz1) / 2), dark, bevel=0, name="store_top")
+    box((1.55 - x0, 0.02, nz1 - nz0), ((x0 + 1.55) / 2, ny0 + 0.01, (nz0 + nz1) / 2), dark, bevel=0, name="store_floor")
+    if wood:
+        # (the game's rack of logs to take from stands in the middle, fp.logs; these fill the store either side of it)
+        bark = mat("bark", "#6b4a2b", rough=0.9)
+        end = mat("end_grain", "#d6b27a", rough=0.8)
+        import random
+        rnd = random.Random(11)
+        for zc in (nz0 + 0.085, nz1 - 0.085):
+            for row in range(6):
+                for k in (-1, 1):
+                    r = rnd.uniform(0.032, 0.038)
+                    z = zc + k * 0.037 + (0.018 if row % 2 else 0.0) * -k
+                    y = ny0 + 0.02 + r + row * 0.075
+                    if y + r > ny1 - 0.02: continue
+                    cyl(r, 0.22, (x0 + 0.125, y, z), bark, axis="x", seg=10, name="stored_log")
+                    cyl(r * 0.85, 0.004, (x0 + 0.013, y, z), end, axis="x", seg=10, name="stored_log_end")
+    # the landing: a slab in front of the mouth, just under the deck, on two corbels
+    box((DXM + 0.04 - LAND_X, 0.04, 0.94), ((LAND_X + DXM + 0.04) / 2, DYD - 0.03, DVZ), stone_m, bevel=0.004, name="landing")
+    for z in (DVZ - 0.4, DVZ + 0.4):
+        slab([(0.2, 0.0), (0.2, 0.16), (0.0, 0.16)], 0.05, (x0 - 0.2, DYD - 0.05 - 0.16, z - 0.025), stone_m, name="corbel")
 
 
 @model("oven.wood", kind="wood")
 @model("oven.rotary", kind="rotary")
 def dome_oven(kind):
-    """a Neapolitan-style dome oven: brick base with a log store, a stone hearth shelf in front of the mouth, an
-    arch-topped front covered in mosaic with a stone arch, the dome behind, a capped chimney through the hood.
-    The rotary version is the same shape in steel and blue mosaic on a steel stand."""
+    """a Neapolitan dome oven at its real size, built into the right wall (see above): in the kitchen, the brick base
+    with the log store, the stone landing, the entrance arch with the mouth framed in stones and iron, the mosaic
+    half-dome round it, the badge and thermometer, the flue up into the hood; behind the wall, the firebrick vault over
+    the round deck with the fire bed against its left side. The rotary version is clad in steel and blue mosaic, with
+    the turning hearth."""
     wood = kind == "wood"
-    XF = 1.0                                     # the front face of the facade
-    z0, z1 = -0.27, 0.67                         # the facade's width (the mouth is z -0.19..0.59)
     if wood:
-        base_m = mat("brick", "#ffffff", rough=0.85, tex="brick", uvs=0.9)
-        face_m = mat("mosaic", "#ffffff", rough=0.4, tex="mosaic", uvs=0.45)
-        dome_m = mat("mosaic_dome", "#ffffff", rough=0.4, tex="mosaic", uvs=0.5)
-        stone_m = mat("stone", "#e3dccd", rough=0.7, tex="stone", uvs=0.6)
-        key_m = mat("gold", "#d9a93a", rough=0.35, metal=0.3)
-        # the brick base, with a log store in it
-        box((0.66, 0.6, 1.12), (1.29, 0.3, 0.27), base_m, name="base")
-        box((0.012, 0.34, 0.62), (0.955, 0.27, 0.2), mat("niche", "#241b16", rough=0.9), bevel=0, name="niche")
-        box((0.03, 0.04, 0.68), (0.953, 0.46, 0.2), stone_m, name="niche_lintel")
-        bark = mat("bark", "#6b4a2b", rough=0.9)
-        end = mat("end_grain", "#d6b27a", rough=0.8)
-        for row, n in enumerate((5, 4, 3)):
-            for i in range(n):
-                z = 0.2 + (i - (n - 1) / 2) * 0.1
-                y = 0.15 + row * 0.085
-                cyl(0.04, 0.012, (0.943, y, z), end, axis="x", seg=12, name="log_end")
-                torus(0.04, 0.006, (0.943, y, z), bark, seg=12, rseg=4, rot=(0, 0, 90), name="log_bark")
+        base_m = pbr("oven_brick", "ph:red_brick", uvs=0.9)
+        dome_m = pbr("mosaic", "mosaic", uvs=0.5)
+        face_m = pbr("mosaic_face", "mosaic", uvs=0.5)
+        stone_m = marble()
+        arch_m = mat("arch_stone", "#d9cfbd", rough=0.75, tex="stone", uvs=0.5)
+        key_m = mat("brass", "#c9973a", rough=0.35, metal=1.0)
     else:
-        _metal_stand()
         base_m = steel()
-        face_m = mat("mosaic_blue", "#ffffff", rough=0.4, tex="mosaic_blue", uvs=0.45)
-        dome_m = mat("mosaic_blue_dome", "#ffffff", rough=0.4, tex="mosaic_blue", uvs=0.5)
+        dome_m = mat("mosaic_blue_dome", "#ffffff", rough=0.3, tex="mosaic_blue", uvs=0.45)
+        face_m = mat("mosaic_blue", "#ffffff", rough=0.3, tex="mosaic_blue", uvs=0.45)
         stone_m = steel_dark()
+        arch_m = steel_dark()
         key_m = red()
-        box((0.6, 0.03, 1.1), (1.31, 0.615, 0.27), steel(), name="stand_cap")
-    # the hearth: the deck's level behind the facade, and the shelf in front of the mouth
-    yb = 0.6 if wood else 0.63
-    box((0.55, YD - 0.02 - yb, 0.89), (1.335, (yb + YD - 0.02) / 2, 0.165), stone_m if not wood else base_m, bevel=0, name="hearth")
-    box((0.24, 0.05, 0.98), (XF - 0.12, MY0 - 0.025, 0.2), stone_m, name="hearth_shelf")      # the landing (x 0.78..1.02)
-    for z in (-0.18, 0.58):
-        slab([(0.2, 0.0), (0.2, 0.15), (0.0, 0.15)], 0.05, (XF - 0.2, MY0 - 0.2, z - 0.025), stone_m, name="corbel")
-    # inside: a low firebrick vault over an elliptical stone floor (its soot is painted on after the bake: _soot)
-    _vault(mat("firebrick", "#ffffff", rough=0.9, tex="firebrick", uvs=0.32) if wood else mat("oven_steel_in", "#3b3836", rough=0.7), _deck_stone())
+    iron = mat("iron", "#2e2a27", rough=0.5, metal=1.0)
+    _base(base_m, stone_m, wood)
+    # the vault (its soot painted on after the bake: _soot)
+    lining = pbr("firebrick", "firebrick", uvs=0.92) if wood else mat("oven_steel_in", "#3b3836", rough=0.7)
+    _vault(lining, _deck_stone())
     if wood:
         # the fire bed against the left wall: embers in their ash, the charred ends of logs laid along the wall (the
         # game burns its own logs on top of these; the flames are the game's too)
-        fx, fz = FIRE
-        cyl(0.13, 0.008, (fx, YD + 0.004, fz), mat("ash", "#8a8580", rough=0.95), seg=20, name="ash")
-        blobs([("ellipsoid", (fx, YD + 0.012, fz), 0.1, (1.0, 0.22, 0.9))], mat("embers", "#ff6a1a", rough=0.6, emit="#ff4a0a", emit_k=2.2), res=0.012, name="embers", tris=200)
+        fx, fz = DFIRE
+        cyl(0.15, 0.008, (fx, DYD + 0.004, fz), mat("ash", "#8a8580", rough=0.95), seg=20, name="ash")
+        blobs([("ellipsoid", (fx, DYD + 0.012, fz), 0.11, (1.0, 0.22, 0.9))], mat("embers", "#ff6a1a", rough=0.6, emit="#ff4a0a", emit_k=2.2), res=0.012, name="embers", tris=200)
         char = mat("charred", "#2a1d16", rough=0.95)
         for (ang, dy, dz) in ((6, 0.03, -0.04), (-8, 0.03, 0.03), (3, 0.075, -0.005)):
-            cyl(0.028, 0.22, (fx, YD + dy, fz + dz), char, axis="x", seg=10, rot=(0, ang, 0), name="charred_log")
+            cyl(0.03, 0.3, (fx, DYD + dy, fz + dz), char, axis="x", seg=10, rot=(0, ang, 0), name="charred_log")
     else:
         # the gas burner on the left, and the turning hearth itself
-        box((0.22, 0.025, 0.06), (1.33, YD + 0.0125, -0.135), steel_dark(), bevel=0, name="burner")
-        cyl(0.24, 0.004, (1.324, YD + 0.002, 0.296), mat("turntable", "#cdb48a", rough=0.85), seg=40, name="turntable")
-        cyl(0.03, 0.01, (1.324, YD + 0.005, 0.296), steel_dark(), seg=16, name="hub")
-    # the mosaic front, its stone arch, the iron mouth frame
-    _arch_facade(face_m, XF, 0.06, z0, z1, MY1, yb)
-    _voussoirs(stone_m, key_m, XF, MY1, 0.2, 0.4, 0.47)
-    _mouth_frame(mat("iron", "#3a332e", rough=0.5, metal=0.3), x=XF - 0.008, w=0.03)
-    # the entrance tunnel behind the mouth: side walls and a roof back to x 1.19, so the dome can open into it
-    tun = base_m if wood else steel()
-    for (za, zb) in ((z0, MZ0), (MZ1, z1)):
-        box((0.13, MY1 + 0.09 - YD, zb - za), (1.125, (YD + MY1 + 0.09) / 2, (za + zb) / 2), tun, bevel=0, name="tunnel_wall")
-    box((0.13, 0.09, z1 - z0), (1.125, MY1 + 0.045, (z0 + z1) / 2), tun, bevel=0, name="tunnel_roof")
-    # the dome: a whole shell round the vault (a little bigger than it everywhere, so nothing inside shows through its
-    # sides), with a hole only where the entrance tunnel opens into the vault (the tunnel's walls and roof hide its edge)
-    prof = [(math.cos(math.pi / 2 * i / 14), math.sin(math.pi / 2 * i / 14)) for i in range(15)] + [(0.0, 0.0)]
-    dome = lathe(prof, (VX, MY0, VZ), dome_m, seg=40, scale=(VRX + 0.025, 1.06, VRZ + 0.015), name="dome")
-    _cut_faces(dome, lambda c, n: c.x < VX and MZ0 - 0.01 < c.z < MZ1 + 0.01 and c.y < MY1 + 0.08 and (c.x < 1.19 or n.x < -0.55))
-    # the chimney, through the hood
-    _flue(1.3, 0.2, 1.72, 0.08)
-    cyl(0.1, 0.04, (1.3, 1.73, 0.2), stone_m, seg=18, name="flue_base")
-    if not wood:
-        # the rotary's switch and lamp on the wall under the mouth
-        cyl(0.03, 0.03, (0.985, 0.68, 0.48), red(), axis="x", seg=16, bevel=0.01, name="knob")
-        sphere(0.011, (0.995, 0.68, 0.4), mat("lamp_green", "#3cff6a", emit="#3cff6a", emit_k=2.5), seg=10, rings=6, name="power")
+        fx, fz = DFIRE
+        box((0.3, 0.025, 0.06), (fx, DYD + 0.0125, fz), steel_dark(), bevel=0, name="burner")
+        cyl(DR - 0.12, 0.004, (DVX + 0.02, DYD + 0.002, DVZ + 0.08), mat("turntable", "#cdb48a", rough=0.85), seg=48, name="turntable")
+        cyl(0.04, 0.01, (DVX + 0.02, DYD + 0.005, DVZ + 0.08), steel_dark(), seg=16, name="hub")
+    # the front: the entrance arch, the half-dome round it, the flue
+    _entrance_arch(face_m, arch_m, iron, key_m)
+    _tunnel_lining(lining)
+    fx_, fy_, fz_ = DOME_F
+    _half_dome(dome_m, fx_, fy_, fz_, DYD - 0.03)
+    _flue(DXM + 0.15, DVZ, 1.55, 0.08)
+    # the maker's badge on the arch, the thermometer beside it
+    badge("ARDENTE" if wood else "ARDENTE ROTO", (DXM - 0.002, DYD + 0.47, DVZ), (0, -90, 0), 0.26, 0.05,
+          plate_col="#b8862e", text_col="#2a2118", metal_text=False)
+    _dial(DXM + 0.002, DYD + 0.43, DVZ + 0.25, face_m)
 
 
 # the inside-out chamber stays its own part, so the checks can tell it is meant to be inside out
@@ -451,12 +633,10 @@ def logs():
 def prep():
     s = steel()
     # the counter along the left wall, its front facing the player (+X)
-    box((0.6, 0.82, 1.3), (-1.33, 0.47, -0.45), s, bevel=0.01, name="body")
-    _feet((-1.58, -1.08), (-1.04, 0.14))
-    for z in (-0.78, -0.12):
-        box((0.02, 0.62, 0.6), (-1.02, 0.5, z), s, bevel=0.006, name="door")
-        box((0.04, 0.036, 0.38), (-0.995, 0.78, z), red(), bevel=0.014, name="handle")
-    box((0.02, 0.06, 1.26), (-1.025, 0.09, -0.45), steel_dark(), name="kick")
+    box((0.6, 0.76, 1.3), (-1.33, 0.5, -0.45), s, bevel=0.005, name="body")
+    _legs((-1.58, -1.08), (-1.04, 0.14))
+    for (z0, z1, hz) in ((-1.07, -0.47, -0.51), (-0.43, 0.17, -0.39)):
+        _fridge_door(z0, z1, 0.17, 0.83, -1.03, hz, facing="+x")
     # the top, round the sink (sink x -1.55..-1.09, z -0.2..0.2)
     box((0.64, 0.04, 0.91), (-1.32, 0.9, -0.655), s, bevel=0.005, name="top_a")
     box((0.64, 0.04, 0.02), (-1.32, 0.9, 0.2), s, name="top_b")
@@ -477,7 +657,7 @@ def prep():
     tub = mat("tub", "#f6f6f2", rough=0.35)
     lids = [mat("lid_red", "#c0392b", rough=0.4), mat("lid_white", "#eeeeea", rough=0.4), mat("lid_blue", "#2f6aa8", rough=0.4)]
     dots = [mat("dot_yellow", "#f1c40f", rough=0.5), mat("dot_green", "#2ecc71", rough=0.5), mat("dot_orange", "#e67e22", rough=0.5)]
-    for k, (x, z) in enumerate([(-1.46, -0.72), (-1.46, -0.56), (-1.28, -0.66)]):
+    for k, (x, z) in enumerate([(-1.46, -0.68), (-1.46, -0.52), (-1.28, -0.62)]):
         box((0.14, 0.13, 0.14), (x, 0.985, z), tub, bevel=0.012, name="tub")
         box((0.15, 0.015, 0.15), (x, 1.057, z), lids[k], bevel=0.005, name="tub_lid")
         cyl(0.012, 0.002, (x + 0.071, 0.99, z), dots[k], axis="x", seg=10, name="day_dot")

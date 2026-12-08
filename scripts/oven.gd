@@ -18,11 +18,22 @@ const VH := 320.0
 const SHELF := 2           # pizzas that can wait on the landing shelf
 const SHELF_POS := [Vector2(140, 284), Vector2(260, 284)]
 const MOUTH := 250.0       # the mouth line on the deck map (OvenView.MOUTH_Y)
-## a dome oven's floor is an ellipse (the vault in tools/models/fixtures.py, VX/VZ/VRX/VRZ, in deck-map units), and the
+## a dome oven's floor is an ellipse (its round deck, 1.2 m across: tools/models/common.py, DR/D_SX/D_SZ), and the
 ## entrance tunnel in front of it, between the mouth's sides
 const FLOOR_C := Vector2(200.0, 124.5)
 const FLOOR_R := Vector2(197.9, 121.3)
-const TUNNEL := Vector3(34.0, 366.0, 186.0)       # its sides (x from, x to) and where it opens into the vault (y)
+const TUNNEL := Vector3(114.2, 285.8, 233.8)      # its sides (x from, x to) and where it opens into the vault (y): the mouth, 520 mm wide
+
+## a wood oven's deck is real size (its floor ellipse is a round deck 1.2 m across, 3 mm a unit across it): its pizzas
+## are their real 30 cm, and five fit round the fire, as in a real 1.2 m oven; the large dome's eight are a little
+## smaller to fit. Each: [radius, the slots], packed clear of the fire and of each other (spot_ok)
+const WOOD_SLOTS := {
+	5: [49.5, [Vector2(127, 65), Vector2(220, 65), Vector2(313, 71), Vector2(172, 146), Vector2(265, 149)]],
+	8: [44.0, [Vector2(113, 58), Vector2(197, 58), Vector2(281, 58), Vector2(338, 118), Vector2(152, 130), Vector2(236, 130),
+		Vector2(293, 190), Vector2(191, 202)]],
+}
+
+const HEAT_R := 37.8        # the edge a wood oven's flames are measured to (the radius its heat was tuned on)
 
 var tier: Dictionary
 var kind := "electric"
@@ -30,7 +41,7 @@ var def: Dictionary
 var slots := 2
 var bake_time := 22.0
 var pos := []              # centre of each deck spot
-var prad := 40.0           # radius a 30 cm pizza is drawn at
+var prad := 40.0           # the radius a pizza is drawn at (a wood oven's: its real 15 cm, WOOD_SLOTS)
 var area := Rect2()        # the part of the chamber pizzas sit in
 var fire_pos := Vector2.ZERO
 var far := 300.0
@@ -59,7 +70,10 @@ func _init(t: Dictionary) -> void:
 	for i in slots:
 		var p := area.position + Vector2(cw * (i % cols + 0.5), ch * (i / cols + 0.5))
 		pos.append(p)
-		far = max(far, p.distance_to(fire_pos))
+	if def.feeds and WOOD_SLOTS.has(slots):
+		prad = WOOD_SLOTS[slots][0]
+		pos.assign(WOOD_SLOTS[slots][1])
+	for p in pos: far = max(far, p.distance_to(fire_pos))
 
 # ---------- the deck ----------
 func free_slot() -> int:
@@ -271,7 +285,7 @@ static func warm_dome(minutes: float) -> float:
 ## one pizza in the wood oven: the floor from the deck under it; each edge from the dome plus the flames, by how
 ## squarely it faces the fire and how far it is from it
 func _bake_wood(o: Dictionary, pz: Pizza, dt: float, t: float) -> void:
-	var r: float = prad * pz.base.R / 106.0
+	var r: float = minf(prad, HEAT_R) * pz.base.R / 106.0     # (its edge as the fire's heat was tuned to)
 	var dr: float = clamp((dome - 200.0) / 280.0, 0.0, 1.8)
 	var under: float = (deck_at(o.at) * 2.0 + deck_at(o.at + Vector2(r * 0.5, 0)) + deck_at(o.at - Vector2(r * 0.5, 0)) + deck_at(o.at + Vector2(0, r * 0.5)) + deck_at(o.at - Vector2(0, r * 0.5))) / 6.0
 	var fr: float = clamp((under - 150.0) / 250.0, 0.0, 2.2)

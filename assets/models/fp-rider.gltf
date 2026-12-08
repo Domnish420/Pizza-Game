@@ -1417,7 +1417,7 @@
 					1
 				],
 				"metallicFactor":0,
-				"roughnessFactor":0.3199999928474426
+				"roughnessFactor":0.30000001192092896
 			}
 		},
 		{
@@ -1429,14 +1429,14 @@
 			"name":"shine",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.3199999928474426
+				"roughnessFactor":0.20000000298023224
 			}
 		},
 		{
-			"name":"flat",
+			"name":"flat_r05_m0",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"roughnessFactor":0.550000011920929
 			}
 		}
 	],
@@ -1766,14 +1766,14 @@
 		{
 			"bufferView":24,
 			"componentType":5123,
-			"count":16826,
+			"count":16789,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":25,
 			"componentType":5126,
-			"count":16826,
+			"count":16789,
 			"max":[
 				0.4334932267665863,
 				1.9312000274658203,
@@ -1789,31 +1789,31 @@
 		{
 			"bufferView":26,
 			"componentType":5126,
-			"count":16826,
+			"count":16789,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":27,
 			"componentType":5126,
-			"count":16826,
+			"count":16789,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":28,
 			"componentType":5126,
-			"count":16826,
+			"count":16789,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":29,
 			"componentType":5121,
-			"count":16826,
+			"count":16789,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":30,
 			"componentType":5126,
-			"count":16826,
+			"count":16789,
 			"type":"VEC4"
 		},
 		{
@@ -1976,56 +1976,56 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":134608,
+			"byteLength":134312,
 			"byteOffset":73536,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":201912,
-			"byteOffset":208144,
+			"byteLength":201468,
+			"byteOffset":207848,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":201912,
-			"byteOffset":410056,
+			"byteLength":201468,
+			"byteOffset":409316,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":134608,
-			"byteOffset":611968,
+			"byteLength":134312,
+			"byteOffset":610784,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":134608,
-			"byteOffset":746576,
+			"byteLength":134312,
+			"byteOffset":745096,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":67304,
-			"byteOffset":881184,
+			"byteLength":67156,
+			"byteOffset":879408,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":269216,
-			"byteOffset":948488,
+			"byteLength":268624,
+			"byteOffset":946564,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":105342,
-			"byteOffset":1217704,
+			"byteOffset":1215188,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":4160,
-			"byteOffset":1323048
+			"byteOffset":1320532
 		}
 	],
 	"samplers":[
@@ -2036,7 +2036,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":1327208,
+			"byteLength":1324692,
 			"uri":"fp-rider.bin"
 		}
 	]

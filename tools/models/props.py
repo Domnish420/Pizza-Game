@@ -8,24 +8,32 @@ from common import *
 
 @model("fridge")
 def fridge():
-    """upright fridge, door facing -Z; the thermometer hangs on the door at (0.17, 1.45, -0.35)"""
+    """upright fridge (Gelida, after the common 600 litre single-door type: 680 x 810 x 2010), door facing -Z: a
+    stainless cabinet on legs, the door on its grey gasket with a bar handle and a lock, the compressor housing on top
+    behind a louvred grille with the controller and the maker's plate; the thermometer hangs on the door at
+    (0.17, 1.45, -0.415)"""
     s = steel()
-    box((0.66, 1.62, 0.64), (0, 0.93, 0.0), s, bevel=0.012, name="cabinet")
-    box((0.6, 1.5, 0.03), (0, 0.9, -0.335), s, bevel=0.012, name="door")
-    box((0.62, 1.52, 0.012), (0, 0.9, -0.325), mat("gasket", "#2b2b2b", rough=0.8), name="gasket")
-    box((0.66, 0.16, 0.64), (0, 1.78, 0.0), black(), bevel=0.01, name="top_housing")
-    for i in range(6):
-        box((0.56, 0.012, 0.01), (0, 1.73 + i * 0.022, -0.322), steel_dark(), name="louvre")
-    box((0.1, 0.035, 0.008), (-0.2, 1.8, -0.324), black(), name="display")
-    text("3.0", (-0.2, 1.8, -0.319), mat("led_green", "#5cff8a", emit="#4cff7a", emit_k=2.0), size=0.024, depth=0.001, rot=(0, 180, 0), name="display_text")
-    box((0.04, 0.42, 0.045), (0.25, 0.95, -0.375), mat("handle_teal", TEAL, rough=0.45), bevel=0.016, name="handle")
-    for y in (0.75, 1.15):
-        box((0.03, 0.03, 0.03), (0.25, y, -0.355), chrome(), name="handle_post")
-    for x in (-0.28, 0.28):
-        for z in (-0.26, 0.26):
-            cyl(0.025, 0.12, (x, 0.06, z), black(), seg=10, name="castor")
-    box((0.6, 0.1, 0.02), (0, 0.17, -0.33), steel_dark(), name="kick")
-    text("FRIGO", (0, 1.62, -0.352), black(), size=0.03, depth=0.002, rot=(0, 180, 0), name="brand")
+    gasket = mat("gasket", "#3a3d3f", rough=0.8)
+    zf = -0.355                                   # the cabinet's front; the door stands on it
+    box((0.68, 1.71, 0.76), (0, 0.1 + 1.71 / 2, 0.025), s, bevel=0.004, name="cabinet")
+    for x in (-0.3, 0.3):
+        for z in (-0.3, 0.33):
+            cyl(0.02, 0.1, (x, 0.05, z), s, seg=12, name="leg")
+            cyl(0.026, 0.02, (x, 0.01, z), black(), seg=12, name="foot")
+    box((0.646, 1.666, 0.006), (0, 0.97, zf - 0.003), gasket, bevel=0, name="gasket")
+    box((0.64, 1.66, 0.044), (0, 0.97, zf - 0.028), s, bevel=0.004, name="door")
+    bar_handle((0.27, 0.85, zf - 0.05), (0.27, 1.3, zf - 0.05), (0, 0, -1), off=0.034)
+    cyl(0.011, 0.012, (0.27, 0.72, zf - 0.056), chrome(), axis="z", seg=12, name="lock")
+    box((0.003, 0.012, 0.002), (0.27, 0.72, zf - 0.0625), black(), name="lock_slot")
+    # the compressor housing on top
+    box((0.68, 0.2, 0.06), (0, 1.91, zf - 0.03 + 0.005), s, bevel=0.004, name="top_panel")
+    for i in range(8):
+        box((0.46, 0.008, 0.004), (0.07, 1.845 + i * 0.016, zf - 0.056), mat("louvre_slot", "#151718", rough=0.7), bevel=0, name="louvre")
+    box((0.11, 0.045, 0.01), (-0.24, 1.94, zf - 0.06), black(), bevel=0.002, name="controller")
+    text("3.0", (-0.256, 1.943, zf - 0.0655), mat("led_green", "#5cff8a", emit="#4cff7a", emit_k=2.0), size=0.022, depth=0.001, rot=(0, 180, 0), name="controller_led")
+    for i in range(3):
+        cyl(0.005, 0.004, (-0.22 - i * 0.014, 1.937, zf - 0.066), mat("btn_grey", "#8d9294", rough=0.5), axis="z", seg=10, name="controller_btn")
+    badge("GELIDA", (0.07, 1.975, zf - 0.0605), (0, 180, 0), 0.16, 0.034, plate_col="#eef0f1", text_col="#1f4f9a", metal_text=False)
 
 
 @model("thermometer")
@@ -43,54 +51,83 @@ def thermometer():
 
 @model("freezer")
 def freezer():
-    """a chest freezer, lid handle toward -Z"""
-    body = mat("freezer_white", "#eef2f4", rough=0.35, metal=0.1)
-    box((0.6, 0.82, 0.45), (0, 0.45, 0), body, bevel=0.015, name="body")
-    box((0.6, 0.06, 0.45), (0, 0.89, 0), body, bevel=0.015, name="lid")
-    box((0.58, 0.012, 0.43), (0, 0.86, 0), mat("seal", "#3a3a3a", rough=0.8), name="seal")
-    box((0.22, 0.036, 0.045), (0, 0.86, -0.243), mat("handle_teal", TEAL, rough=0.45), bevel=0.014, name="handle")
-    box((0.6, 0.04, 0.45), (0, 0.02, 0), black(), name="plinth")
-    for i in range(5):
-        box((0.008, 0.02, 0.2), (0.302, 0.15 + i * 0.035, 0.05), steel_dark(), name="vent")
-    sphere(0.008, (0.22, 0.8, -0.228), mat("lamp_green", "#3cff6a", emit="#3cff6a", emit_k=2.5), seg=8, rings=6, name="lamp")
+    """a chest freezer (Polaria, 720 x 560 x 850, about 150 litres), its lid handle toward -Z: a white cabinet on a
+    recessed plinth, the lid with its grey seal, a recessed handle and a lock, the thermostat dial low on the right end,
+    a vent grille on the left end"""
+    body = mat("freezer_white", "#f1f2f0", rough=0.3)
+    grey = mat("freezer_grey", "#8f9497", rough=0.5)
+    W, D = 0.72, 0.56
+    box((W, 0.74, D), (0, 0.05 + 0.37, 0), body, bevel=0.012, name="body")
+    box((W - 0.04, 0.05, D - 0.04), (0, 0.025, 0), mat("plinth", "#2c2f31", rough=0.7), bevel=0, name="plinth")
+    box((W - 0.01, 0.012, D - 0.01), (0, 0.797, 0), mat("seal", "#3a3a3a", rough=0.8), bevel=0, name="seal")
+    box((W, 0.05, D), (0, 0.828, 0), body, bevel=0.012, name="lid")
+    box((0.3, 0.03, 0.03), (0, 0.8, -D / 2 - 0.006), grey, bevel=0.006, name="handle")
+    box((0.26, 0.012, 0.012), (0, 0.79, -D / 2 - 0.02), mat("handle_dark", "#232527", rough=0.6), bevel=0, name="handle_grip")
+    cyl(0.01, 0.01, (0.2, 0.8, -D / 2 - 0.004), chrome(), axis="z", seg=12, name="lock")
+    badge("POLARIA", (-0.22, 0.828, -D / 2 - 0.001), (0, 180, 0), 0.12, 0.022, plate_col="#f1f2f0", text_col="#6d7377", metal_text=False)
+    # the right end: thermostat dial and lamps
+    cyl(0.022, 0.01, (W / 2 + 0.005, 0.2, -0.12), grey, axis="x", seg=16, name="thermostat")
+    box((0.004, 0.006, 0.03), (W / 2 + 0.011, 0.2, -0.12), black(), name="thermostat_mark")
+    for k, c in enumerate(("#3cff6a", "#ffb02a")):
+        sphere(0.006, (W / 2 + 0.003, 0.26, -0.15 + k * 0.03), mat("lamp_" + c, c, emit=c, emit_k=2.0), seg=8, rings=6, name="lamp")
+    # the left end: the compressor's vent
+    for i in range(8):
+        box((0.004, 0.008, 0.2), (-W / 2 - 0.001, 0.12 + i * 0.022, 0.08), mat("louvre_slot", "#151718", rough=0.7), bevel=0, name="vent")
 
 
 @model("drystore")
 def drystore():
-    """chrome wire shelving against the back wall with flour, tins, oil and jars"""
+    """chrome wire shelving (Filosteel, 900 x 450 x 1800, four shelves) against the back wall with flour, tins, oil and
+    jars: 25 mm posts on levelling feet, each shelf a wire grid in a frame held on split sleeves"""
     wire = chrome()
-    for x in (-0.44, 0.44):
-        for z in (-0.18, 0.18):
-            cyl(0.012, 1.8, (x, 0.9, z), wire, seg=10, name="post")
+    W, D = 0.9, 0.45
+    px, pz = W / 2 - 0.0125, D / 2 - 0.0125
+    for x in (-px, px):
+        for z in (-pz, pz):
+            cyl(0.0125, 1.79, (x, 0.905, z), wire, seg=12, name="post")
+            cyl(0.016, 0.012, (x, 0.006, z), black(), seg=12, name="foot")
     for y in (0.1, 0.6, 1.1, 1.6):
-        box((0.9, 0.012, 0.38), (0, y, 0), mat("shelf_mat", "#dfe3e5", rough=0.3, metal=0.7), bevel=0.003, name="shelf")
-        for z in (-0.19, 0.19):
-            cyl(0.006, 0.9, (0, y + 0.005, z), wire, axis="x", seg=8, name="rail")
+        for z in (-pz + 0.012, pz - 0.012):
+            box((W - 0.03, 0.022, 0.006), (0, y - 0.005, z), wire, bevel=0, name="shelf_frame")
+        for x in (-px + 0.012, px - 0.012):
+            box((0.006, 0.022, D - 0.03), (x, y - 0.005, 0), wire, bevel=0, name="shelf_frame")
+        for k in range(1, 28):             # the wires, about 30 mm apart, front to back
+            box((0.004, 0.004, D - 0.04), (-W / 2 + 0.015 + k * (W - 0.03) / 28, y + 0.004, 0), wire, bevel=0, name="shelf_wire")
+        for z in (-0.1, 0.1):
+            box((W - 0.04, 0.004, 0.004), (0, y, z), wire, bevel=0, name="shelf_bar")
+        for x in (-px, px):
+            for z in (-pz, pz):
+                cyl(0.016, 0.03, (x, y - 0.02, z), mat("sleeve", "#d7d9da", rough=0.4), seg=10, r2=0.0135, name="sleeve")
     paper = kraft()
     print_red = mat("sack_print", "#b8352b", rough=0.7)
     ink = mat("ink", "#2a2a2a", rough=0.7)
-    # flour sacks on the bottom shelf
-    for i in range(3):
-        x = -0.28 + i * 0.28
-        # a filled paper sack: a plump body, its top folded over and stitched
-        box((0.22, 0.27, 0.16), (x, 0.106 + 0.135, 0), paper, bevel=0.05, seg=3, name="sack")         # on the shelf (top 0.106)
-        box((0.2, 0.05, 0.11), (x, 0.389, -0.01), paper, bevel=0.018, rot=(-14, 0, 0), name="sack_fold")
-        box((0.17, 0.008, 0.004), (x, 0.394, -0.066), mat("stitch", "#8a6a44", rough=0.9), rot=(-14, 0, 0), name="sack_stitch")
-        box((0.2, 0.06, 0.004), (x, 0.26, -0.081), print_red, name="sack_band")
-        text("00", (x, 0.26, -0.084), mat("sack_text", "#fbf3e3", rough=0.7), size=0.045, depth=0.002, rot=(0, 180, 0), name="sack_text")
-    # tomato tins and oil cans on the second shelf
-    tin_side = mat("tin_label", "#c9452f", rough=0.5)
-    tin_top = mat("tin_metal", "#cfd3d5", rough=0.3, metal=0.8)
-    for i in range(5):
-        x = -0.34 + i * 0.13
-        cyl(0.05, 0.12, (x, 0.666, -0.06), tin_side, seg=16, name="tin")
-        cyl(0.051, 0.008, (x, 0.73, -0.06), tin_top, seg=16, name="tin_top")
-        cyl(0.051, 0.008, (x, 0.61, -0.06), tin_top, seg=16, name="tin_bottom")
-        box((0.06, 0.03, 0.002), (x, 0.67, -0.11), mat("tin_label_band", "#f0d36a", rough=0.5), name="tin_band")
-    oil = mat("oil_can", "#3f6b35", rough=0.4, metal=0.4)
+    # two 25 kg sacks of 00 flour lying on the bottom shelf (Mulino Rocca: 620 x 400 x 130, kraft paper, a red band)
     for i in range(2):
-        box((0.11, 0.24, 0.11), (-0.25 + i * 0.13, 0.726, 0.1), oil, bevel=0.008, name="oil_can")
-        cyl(0.012, 0.03, (-0.25 + i * 0.13, 0.858, 0.1), black(), seg=8, name="oil_cap")
+        y = 0.106 + 0.065 + i * 0.128
+        box((0.62, 0.13, 0.4), (0.0, y, 0.0), paper, bevel=0.045, seg=3, rot=(0, (i * 2 - 1) * 2.5, 0), name="sack")
+        box((0.14, 0.135, 0.405), (0.18, y, 0.0), print_red, bevel=0.04, seg=3, rot=(0, (i * 2 - 1) * 2.5, 0), name="sack_band")
+        text("MULINO ROCCA", (-0.1, y + 0.02, -0.203), print_red, size=0.032, depth=0.002, rot=(0, 180, 0), name="sack_text")
+        text("TIPO 00 \u00b7 25 kg", (-0.1, y - 0.025, -0.203), ink, size=0.022, depth=0.002, rot=(0, 180, 0), name="sack_text")
+    # 2.5 kg tins of peeled tomatoes (Pelati Sole: 153 x 176 mm) and 5 litre tins of olive oil on the second shelf
+    tin_metal = mat("tin_metal", "#cfd3d5", rough=0.25, metal=1.0)
+    label = mat("tin_label", "#c9452f", rough=0.5)
+    sun = mat("tin_label_band", "#f0c43a", rough=0.5)
+    cream = mat("tin_text", "#fbf3e3", rough=0.5)
+    for i in range(3):
+        x, z = -0.33 + i * 0.163, -0.05
+        cyl(0.0765, 0.168, (x, 0.606 + 0.0895, z), label, seg=24, name="tin")
+        cyl(0.0765, 0.04, (x, 0.606 + 0.088, z), sun, seg=24, name="tin_band")
+        for dy in (0.004, 0.172):
+            cyl(0.078, 0.008, (x, 0.606 + dy, z), tin_metal, seg=24, name="tin_rim")
+        text("PELATI", (x, 0.606 + 0.088, z - 0.0775), cream, size=0.022, depth=0.0015, rot=(0, 180, 0), name="tin_text")
+        text("SOLE", (x, 0.606 + 0.125, z - 0.0775), cream, size=0.018, depth=0.0015, rot=(0, 180, 0), name="tin_text")
+    oil = mat("oil_can", "#2f5a2a", rough=0.35, metal=0.6)
+    for i in range(2):
+        x = 0.19 + i * 0.16
+        box((0.155, 0.3, 0.115), (x, 0.606 + 0.15, 0.06), oil, bevel=0.006, name="oil_can")
+        box((0.157, 0.1, 0.117), (x, 0.606 + 0.16, 0.06), mat("oil_label", "#e9dfc0", rough=0.5), bevel=0.004, name="oil_label")
+        text("OLIO", (x, 0.606 + 0.17, 0.06 - 0.059), mat("oil_text", "#2f5a2a", rough=0.5), size=0.026, depth=0.0015, rot=(0, 180, 0), name="oil_text")
+        cyl(0.014, 0.025, (x + 0.04, 0.606 + 0.312, 0.06), black(), seg=10, name="oil_cap")
     # jars, packets and boxes on the third, boxes of dry goods on the top
     jar_glass = mat("jar_glass", "#e6dcc4", rough=0.15, metal=0.05)
     cols = ["#6b8f3a", "#d9b23f", "#8a5c36", "#b8352b"]
@@ -99,7 +136,7 @@ def drystore():
         lathe([(0.0, 0.0), (0.05, 0.0), (0.055, 0.02), (0.055, 0.17), (0.04, 0.19), (0.0, 0.19)], (x, 1.106, -0.04), jar_glass, seg=14, name="jar")
         cyl(0.042, 0.03, (x, 1.31, -0.04), mat("lid_" + cols[i], cols[i], rough=0.4, metal=0.3), seg=14, name="jar_lid")
     for i in range(3):
-        box((0.18, 0.24, 0.14), (-0.24 + i * 0.24, 1.73, 0.0), mat("pack_%d" % i, ["#e8dcc0", "#c9d6e3", "#e3c9c9"][i], rough=0.7), bevel=0.006, name="pack")
+        box((0.18, 0.24, 0.14), (-0.24 + i * 0.24, 1.726, 0.0), mat("pack_%d" % i, ["#e8dcc0", "#c9d6e3", "#e3c9c9"][i], rough=0.7), bevel=0.006, name="pack")
         box((0.181, 0.06, 0.141), (-0.24 + i * 0.24, 1.76, 0.0), mat("pack_band_%d" % i, ["#b8352b", "#2f5d8a", "#3f6b35"][i], rough=0.6), name="pack_band")
 
 
@@ -168,18 +205,41 @@ boxes.keep = ("flat_mesh", "folded_mesh")
 
 @model("mixer")
 def mixer():
-    """a countertop spiral mixer, its front toward +X (the room)"""
-    body = mat("mixer_body", TOMATO, rough=0.4)                   # a bright stand mixer
-    box((0.3, 0.07, 0.34), (0, 0.035, 0), body, bevel=0.015, name="base")
-    box((0.1, 0.42, 0.14), (-0.1, 0.28, 0), body, bevel=0.02, name="column")
-    box((0.3, 0.1, 0.16), (0.02, 0.5, 0), body, bevel=0.03, name="head")
-    lathe([(0.0, 0.07), (0.1, 0.07), (0.13, 0.1), (0.135, 0.26), (0.128, 0.26), (0.123, 0.1), (0.095, 0.078), (0.0, 0.078)], (0.04, 0, 0), steel(), seg=24, name="bowl")
-    blobs([("ellipsoid", (0.04, 0.14, 0), 0.13, (0.9, 0.45, 0.9)), ("ball", (0.07, 0.17, 0.03), 0.06)], mat("dough", "#efdcb6", rough=0.8), res=0.02, name="dough", tris=300)
-    pts = [(0.04 + math.cos(t * 0.6) * 0.03, 0.44 - t * 0.012, math.sin(t * 0.6) * 0.03) for t in range(22)]
-    tube(pts, 0.007, chrome(), name="hook")
-    tube([(-0.08, 0.27, -0.13), (0.08, 0.3, -0.13), (0.17, 0.3, 0.0), (0.08, 0.3, 0.13), (-0.08, 0.27, 0.13)], 0.005, chrome(), caps=False, name="guard")
-    for k, c in enumerate(("#3cb371", "#c0392b")):
-        cyl(0.012, 0.012, (0.175, 0.5, -0.03 + k * 0.06), mat("btn_" + c, c, rough=0.4), axis="x", seg=10, name="button")
+    """a 10 litre spiral dough mixer (Impasto: 300 wide, 550 deep, 620 high; a 260 x 200 mm bowl), its front toward +X
+    (the room): the base with the bowl's drive, the column at the back, the head over the bowl with the spiral hook and
+    the breaker bar hanging from it, the wire safety guard over the bowl, the timer and the buttons on the head"""
+    paint = mat("mixer_paint", "#e4e4df", rough=0.35)
+    grey = mat("mixer_grey", "#6f7477", rough=0.45)
+    s = steel()
+    # the base (x -0.275..0.275) and its rounded nose under the bowl
+    box((0.55, 0.19, 0.3), (0.0, 0.095 + 0.006, 0), paint, bevel=0.02, name="base")
+    for x in (-0.24, 0.24):
+        for z in (-0.12, 0.12):
+            cyl(0.018, 0.012, (x, 0.006, z), rubber(), seg=10, name="foot")
+    # the column and the head
+    box((0.2, 0.3, 0.22), (-0.175, 0.34, 0), paint, bevel=0.02, name="column")
+    box((0.5, 0.15, 0.24), (-0.03, 0.54, 0), paint, bevel=0.03, name="head")
+    box((0.006, 0.09, 0.16), (0.222, 0.545, 0), grey, bevel=0.003, name="panel")
+    cyl(0.022, 0.018, (0.232, 0.565, -0.04), black(), axis="x", seg=16, name="timer")
+    box((0.004, 0.012, 0.004), (0.242, 0.575, -0.04), white(), name="timer_mark")
+    for k, c in enumerate(("#2fb35a", "#c8352b")):
+        cyl(0.012, 0.012, (0.23, 0.53 + 0.03 * k, 0.04), mat("btn_" + c, c, rough=0.35), axis="x", seg=12, name="button")
+    badge("IMPASTO", (0.0, 0.565, 0.1205), (0, 0, 0), 0.14, 0.03, plate_col="#6f7477", text_col="#f2f2ee", metal_text=False)
+    # the bowl (stainless, 260 x 200) on the base, the dough in it
+    bx = 0.085
+    lathe([(0.0, 0.0), (0.12, 0.0), (0.13, 0.012), (0.13, 0.2), (0.136, 0.205), (0.126, 0.205), (0.122, 0.014), (0.0, 0.012)], (bx, 0.196, 0), s, seg=28, name="bowl")
+    blobs([("ellipsoid", (bx, 0.27, 0), 0.115, (1.0, 0.42, 1.0)), ("ball", (bx + 0.03, 0.29, 0.03), 0.05)], mat("dough", "#efdcb6", rough=0.8), res=0.018, name="dough", tris=300)
+    # the spiral hook (off centre) and the breaker bar
+    pts = [(bx + 0.045 + math.cos(t * 0.55) * 0.028, 0.465 - t * 0.011, math.sin(t * 0.55) * 0.028) for t in range(22)]
+    tube([(bx + 0.045, 0.47, 0.0)] + pts, 0.007, chrome(), name="hook")
+    tube([(bx - 0.03, 0.47, 0.0), (bx - 0.03, 0.24, 0.0)], 0.008, chrome(), name="breaker")
+    # the safety guard: a ring with wires across, closed over the bowl
+    torus(0.128, 0.004, (bx, 0.41, 0), chrome(), seg=28, rseg=6, name="guard_ring")
+    for k in range(-4, 5):
+        z = k * 0.026
+        h = math.sqrt(max(0.0, 0.128 ** 2 - z ** 2))
+        tube([(bx - h, 0.41, z), (bx + h, 0.41, z)], 0.0025, chrome(), seg=6, name="guard_wire")
+    tube([(bx - 0.128, 0.41, 0.0), (-0.07, 0.47, 0.0)], 0.004, chrome(), seg=8, name="guard_arm")
 
 
 @model("bowl")
@@ -611,42 +671,46 @@ def oven_door_steel():
 
 @model("oven_door.iron")
 def oven_door_iron():
-    """a wood oven's door: a black iron plate shaped to the mouth with its top corners rounded, a riveted border, two
-    wooden handles on iron brackets, a thermometer dial and a sliding air vent along the bottom"""
+    """a wood oven's door: a black iron plate cut to the mouth's shape (upright sides, a shallow arched top) and 50 mm
+    bigger all round, a raised inner panel, rivets round the border, one wooden grip bar on two iron brackets and a
+    sliding air vent along the bottom. It stands on the landing against the mouth's iron frame."""
     iron = mat("iron_door", "#2c2a28", rough=0.55, metal=0.3)
     rim = mat("iron_rim", "#3c3936", rough=0.5, metal=0.3)
-    x = 0.963                     # the plate's front face (it is 24 mm thick, its back against the mouth's frame)
-    W, H = 0.84, 0.67
-    r = 0.12
-    poly = []
-    for (cx, cy, a0) in ((W / 2 - r, H / 2 - r, 0.0), (-W / 2 + r, H / 2 - r, math.pi / 2)):
-        poly += [(cx + math.cos(a0 + math.pi / 2 * i / 6) * r, cy + math.sin(a0 + math.pi / 2 * i / 6) * r) for i in range(7)]
-    poly += [(-W / 2, -H / 2), (W / 2, -H / 2)]
-    # the plate (drawn in z-y, facing -X) and a raised border round it
-    slab([(-z, y) for (z, y) in poly], 0.024, (x + 0.024, 1.1, 0.2), iron, rot=(0, -90, 0), name="door")
-    inner = [(z * 0.9, y * 0.88) for (z, y) in poly]
-    slab([(-z, y) for (z, y) in inner], 0.006, (x + 0.001, 1.1, 0.2), rim, rot=(0, -90, 0), name="door_panel")
-    # rivets round the border
+    x = DXM - 0.042               # the plate's front face (24 mm thick, its back just clear of the mouth's iron frame)
+    b = 0.05
+    a = DMW / 2 + b
+    rise = DMH - DMJ
+    R = ((DMW / 2) ** 2 + rise * rise) / (2 * rise)
+    cy = DMH - R
+    n = 14
+    top = [(a - 2 * a * i / n, cy + math.sqrt(max((R + b) ** 2 - (a - 2 * a * i / n) ** 2, 0.0))) for i in range(n + 1)]
+    poly = [(-a, -0.006), (a, -0.006)] + top           # (z across, height over the deck), anticlockwise
+
+    def put(pl, depth, m, name, front):
+        slab(pl, depth, (front + depth, DYD, DVZ), m, rot=(0, -90, 0), name=name)
+    put(poly, 0.024, iron, "door", x)
+    mid = 0.13
+    inner = [(z * 0.84, mid + (y - mid) * 0.8) for (z, y) in poly]
+    put(inner, 0.006, rim, "door_panel", x - 0.005)
+    # rivets round the border, 22 mm in from the edge
     rv = mat("rivet", "#55504a", rough=0.4, metal=0.3)
-    for i in range(len(poly)):
-        a, b = poly[i], poly[(i + 1) % len(poly)]
-        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.11))
-        for k in range(n):
-            t = (k + 0.5) / n
-            z, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-            sphere(0.009, (x - 0.001, 1.1 + y * 0.94, 0.2 + z * 0.95), rv, seg=8, rings=5, scale=(0.6, 1, 1), name="rivet")
-    # two handles: iron brackets and turned wooden grips
+    ring = [(z * (a - 0.022) / a, mid + (y - mid) * 0.88) for (z, y) in poly]
+    for i in range(len(ring)):
+        p0, p1 = ring[i], ring[(i + 1) % len(ring)]
+        k = max(1, int(math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.09))
+        for j in range(k):
+            t = j / k
+            z, y = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+            sphere(0.008, (x - 0.001, DYD + y, DVZ + z), rv, seg=8, rings=5, scale=(0.6, 1, 1), name="rivet")
+    # the grip: a turned wooden bar on two iron brackets, across the middle
     wood = oak()
-    for z in (-0.06, 0.46):
-        for y in (1.0, 1.24):
-            cyl(0.01, 0.07, (x - 0.035, y, z), iron, axis="x", seg=10, name="bracket")
-        cyl(0.02, 0.3, (x - 0.07, 1.12, z), wood, seg=14, bevel=0.008, name="grip")
-    # a thermometer dial at the top
-    cyl(0.05, 0.016, (x - 0.01, 1.33, 0.2), chrome(), axis="x", seg=24, name="dial_rim")
-    cyl(0.043, 0.004, (x - 0.019, 1.33, 0.2), mat("dial_face", "#f3ead6", rough=0.4), axis="x", seg=24, name="dial_face")
-    box((0.002, 0.006, 0.036), (x - 0.0215, 1.335, 0.21), red(), bevel=0.0, rot=(30, 0, 0), name="needle")
+    hy = DYD + DMJ * 0.75
+    for z in (-0.13, 0.13):
+        cyl(0.009, 0.06, (x - 0.03, hy, DVZ + z), iron, axis="x", seg=10, name="bracket")
+        sphere(0.016, (x - 0.004, hy, DVZ + z), iron, seg=10, rings=6, scale=(0.4, 1, 1), name="bracket_foot")
+    cyl(0.017, 0.34, (x - 0.062, hy, DVZ), wood, axis="z", seg=16, bevel=0.006, name="grip")
     # the air vent: a row of slots with a sliding cover and its knob
     for k in range(5):
-        box((0.004, 0.022, 0.05), (x - 0.0015, 0.86, 0.06 + k * 0.07), mat("vent_slot", "#151413", rough=0.7), bevel=0.0, name="vent_slot")
-    box((0.006, 0.04, 0.2), (x - 0.004, 0.86, 0.36), rim, bevel=0.004, name="vent_cover")
-    sphere(0.014, (x - 0.014, 0.86, 0.36), wood, seg=10, rings=6, name="vent_knob")
+        box((0.004, 0.018, 0.034), (x - 0.0015, DYD + 0.045, DVZ - 0.12 + k * 0.06), mat("vent_slot", "#151413", rough=0.7), bevel=0.0, name="vent_slot")
+    box((0.006, 0.034, 0.15), (x - 0.004, DYD + 0.045, DVZ + 0.09), rim, bevel=0.004, name="vent_cover")
+    sphere(0.012, (x - 0.014, DYD + 0.045, DVZ + 0.09), wood, seg=10, rings=6, name="vent_knob")

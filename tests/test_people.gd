@@ -317,7 +317,10 @@ func in_game() -> void:
 	tk.target = svc.L.spawn
 	await wait(0.5)
 	check(move_of(tk) == "Interact", "taking their pizza", move_of(tk))
-	await walk(2.0)
+	# (walking on until the hand-over has played out: on a loaded machine its frames come slowly)
+	var t_end := Time.get_ticks_msec() + 8000
+	await walk(1.0)
+	while move_of(tk) != "Walk_Carry" and Time.get_ticks_msec() < t_end: await walk(0.2)
 	var e: Dictionary = fw.people[tk.id]
 	var box_ok: bool = e.has("box") and e.box.visible
 	var gap := -1.0

@@ -1403,10 +1403,10 @@
 			}
 		},
 		{
-			"name":"flat",
+			"name":"flat_r05_m0",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"roughnessFactor":0.550000011920929
 			}
 		}
 	],
@@ -1584,14 +1584,14 @@
 		{
 			"bufferView":7,
 			"componentType":5123,
-			"count":10620,
+			"count":10618,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":10620,
+			"count":10618,
 			"max":[
 				0.5666083097457886,
 				2.097698926925659,
@@ -1607,25 +1607,25 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":10620,
+			"count":10618,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":10,
 			"componentType":5126,
-			"count":10620,
+			"count":10618,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":11,
 			"componentType":5121,
-			"count":10620,
+			"count":10618,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":12,
 			"componentType":5126,
-			"count":10620,
+			"count":10618,
 			"type":"VEC4"
 		},
 		{
@@ -1686,50 +1686,50 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":84960,
+			"byteLength":84944,
 			"byteOffset":45960,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":127440,
-			"byteOffset":130920,
+			"byteLength":127416,
+			"byteOffset":130904,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":127440,
-			"byteOffset":258360,
+			"byteLength":127416,
+			"byteOffset":258320,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":84960,
-			"byteOffset":385800,
+			"byteLength":84944,
+			"byteOffset":385736,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":42480,
-			"byteOffset":470760,
+			"byteLength":42472,
+			"byteOffset":470680,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":169920,
-			"byteOffset":513240,
+			"byteLength":169888,
+			"byteOffset":513152,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":81096,
-			"byteOffset":683160,
+			"byteOffset":683040,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":4160,
-			"byteOffset":764256
+			"byteOffset":764136
 		}
 	],
 	"samplers":[
@@ -1740,7 +1740,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":768416,
+			"byteLength":768296,
 			"uri":"fp-staff-marco.bin"
 		}
 	]

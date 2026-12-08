@@ -82,13 +82,27 @@ sneeze guard. The photos are with the owner; the counter, tubs and rail should l
 
 ## The art style (decided with the owner)
 
-**Changing (the owner, December 2026): toward realism.** "We need different models for everything as we need higher
-definition to almost completely realistic. The people don't have to be 1 to 1 but I want the kitchen to be." So the
-kitchen and everything in it is to be remodelled to look real, life-size and true to a working pizzeria (real
-materials: photo-scanned, physically based textures such as Poly Haven's and ambientCG's, CC0; lighting baked for
-the headset), and the people made in higher definition, though they need not be lifelike. The game is VR first
-(Quest), so the budget to plan for is the headset's, not the phone's. Until each part is remodelled it keeps the
-style below.
+**Realism (the owner, December 2026).** "We need different models for everything as we need higher definition to
+almost completely realistic. The people don't have to be 1 to 1 but I want the kitchen to be." So the kitchen and
+everything in it is being remodelled to look real, life-size and true to a working pizzeria, and the people will be made
+in higher definition, though they need not be lifelike. The game is VR first (Quest), so the budget to plan for is the
+headset's, not the phone's.
+
+- **True to the real thing**: each piece of kit is built to a real machine's measurements and parts, under a made-up
+  brand (Gelida fridges, Ardente ovens, Impasto mixers...). The measurements, the parts and the brands are in
+  `tools/models/REFERENCE.md`; no real maker's name or logo ever appears.
+- **Real materials**: physically based textures (colour, a normal map for the surface relief, roughness and metal):
+  photo scans from Poly Haven (CC0) for the quarry-tile floor, the oak and the brick, and maps the toolkit generates
+  for brushed stainless steel, the subway tiles, the Carrara marble, the oven's mosaic and firebrick, and the plaster
+  ceiling (`tools/models/lib.py`, "real materials"). Real edges: a sheet-steel edge is a few millimetres round, not a
+  toy's chunky bevel.
+- **Real light**: neutral white LED light (about 4000 K), colours as they are (no saturation boost), the AgX
+  tonemap; a reflection probe the size of the room, so the steel shows the room round it. Shadows are still painted in
+  (ambient occlusion baked into the vertex colours), now neutral grey, as real contact shadows are.
+- **Still to come**: the wood oven at its real size (it needs an alcove; its 2D view and deck map follow it), the
+  remaining small props, and the people in higher definition.
+
+Until each part is remodelled it keeps the earlier style below.
 
 Chunky, bright and toy-like, in the spirit of *Job Simulator* and *Overcooked*: a first-person game you play with
 your hands, where everything looks good to pick up. The owner tried the idea of a PS2-era look and chose this

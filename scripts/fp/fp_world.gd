@@ -30,13 +30,26 @@ var STATIONS := {}                     # station -> Vector2(yaw, pitch), worked 
 ## between services the prep station is about the counter (tubs, sink, mixer), not the service tablet on the wall
 const CLOSED_AT := {"prep": Vector3(-1.38, 0.98, -0.5), "oven": Vector3(1.04, 1.05, 0.2)}
 const CLOSED_LEAN := {"prep": Vector3(-0.55, -0.1, -0.3), "oven": Vector3(0.42, -0.3, 0.2)}
-## the oven in service: its 400 x 320 deck map (OvenView) lies on the deck, 0.00235 m a unit, the map's mouth line
-## at the oven's mouth; pizzas waiting sit out on the landing shelf
-const OV_S := 0.00235
-const OV_Z0 := -0.27
-const OV_XM := 1.04
-const OV_Y := 0.80
-const SHELF3D := [Vector2(130, 307), Vector2(270, 307)]
+## the oven in service: its 400 x 320 deck map (OvenView) lies on the deck, the map's mouth line at the oven's mouth;
+## pizzas waiting sit out on the landing. A deck oven's map is 2.35 mm a unit each way, its mouth at x 1.04 and its
+## deck 0.80 high. A dome oven (wood, rotary: tools/models/common.py, DXM/DYD/DR) is built into the right wall: the
+## map's floor ellipse is its round deck, 1.2 m across, so a unit is longer into the oven than across it; its mouth is
+## at x 1.35 and its deck 1.05 high, over the landing (_oven_place)
+var ov_sx := 0.00235                   # metres a map unit into the oven (the map's y)
+var ov_sz := 0.00235                   # and across it (the map's x, the room's z)
+var ov_z0 := -0.27                     # the map's x = 0, in the room's z
+var ov_xm := 1.04                      # the mouth line, in the room's x
+var ov_y := 0.80                       # the deck's height
+var shelf3d := [Vector2(130, 307), Vector2(270, 307)]          # where pizzas wait, by the mouth (map units)
+var shelf_y := 0.79
+var dome_oven := false
+const DOME_R := 0.6                    # a dome oven's deck: its radius, the mouth line, its height (as built)
+const DOME_XM := 1.35
+const DOME_Y := 1.05
+var station_at := STATION_AT.duplicate()
+var station_lean := STATION_LEAN.duplicate()
+var closed_at := CLOSED_AT.duplicate()
+var closed_lean := CLOSED_LEAN.duplicate()
 ## which jobs' labels show at which station (the rest stay hidden so the view is not cluttered)
 const JOBS_AT := {"front": ["open", "checklist", "clean_foh"], "bench": ["dough_trays", "boxes", "clean_foh"], "board": ["boxes", "dough_trays"], "oven": [],
 	"prep": ["wash", "dough", "clean_boh"], "stores": ["stores", "temp_fridge", "temp_freezer", "dry", "traps", "crates", "clean_boh"]}
@@ -177,9 +190,10 @@ func _ready() -> void:
 	retro = Game.s.get("retro", false)
 	dine = bool(svc.L.dine) if svc != null else Game.calc_tables() > 0
 	ground_y = 0.0 if dine else -0.42
-	for st in STATION_AT:
-		var at: Vector3 = CLOSED_AT.get(st, STATION_AT[st]) if svc == null else STATION_AT[st]
-		var ln: Vector3 = CLOSED_LEAN.get(st, STATION_LEAN[st]) if svc == null else STATION_LEAN[st]
+	_oven_place()
+	for st in station_at:
+		var at: Vector3 = closed_at.get(st, station_at[st]) if svc == null else station_at[st]
+		var ln: Vector3 = closed_lean.get(st, station_lean[st]) if svc == null else station_lean[st]
 		var d: Vector3 = at - (Vector3(0, EYE, 0) + ln)
 		STATIONS[st] = Vector2(rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())))
 	_environment()
@@ -209,7 +223,7 @@ var snd_hand: Node3D
 const HAND_SOUNDS := ["tap", "slap", "sprinkle", "scoop", "plop", "cut"]
 func _sound_places() -> void:
 	var front := Vector3(0, 1.25, -2.6 if dine else -1.8)
-	var spots := {"oven": [Vector3(1.38, 0.95, 0.2), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
+	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, 0.2), ["fire", "log", "peel"]], "pass": [Vector3(1.5, 1.0, -1.02), ["bell"]],
 		"front": [front, ["murmur", "ding", "cash", "rain"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
 		"clock": [CLOCK_AT, ["punch"]], "rail": [Vector3(0, 1.9, -1.0), ["ticket"]]}
 	for k in spots:
@@ -330,26 +344,44 @@ func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("9cc6e8") if not dine else Color("2a2622")
+	# a real kitchen's light: neutral white LED panels (about 4000 K), the room's own bounce as the ambient, and colours
+	# as they are (no boost); AgX keeps bright steel and the fire from clipping to flat white
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("fff0dc")
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.adjustment_enabled = true                  # a touch richer colour: the warm, toy-like look
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.03
+	env.ambient_light_color = Color("f2f0ec")
+	env.ambient_light_energy = 0.5
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.15
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
-	sun.light_energy = 0.75 if not dine else 0.35
-	sun.light_color = Color("fff1d8")
+	sun.light_energy = 0.75 if not dine else 0.3
+	sun.light_color = Color("fff6ea")
 	add_child(sun)
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0, 2.1, -0.4)
-	lamp.omni_range = 4.5
-	lamp.light_energy = 1.0
-	lamp.light_color = Color("ffe2b8")
-	add_child(lamp)
+	# the ceiling panels over the counter and over the back
+	for p in [Vector3(0, 2.15, -0.45), Vector3(0, 2.15, 0.75)]:
+		var lamp := OmniLight3D.new()
+		lamp.position = p
+		lamp.omni_range = 3.6
+		lamp.omni_attenuation = 1.4
+		lamp.light_energy = 1.25
+		lamp.light_color = Color("fff3e4")
+		add_child(lamp)
+	# the steel shows the room: a probe the size of the room, its picture taken once the room is built (box projection,
+	# so a reflection sits where the thing it shows is)
+	var probe := ReflectionProbe.new()
+	probe.name = "RoomProbe"
+	probe.size = Vector3(3.3, 2.26, 2.46)
+	probe.position = Vector3(0, 1.13, 0.08)
+	probe.origin_offset = Vector3(0, 0.3, 0)
+	probe.box_projection = true
+	probe.interior = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = Color("f2f0ec")
+	probe.ambient_color_energy = 0.5
+	add_child(probe)
 
 func _room() -> void:
 	shell.append(_prop("room." + ("kitchen" if dine else "van"), Vector3.ZERO, _mk_room))
@@ -392,8 +424,8 @@ func _counter() -> void:
 	job_labels.flour.no_depth_test = true
 	if float(Game.tier("roller").auto) > 0.0:
 		var sh := _prop("sheeter", Vector3(-0.62, 0.92, -0.45), _mk_sheeter)
-		_tappable(sh, Vector3(0.3, 0.3, 0.3), Vector3(0, 0.12, 0), {"kind": "sheeter"})
-		job_labels.sheeter = _small_label("Sheeter", Vector3(0, 0.36, 0), sh)
+		_tappable(sh, Vector3(0.42, 0.5, 0.3), Vector3(0, 0.25, 0), {"kind": "sheeter"})
+		job_labels.sheeter = _small_label("Sheeter", Vector3(0, 0.58, 0), sh)
 		job_labels.sheeter.no_depth_test = true      # shown only when it is what you need next, so always readable
 	if svc == null: return
 	var s := FPSurface.new()
@@ -472,26 +504,50 @@ func _mk_side(r: Node3D) -> void:
 	_box(Vector3(0.84, 0.04, 0.66), Vector3(1.22, 0.9, -0.78), Color("c9ccce"), r, 0.3, 0.6)
 	_box(Vector3(0.56, 0.02, 0.5), Vector3(1.16, 0.93, -0.72), Color("7a5634"), r)                 # the wooden board
 
+## where the oven's deck is, for the oven you have: a deck oven stands in front of the right wall; a dome oven (wood,
+## rotary, in the dining-room kitchen) is built into it, its deck 1.2 m across behind the mouth, its landing in front
+func _oven_place() -> void:
+	var kind: String = Game.tier("oven").type
+	dome_oven = kind == "wood" or kind == "rotary"
+	if not dome_oven: return
+	ov_sz = DOME_R / Oven.FLOOR_R.x
+	ov_sx = DOME_R / Oven.FLOOR_R.y
+	ov_xm = DOME_XM
+	ov_y = DOME_Y
+	ov_z0 = 0.2 - Oven.FLOOR_C.x * ov_sz
+	shelf_y = DOME_Y - 0.01                     # the marble landing, in front of the mouth
+	shelf3d = [_deck2d(Vector3(1.17, 0, -0.02)), _deck2d(Vector3(1.17, 0, 0.42))]
+	station_at.oven = Vector3(1.8, DOME_Y, 0.2)
+	station_lean.oven = Vector3(0.78, -0.2, 0.2)
+	closed_at.oven = Vector3(1.35, 1.2, 0.2)
+	closed_lean.oven = Vector3(0.5, -0.22, 0.2)
+
+## where you let go of a log for it to go on the fire: at the mouth (a dome's fire is at the back, out of reach)
+func _oven_mouth() -> Vector3:
+	return Vector3(ov_xm - 0.03, ov_y + 0.12, 0.2)
+
 func _oven() -> void:
 	var kind: String = Game.tier("oven").type
 	_prop("oven." + kind, Vector3.ZERO, _mk_oven.bind(kind))
-	if Game.tier("oven").type == "wood":       # the logs, stacked beside the mouth
-		var logs := _prop("logs", Vector3(1.19, 0.6, 0.745), _mk_logs)
+	if not dome_oven: _prop("wall.patch" + ("" if dine else "_van"), Vector3.ZERO, func(_r: Node3D): pass)     # (the dome's opening in the wall, filled)
+	if Game.tier("oven").type == "wood":       # the logs, stacked in the store under the landing
+		var logs := _prop("logs", Vector3(ov_xm + 0.08, 0.12, 0.2), _mk_logs)
 		_tappable(logs, Vector3(0.2, 0.3, 0.26), Vector3(0, 0.15, 0), {"kind": "log"})
-		job_labels.logs = _small_label("Logs", Vector3(-0.2, 0.22, 0), logs)        # in front of the oven, above the landing, clear of the side card
-		job_labels.logs.no_depth_test = true          # the oven's arch would clip it; it only shows at the oven (_sync_jobs)
+		job_labels.logs = _small_label("Logs", Vector3(-0.2, 0.42, 0), logs)        # in front of the store, under the landing
+		job_labels.logs.no_depth_test = true          # the landing would clip it; it only shows at the oven (_sync_jobs)
 	if svc == null:
 		# between services: the door closes a cold oven; a wood oven lit this morning stands open with its fire going
 		# (a deck oven's is stainless with a window; a dome's is a riveted iron plate with two wooden handles)
-		var dome: bool = kind == "wood" or kind == "rotary"
-		oven_door = _prop("oven_door." + ("iron" if dome else "steel"), Vector3.ZERO, func(r: Node3D):
-			_box(Vector3(0.025, 0.66, 0.82), Vector3(1.025, 1.1, 0.2), Color("2f2d2b"), r, 0.5, 0.3)
-			var hb := _cyl(0.014, 0.4, Vector3(0.995, 1.25, 0.2), Color("c3c9cc"), r, 0.3)
+		var dh: float = 0.33 if dome_oven else 0.66              # (the door's height and width, over the deck)
+		var dw: float = 0.62 if dome_oven else 0.82
+		oven_door = _prop("oven_door." + ("iron" if dome_oven else "steel"), Vector3.ZERO, func(r: Node3D):
+			_box(Vector3(0.025, dh, dw), Vector3(ov_xm - 0.02, ov_y + dh / 2.0, 0.2), Color("2f2d2b"), r, 0.5, 0.3)
+			var hb := _cyl(0.014, 0.34, Vector3(ov_xm - 0.05, ov_y + dh * 0.7, 0.2), Color("c3c9cc"), r, 0.3)
 			hb.rotation_degrees.x = 90)
 		var spot := Node3D.new()
-		spot.position = Vector3(1.0, 1.1, 0.2)
+		spot.position = Vector3(ov_xm - 0.04, ov_y + dh / 2.0, 0.2)
 		add_child(spot)
-		_job("oven", spot, Vector3(0.12, 0.7, 0.9), Vector3.ZERO, Vector3(-0.04, 0.26, 0))     # its label across the arch
+		_job("oven", spot, Vector3(0.12, dh + 0.04, dw + 0.08), Vector3.ZERO, Vector3(-0.04, dh / 2.0 + 0.1, 0))     # its label over the door
 		if Data.OVENS[kind].feeds:
 			fire_oven = Oven.new(Game.tier("oven"))
 			fire_oven.start_day(120.0)
@@ -499,19 +555,19 @@ func _oven() -> void:
 		return
 	# in service: the deck itself is the surface you work on, lying flat inside the oven, seen through the mouth
 	ctrls.oven.draw3d = true
-	ctrls.oven.shelf_pos = SHELF3D
+	ctrls.oven.shelf_pos = shelf3d
 	var s := FPSurface.new()
-	s.setup("oven", ctrls.oven, Vector2i(800, 640), Vector2(400.0 * OV_S, 320.0 * OV_S), false)
+	s.setup("oven", ctrls.oven, Vector2i(800, 640), Vector2(400.0 * ov_sz, 320.0 * ov_sx), false)
 	s.overlay(false)
 	s.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))     # the map's right is +z, its up is into the oven
-	s.position = _deck3d(Vector2(200, 160), OV_Y + 0.002)
+	s.position = _deck3d(Vector2(200, 160), ov_y + 0.002)
 	add_child(s)
 	surfaces.oven = s
 	_oven_inside(kind, svc.oven)
 
 ## a point on the oven's deck map, in the room
-func _deck3d(p: Vector2, y: float = OV_Y) -> Vector3:
-	return Vector3(OV_XM + (OvenView.MOUTH_Y - p.y) * OV_S, y, OV_Z0 + p.x * OV_S)
+func _deck3d(p: Vector2, y: float = ov_y) -> Vector3:
+	return Vector3(ov_xm + (OvenView.MOUTH_Y - p.y) * ov_sx, y, ov_z0 + p.x * ov_sz)
 
 var oven_nodes := {}                   # "p<pizza id>" / "s<ticket id>" -> the pizza in or at the oven, in 3D
 var oven_labels := {}
@@ -529,8 +585,8 @@ var fire_oven: Oven                    # between services: the wood oven's fire 
 ## the light of the fire or the elements inside, the flames, the logs and coals, and the peels
 func _oven_inside(kind: String, ov: Oven) -> void:
 	oven_light = OmniLight3D.new()
-	oven_light.position = Vector3(1.38, 1.15, 0.2)
-	oven_light.omni_range = 0.62
+	oven_light.position = Vector3(1.85, 1.25, 0.2) if dome_oven else Vector3(1.38, 1.15, 0.2)
+	oven_light.omni_range = 0.85 if dome_oven else 0.62
 	oven_light.light_color = {"electric": Color("ff9a5a"), "gas": Color("ffc08a"), "wood": Color("ff8a3a"), "rotary": Color("ff9a4a")}.get(kind, Color("ff9a5a"))
 	oven_light.light_energy = 1.4
 	add_child(oven_light)
@@ -542,6 +598,7 @@ func _oven_inside(kind: String, ov: Oven) -> void:
 		var fm2: StandardMaterial3D = fm.duplicate()
 		fm2.albedo_color = Color(1.0, 0.85, 0.35)
 		var at := _deck3d(ov.fire_pos)
+		var fs: float = 1.4 if dome_oven else 1.0          # (a big dome's fire: longer logs, taller flames)
 		for i in 9:
 			var mi := MeshInstance3D.new()
 			var sm := SphereMesh.new()
@@ -552,15 +609,15 @@ func _oven_inside(kind: String, ov: Oven) -> void:
 			mi.mesh = sm
 			mi.material_override = fm if i % 2 == 0 else fm2
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var off := Vector3(randf_range(-0.06, 0.06), 0, randf_range(-0.07, 0.07)) if i > 0 else Vector3.ZERO
+			var off := Vector3(randf_range(-0.06, 0.06), 0, randf_range(-0.07, 0.07)) * fs if i > 0 else Vector3.ZERO
 			mi.position = at + off
 			add_child(mi)
-			flames.append({"node": mi, "base": at + off, "ph": randf() * TAU, "w": 0.035 if i == 0 else randf_range(0.018, 0.03), "h": 0.13 if i == 0 else randf_range(0.06, 0.11)})
+			flames.append({"node": mi, "base": at + off, "ph": randf() * TAU, "w": (0.035 if i == 0 else randf_range(0.018, 0.03)) * fs, "h": (0.13 if i == 0 else randf_range(0.06, 0.11)) * fs})
 		if kind == "wood":
 			# the coals glowing in the fire bed, and a pool of logs to burn on them
 			embers = MeshInstance3D.new()
 			var em := CylinderMesh.new()
-			em.top_radius = 0.12; em.bottom_radius = 0.12; em.height = 0.004; em.radial_segments = 24
+			em.top_radius = 0.12 * fs; em.bottom_radius = 0.12 * fs; em.height = 0.004; em.radial_segments = 24
 			embers.mesh = em
 			var emm := StandardMaterial3D.new()
 			emm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -572,7 +629,7 @@ func _oven_inside(kind: String, ov: Oven) -> void:
 			for k in 6:
 				var lg := MeshInstance3D.new()
 				var cm := CylinderMesh.new()
-				cm.top_radius = 0.026; cm.bottom_radius = 0.03; cm.height = 0.22; cm.radial_segments = 9
+				cm.top_radius = 0.026 * fs; cm.bottom_radius = 0.03 * fs; cm.height = 0.22 * fs; cm.radial_segments = 9
 				lg.mesh = cm
 				var lm := StandardMaterial3D.new()
 				lm.albedo_color = Color("6b4a2b")
@@ -639,8 +696,8 @@ func _oven_label(key: String, at: Vector3, text: String, col: Color) -> void:
 func _sync_oven() -> void:
 	var ov: Oven = svc.oven
 	var ovv: OvenView = ctrls.oven
-	var u: float = OV_S * ov.prad / 106.0
-	var r_m: float = ov.prad * OV_S
+	var u: float = ov_sz * ov.prad / 106.0
+	var r_m: float = ov.prad * ov_sz
 	var dg = ovv.drag
 	var seen := {}
 	peel.visible = false
@@ -654,14 +711,14 @@ func _sync_oven() -> void:
 			seen[key] = true
 			var n := _oven_pizza(key, u)
 			var moving: bool = dg != null and dg.pz == o.pz and dg.mode == "move"
-			if moving: at = _deck3d(dg.pos, OV_Y + 0.025)
+			if moving: at = _deck3d(dg.pos, ov_y + 0.025)
 			n.position = at
 			n.rotation = Vector3.ZERO
 			n.show_pizza(o.pz)
 			if dg != null and dg.pz == o.pz and dg.mode == "lift":
 				# lifted on the turning peel: that side tilts up off the deck, the peel under it
 				var dir: Vector2 = Vector2.from_angle(dg.edge + o.pz.turn)
-				var edge3 := _deck3d(o.at + dir * ov.prad * o.pz.base.R / 106.0 * 0.85, OV_Y + 0.004)
+				var edge3 := _deck3d(o.at + dir * ov.prad * o.pz.base.R / 106.0 * 0.85, ov_y + 0.004)
 				var v := Vector3(edge3.x - at.x, 0.0, edge3.z - at.z).normalized()
 				n.basis = Basis(v.cross(Vector3.UP).normalized(), 0.16) * n.basis
 				n.position.y += 0.012
@@ -692,11 +749,11 @@ func _sync_oven() -> void:
 		var key := "p%d" % pz.id
 		seen[key] = true
 		var n := _oven_pizza(key, u)
-		var at := _deck3d(SHELF3D[min(i, SHELF3D.size() - 1)], 0.79)
+		var at := _deck3d(shelf3d[min(i, shelf3d.size() - 1)], shelf_y)
 		if peel_carry != null and pz == peel_carry.pz: at = _peel_carry_at()      # (on your peel)
 		var txt := ""
 		if dg != null and dg.pz == pz and dg.mode == "move":
-			at = _deck3d(dg.pos, OV_Y + 0.025)
+			at = _deck3d(dg.pos, ov_y + 0.025)
 			_hold(peel, at, r_m * 1.15 / 0.165, 0.0)
 			if ir and dg.pos.y < OvenView.MOUTH_Y: txt = "%d °C here" % ov.deck_at(dg.pos)
 		n.position = at
@@ -749,7 +806,8 @@ func _sync_fire(ov: Oven) -> void:
 		n.visible = true
 		# laid along the left wall on the coals, side by side, the next ones on top (as a pizzaiolo stacks them)
 		var lay := i % 3
-		n.position = at + Vector3(0.02 * sin(i * 2.1), 0.032 + 0.048 * (i / 3) + 0.006 * lay, 0.056 * (lay - 1) + 0.028 * (i / 3))
+		var fs: float = 1.4 if dome_oven else 1.0
+		n.position = at + Vector3(0.02 * sin(i * 2.1), 0.032 + 0.048 * (i / 3) + 0.006 * lay, 0.056 * (lay - 1) + 0.028 * (i / 3)) * fs
 		n.rotation = Vector3(0, 0.12 * sin(i * 2.7), PI / 2.0)
 		n.scale = Vector3.ONE * (0.6 + 0.4 * clamp(l.m, 0.0, 1.0))
 		var lm: StandardMaterial3D = n.material_override
@@ -767,7 +825,7 @@ func _sync_fire(ov: Oven) -> void:
 		var wd: float = f.w * (0.7 + 0.35 * clamp(fl, 0.0, 2.0))
 		f.node.visible = h > 0.004
 		f.node.scale = Vector3(wd, max(h, 0.001), wd)
-		f.node.position = f.base + Vector3(0.006 * sin(time * 7.0 + f.ph), OV_Y + 0.03 + h * 0.7 - f.base.y, 0)
+		f.node.position = f.base + Vector3(0.006 * sin(time * 7.0 + f.ph), ov_y + 0.03 + h * 0.7 - f.base.y, 0)
 	if oven_light != null:
 		var flick: float = 1.0 + (0.12 * sin(time * 11.0) + 0.08 * sin(time * 27.0) if not flames.is_empty() else 0.0)
 		var heat: float = clamp((ov.dome - 100.0) / 380.0, 0.0, 1.3) if ov.def.feeds else 1.0
@@ -964,16 +1022,16 @@ func _job(job: String, node: Node3D, size: Vector3, offset: Vector3, label_at: V
 
 func _back_of_house() -> void:
 	# the fridge, with its thermometer, against the back wall
-	var fr := _prop("fridge", Vector3(-0.62, 0, 0.97), _mk_fridge)
-	_job("stores", fr, Vector3(0.7, 1.9, 0.7), Vector3(0, 0.95, 0), Vector3(0, 1.7, -0.36))
-	var th := _prop("thermometer", Vector3(-0.45, 1.45, 0.62), _mk_thermo)
+	var fr := _prop("fridge", Vector3(-0.6, 0, 0.855), _mk_fridge)
+	_job("stores", fr, Vector3(0.7, 2.0, 0.82), Vector3(0, 1.0, 0), Vector3(0, 1.7, -0.46))
+	var th := _prop("thermometer", Vector3(-0.43, 1.45, 0.44), _mk_thermo)
 	_job("temp_fridge", th, Vector3(0.14, 0.14, 0.08), Vector3.ZERO, Vector3(0, 0.16, -0.05))
 	if Stock.store_cap("freezer") > 0:
-		var fz := _prop("freezer", Vector3(1.3, 0, 1.08), _mk_freezer)
-		_job("temp_freezer", fz, Vector3(0.7, 0.9, 0.6), Vector3(0, 0.45, 0), Vector3(0, 1.05, 0))
+		var fz := _prop("freezer", Vector3(1.25, 0, 0.98), _mk_freezer)
+		_job("temp_freezer", fz, Vector3(0.74, 0.88, 0.58), Vector3(0, 0.44, 0), Vector3(0, 1.05, 0))
 	# the dry store shelves
-	var dry := _prop("drystore", Vector3(0.42, 0, 1.08), _mk_dry)
-	_job("dry", dry, Vector3(0.95, 1.9, 0.42), Vector3(0, 0.95, 0), Vector3(0, 1.75, -0.2))
+	var dry := _prop("drystore", Vector3(0.42, 0, 1.045), _mk_dry)
+	_job("dry", dry, Vector3(0.95, 1.9, 0.47), Vector3(0, 0.95, 0), Vector3(0, 1.75, -0.24))
 	# cleaning: the kitchen mop and bucket by the back door; the spray for the front by the hatch
 	var mop := _prop("mop", Vector3(-1.28, 0, 0.25), _mk_mop)
 	_job("clean_boh", mop, Vector3(0.4, 1.3, 0.4), Vector3(0, 0.6, 0), Vector3(0, 1.35, 0))
@@ -1001,9 +1059,9 @@ func _back_of_house() -> void:
 	add_child(tubs)
 	_job("prep", tubs, Vector3(0.3, 0.3, 0.7), Vector3(0, 0.12, 0), Vector3(0, 0.42, 0))
 	# the dough: the mixer (or bowl) and the proving trays
-	var mx := _prop("mixer" if int(Game.s.upg.mixer) > 0 else "bowl", Vector3(-1.38, 0.92, -1.0), _mk_mixer.bind(int(Game.s.upg.mixer) > 0))
+	var mx := _prop("mixer" if int(Game.s.upg.mixer) > 0 else "bowl", Vector3(-1.325, 0.92, -0.93), _mk_mixer.bind(int(Game.s.upg.mixer) > 0))
 	_job("dough", mx, Vector3(0.36, 0.55, 0.36), Vector3(0, 0.25, 0), Vector3(0, 0.66, 0))
-	var trays := _prop("dough_trays", Vector3(1.47, 0.92, -0.38), _mk_trays)
+	var trays := _prop("dough_trays", Vector3(1.47, 0.92, -0.395), _mk_trays)
 	_job("dough_trays", trays, Vector3(0.36, 0.4, 0.5), Vector3(0, 0.15, 0), Vector3(0, 0.5, 0))
 	# the opening checklist on its clipboard, and the sign at the hatch
 	var cb := _prop("clipboard", Vector3(-0.98, 1.55, -1.08), _mk_clipboard)
@@ -1536,7 +1594,7 @@ func _look_at(v: String, snap: bool = false) -> void:
 		_vr_turn = ""
 		_faced = ""
 		t_pitch = 0.0
-		t_lean = Vector3.ZERO if (ARMode.active or XRRig.active) else (CLOSED_LEAN.get(v, STATION_LEAN.get(v, Vector3.ZERO)) if svc == null else STATION_LEAN.get(v, Vector3.ZERO))
+		t_lean = Vector3.ZERO if (ARMode.active or XRRig.active) else (closed_lean.get(v, station_lean.get(v, Vector3.ZERO)) if svc == null else station_lean.get(v, Vector3.ZERO))
 		t_fov = VRView.FOV
 		last_view = v
 		return
@@ -1547,13 +1605,13 @@ func _look_at(v: String, snap: bool = false) -> void:
 			t_yaw = st.x - gyro.x
 			t_pitch = st.y - gyro.y
 		_faced = ""
-		t_lean = (CLOSED_LEAN.get(v, STATION_LEAN.get(v, Vector3.ZERO)) if svc == null else STATION_LEAN.get(v, Vector3.ZERO))
+		t_lean = (closed_lean.get(v, station_lean.get(v, Vector3.ZERO)) if svc == null else station_lean.get(v, Vector3.ZERO))
 		t_fov = STATION_FOV.get(v, 74.0)
 		last_view = v
 		return
 	t_yaw = st.x
 	t_pitch = st.y
-	t_lean = (CLOSED_LEAN.get(v, STATION_LEAN.get(v, Vector3.ZERO)) if svc == null else STATION_LEAN.get(v, Vector3.ZERO))
+	t_lean = (closed_lean.get(v, station_lean.get(v, Vector3.ZERO)) if svc == null else station_lean.get(v, Vector3.ZERO))
 	t_fov = STATION_FOV.get(v, 74.0)
 	gyro = Vector2.ZERO
 	if snap:
@@ -3051,7 +3109,7 @@ func _xr_turner(i: int) -> void:
 	var ovv: OvenView = ctrls.oven
 	var b := _peel_blade(i)
 	var dp := _deck2d(b)
-	var at_deck: bool = absf(b.y - OV_Y) < 0.035
+	var at_deck: bool = absf(b.y - ov_y) < 0.035
 	if held.on != null and not ov.items.has(held.on):
 		held.on = null
 		ovv.drag = null
@@ -3087,14 +3145,14 @@ func _xr_turner(i: int) -> void:
 				ovv._up(dp)
 				held.on = null
 		"under":
-			if dp.distance_to(o.at) > pr * 0.6 or b.y < OV_Y - 0.04: held.on = null
-			elif b.y > OV_Y + 0.06:
+			if dp.distance_to(o.at) > pr * 0.6 or b.y < ov_y - 0.04: held.on = null
+			elif b.y > ov_y + 0.06:
 				ovv.drag = {"pz": o.pz, "o": o, "mode": "dome", "pos": o.at, "start": o.at, "last": o.at, "t0": 0.0}
 				ovv.dome(ovv.drag)
 				held.mode = "dome"
 				XRRig.pulse(i, 0.4, 0.04)
 		"dome":
-			if b.y < OV_Y + 0.03 or dp.distance_to(o.at) > pr:
+			if b.y < ov_y + 0.03 or dp.distance_to(o.at) > pr:
 				ovv._up(o.at)
 				held.on = null
 
@@ -3107,7 +3165,7 @@ func _peel_carry_at() -> Vector3:
 ## in a headset, the launching peel standing by the oven, to take by its handle (made the first time it is needed)
 func _make_peel_stand() -> void:
 	if peel_stand != null or svc == null: return
-	peel_stand = _stand("peel", Vector3(0.84, 0.0, -0.2))
+	peel_stand = _stand("peel", Vector3(0.84, 0.0, -0.2))          # (leaning on the front of the oven, or its landing)
 	if Equip.has("turner"): turner_stand = _stand("turner", Vector3(0.84, 0.0, 0.66))
 	job_labels.peel = _small_label("Peel", Vector3(-0.06, 0.1, 0), peel_stand)
 	if turner_stand != null: job_labels.turner = _small_label("Turning peel", Vector3(-0.06, 0.1, 0), turner_stand)
@@ -3147,7 +3205,7 @@ func _peel_blade(i: int) -> Vector3:
 
 ## a point in the oven (the deck's own units), from the kitchen
 func _deck2d(p: Vector3) -> Vector2:
-	return Vector2((p.z - OV_Z0) / OV_S, OvenView.MOUTH_Y - (p.x - OV_XM) / OV_S)
+	return Vector2((p.z - ov_z0) / ov_sz, OvenView.MOUTH_Y - (p.x - ov_xm) / ov_sx)
 
 ## each frame with the peel in your hand: slid under a pizza (on the landing shelf by the oven or on the deck) it takes
 ## it on; with a pizza on it and the blade over the deck, a sharp pull back (or the trigger) slides it off there; a baked
@@ -3166,11 +3224,11 @@ func _xr_peel(i: int, h: Dictionary, dt: float) -> void:
 		if b.distance_to(held.last) < 0.12: return
 		held.last = null
 	var ov: Oven = svc.oven
-	var r_m: float = ov.prad * OV_S
+	var r_m: float = ov.prad * ov_sz
 	if peel_carry == null:
 		# under a pizza on the landing shelf, or one of yours on the deck
 		for k in ov.shelf.size():
-			var at := _deck3d(SHELF3D[mini(k, SHELF3D.size() - 1)], 0.79)
+			var at := _deck3d(shelf3d[mini(k, shelf3d.size() - 1)], shelf_y)
 			if Vector2(b.x - at.x, b.z - at.z).length() < r_m * 0.6 and absf(b.y - at.y) < 0.04:
 				peel_carry = {"pz": ov.shelf[k], "from": "shelf"}
 				held.last = b
@@ -3193,7 +3251,7 @@ func _xr_peel(i: int, h: Dictionary, dt: float) -> void:
 	if not jerk: return
 	var pz: Pizza = peel_carry.pz
 	var dp := _deck2d(b)
-	if absf(b.y - OV_Y) < 0.08 and ov.on_floor(dp, ov.prad):
+	if absf(b.y - ov_y) < 0.08 and ov.on_floor(dp, ov.prad):
 		if peel_carry.from == "board": svc.board.erase(pz)
 		if ov.free_place():
 			if ov.spot_ok(dp): svc.oven_load(pz, ov.free_slot(), dp)
@@ -3289,7 +3347,7 @@ func _xr_let_go(i: int, palm: Vector3) -> void:
 				_drop_handful(p)
 			svc.put_down()                                  # (the rest goes back in the pan)
 		"log":
-			if svc != null and svc.oven.def.feeds and palm.distance_to(_deck3d(svc.oven.fire_pos)) < 0.6:
+			if svc != null and svc.oven.def.feeds and (palm.distance_to(_deck3d(svc.oven.fire_pos)) < 0.6 or palm.distance_to(_oven_mouth()) < 0.3):
 				svc.add_log()
 				Art.sfx("log")
 		"flour":

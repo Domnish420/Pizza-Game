@@ -32,6 +32,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from common import DXM, DVZ          # (where the dome oven's log store is)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MODELS = os.path.join(ROOT, "assets", "models")
 OUTDIR = "/tmp/previews"
@@ -41,12 +42,14 @@ ROOMS = ("room.van", "room.kitchen", "dining")
 MOUNTED = {"counter": "ticket rail on the wall", "counter.side": "ladle rail and peel on the wall",
            "prep": "tablet, shelf and jars on the wall", "thermometer": "on the fridge door", "clipboard": "on the wall", "timeclock": "on the wall above the pass",
            "sign": "hangs in the hatch", "boxes": "wall shelf", "ticket": "clipped to the ticket rail",
-           "ladle.*": "hangs on the ladle rail", "hand.*": "held by the camera", "oven_door.*": "shuts the oven's mouth"}
+           "ladle.*": "hangs on the ladle rail", "hand.*": "held by the camera", "oven_door.*": "shuts the oven's mouth",
+           "wall.*": "fills the right wall behind a deck oven"}
 
 
 # which way each model's front faces in the game (the player sees that side); everything else faces +Z
 FACING = {"oven.*": "-x", "logs": "-x", "prep": "+x", "mixer": "+x", "bowl": "+x", "fridge": "-z", "thermometer": "-z",
-          "freezer": "-z", "drystore": "-z", "trapbox": "-z", "mop": "+x", "crates": "+x", "hand.*": "-z", "oven_door.*": "-x"}
+          "freezer": "-z", "drystore": "-z", "trapbox": "-z", "mop": "+x", "crates": "+x", "hand.*": "-z", "oven_door.*": "-x",
+          "wall.*": "-x"}
 _B = {"+z": (0, -1, 0), "-z": (0, 1, 0), "+x": (1, 0, 0), "-x": (-1, 0, 0)}
 
 
@@ -437,12 +440,13 @@ def scene(name):
     load("street" if van else "dining")
     for k in ("counter", "counter.side", "prep"): load(k)
     load("oven.electric" if van else "oven.wood")
-    if not van: load("logs", (1.19, 0.6, 0.745))
+    if van: load("wall.patch_van")                              # (a deck oven stands in front of the dome's opening)
+    if not van: load("logs", (DXM + 0.08, 0.12, DVZ))         # in the dome oven's log store
     for k, p in [("pass", (1.5, 0.92, -1.02)), ("bin", (-0.62, 0.92, -0.78)), ("sheeter", (-0.62, 0.92, -0.45)),
-                 ("crates", (-1.2, 0, 0.75)), ("fridge", (-0.62, 0, 0.97)), ("thermometer", (-0.45, 1.45, 0.62)),
-                 ("freezer", (1.3, 0, 1.08)), ("drystore", (0.42, 0, 1.08)), ("mop", (-1.28, 0, 0.25)),
+                 ("crates", (-1.2, 0, 0.75)), ("fridge", (-0.6, 0, 0.855)), ("thermometer", (-0.43, 1.45, 0.44)),
+                 ("freezer", (1.25, 0, 0.98)), ("drystore", (0.42, 0, 1.045)), ("mop", (-1.28, 0, 0.25)),
                  ("spray", (0.62, 0.92, -0.52)), ("trapbox", (-1.3, 0, 1.12)), ("boxes", (1.32, 1.8, -1.0)),
-                 ("bowl" if van else "mixer", (-1.38, 0.92, -1.0)), ("dough_trays", (1.47, 0.92, -0.38)),
+                 ("bowl" if van else "mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.47, 0.92, -0.395)),
                  ("clipboard", (-0.98, 1.55, -1.08)), ("sign", (0.58, 1.66, -1.06)),
                  ("timeclock", (0.0, 2.11, -1.087))]:
         if k == "freezer" and van: continue

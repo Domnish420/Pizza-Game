@@ -20,9 +20,11 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "assets", "models")
 TEX = os.path.join(HERE, "tex")
 
-# The look (see DESIGN.md, "The art style"): chunky, rounded, toy-like props in warm ingredient colours,
-# painted-in shadows (ambient occlusion baked into vertex colours), soft materials and no bump maps.
+# The look (see DESIGN.md, "The art style"): heading for realism (December 2026): real-world sizes, small rounded
+# edges as made things have, photo-scanned and measured surfaces (pbr()), painted-in shadows (ambient occlusion
+# baked into vertex colours).
 ROUND = [True]          # boxes get rounded edges unless a model turns it off (the far-away street does)
+EDGE = 0.004            # the default edge radius: a folded or machined edge (the toy look had 14 mm)
 
 # ---------------------------------------------------------------- scene
 
@@ -75,10 +77,8 @@ def mat(name, col="#cccccc", rough=0.6, metal=0.0, tex=None, normal=None, uvs=1.
     """A material, made once per model. tex/normal name a generated texture (see TEXTURES); uvs is how many
     metres one repeat of the texture covers."""
     if name in MATS: return MATS[name]
-    # toy-like: painted metal rather than mirror steel, nothing glassy-hard, no bump maps
-    metal = min(metal, 0.3)
-    rough = max(rough, 0.32) if alpha is None else rough
-    normal = None
+    # (real values: the toy look capped metal at 0.3 and roughness at 0.32 and had no bump maps; see pbr() for the
+    # realistic surfaces with maps)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     m.use_backface_culling = True           # single-sided in the game, as in the preview checks (glTF doubleSided off)
@@ -372,6 +372,240 @@ def texture(name, kind="albedo"):
     img.name = key
     return img
 
+# ---------------------------------------------------------------- real materials
+# The realistic look (DESIGN.md, "The art style", December 2026): surfaces with a colour map, a normal map and a
+# roughness/metal map at real-world scale. Photo-scanned ones come from Poly Haven (CC0: free to use for anything,
+# no credit needed), downloaded once at 1k into tools/models/tex/ph; the made ones (stainless steel, glazed tiles,
+# marble, mosaic, firebrick) are generated here at 1k, with the measurements of the real thing.
+
+PH = os.path.join(TEX, "ph")
+PH_URL = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/{a}/{a}_{k}_{res}.jpg"
+
+
+def _fetch(asset, kind, res="1k"):
+    """one map of a Poly Haven texture (diff, nor_gl, arm), downloaded the first time"""
+    os.makedirs(PH, exist_ok=True)
+    path = os.path.join(PH, "%s_%s_%s.jpg" % (asset, kind, res))
+    if not os.path.exists(path):
+        import subprocess
+        part = path + ".part"
+        subprocess.run(["curl", "-sfL", "--retry", "3", "-o", part, PH_URL.format(res=res, a=asset, k=kind)], check=True)
+        os.replace(part, path)
+    return path
+
+
+def _save_jpg(key, a):
+    """an n x n x 3 array (0..1, stored as it is) as a cached JPEG in TEX"""
+    os.makedirs(TEX, exist_ok=True)
+    path = os.path.join(TEX, key + ".jpg")
+    n = a.shape[0]
+    img = bpy.data.images.new(key + "_tmp", n, n, alpha=False)
+    rgba = np.concatenate([np.clip(a, 0, 1), np.ones((n, n, 1))], -1).astype(np.float32)
+    img.pixels.foreach_set(rgba.ravel())              # row 0 is the bottom (v = 0), as Blender stores it
+    img.filepath_raw = path
+    img.file_format = "JPEG"
+    bpy.context.scene.render.image_settings.quality = 90
+    img.save()
+    bpy.data.images.remove(img)
+    return path
+
+
+def _load(path, name, data=False):
+    if name in bpy.data.images: return bpy.data.images[name]
+    img = bpy.data.images.load(path)
+    img.name = name
+    if data: img.colorspace_settings.name = "Non-Color"
+    return img
+
+
+def _height_normal(h, k):
+    """an OpenGL-style normal map (green up) from a height field; k is how steep one unit of height per pixel is"""
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k
+    nrm = np.stack([-dx, -dy, np.ones_like(h)], -1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    return nrm * 0.5 + 0.5
+
+
+def _frac(v): return v - np.floor(v)
+
+
+def real_tiles(n, nx, ny, tile, grout, size, grout_mm=3.0, bevel_mm=4.0, offset=False, var=0.03, rough=0.14,
+               grout_rough=0.85, seed=1, palette=None, lip=0.35, wave=0.15):
+    """glazed tiles, nx x ny to one texture of size metres: rounded edges, grout set back, each tile a touch different
+    in shade and very slightly tilted (lippage), the glaze a little wavy; palette gives each tile a colour from a list"""
+    x, y = _grid(n)
+    row = np.floor(y * ny)
+    xs = x * nx + (0.5 * (row % 2) if offset else 0.0)
+    ci = (np.floor(xs) % nx).astype(int)
+    ri = (row % ny).astype(int)
+    fx = _frac(xs); fy = y * ny - row
+    du = np.minimum(fx, 1 - fx) * size / nx * 1000.0          # millimetres to the nearest edge
+    dv = np.minimum(fy, 1 - fy) * size / ny * 1000.0
+    d = np.minimum(du, dv)
+    g = grout_mm / 2.0
+    t = np.clip((d - g) / bevel_mm, 0, 1)
+    edge = np.sqrt(1 - (1 - t) ** 2)                          # a rounded (cushion) edge
+    in_tile = d > g
+    rng = np.random.default_rng(seed)
+    rnd = rng.normal(0, 1, (ny, nx, 4))[ri, ci]
+    tilt = lip * (rnd[..., 1] * (fx - 0.5) + rnd[..., 2] * (fy - 0.5))
+    glaze = wave * fbm(n, 6, 4, seed + 5)
+    h = np.where(in_tile, 0.5 + 0.5 * edge + tilt * edge + glaze * edge, 0.25 + 0.1 * fbm(n, 64, 2, seed + 7))
+    if palette:
+        pal = np.array([_rgb(c) for c in palette])
+        pick = (np.abs(rng.normal(0, 1, (ny, nx))) * 1000).astype(int) % len(pal)
+        base = pal[pick[ri, ci]]
+    else:
+        base = np.broadcast_to(_rgb(tile), (n, n, 3))
+    shade = 1 + var * rnd[..., 0:1] + 0.02 * (fbm(n, 12, 3, seed + 9)[..., None] - 0.5)
+    tile_c = base * shade
+    tile_c = tile_c * (0.94 + 0.06 * edge[..., None])          # the glaze thins over the edge
+    gc = _rgb(grout)[None, None, :] * (0.9 + 0.2 * fbm(n, 48, 3, seed + 11)[..., None])
+    a = np.where(in_tile[..., None], tile_c, gc)
+    r = np.where(in_tile, rough + 0.05 * fbm(n, 16, 3, seed + 13) + 0.1 * (1 - edge), grout_rough)
+    return a, h, r, 0.0
+
+
+def real_steel(n, seed=17, col="#c9cbcc"):
+    """brushed stainless steel (the grain runs along u): a fine streaked finish, a little smudged"""
+    streak = np.zeros((n, n))
+    for i, (cx, cy, w) in enumerate([(3, 360, 0.5), (5, 700, 0.3), (2, 160, 0.2)]):
+        streak += w * _vnoise(n, cx, cy, seed + i * 7)
+    smudge = fbm(n, 3, 5, seed + 30)
+    prints = np.clip(fbm(n, 10, 3, seed + 40) - 0.62, 0, 1) * 4
+    # (the grain is far finer than a pixel at arm's length: it shows as a faint sheen, not as lines, so it barely
+    # moves the surface; the smudges and prints are what you see)
+    a = _rgb(col)[None, None, :] * (1 + 0.025 * (streak[..., None] - 0.5) - 0.03 * smudge[..., None])
+    r = 0.34 + 0.04 * (streak - 0.5) + 0.10 * (smudge - 0.5) + 0.10 * prints
+    h = streak * 0.2
+    return a, h, r, 1.0
+
+
+def real_marble(n, seed=13, size=1.4):
+    """honed Carrara marble: a white ground with soft grey clouds and a few long, gently wandering grey veins running
+    on the diagonal, broken into runs, each with a soft halo"""
+    x, y = _grid(n)
+    q1 = fbm(n, 2, 5, seed)
+    q2 = fbm(n, 3, 5, seed + 1)
+    # (whole numbers of waves across the tile, so it repeats without a seam)
+    v1 = np.abs(np.sin((x * 1.0 + y * 2.0 + q1 * 1.4) * math.pi * 2))
+    v2 = np.abs(np.sin((x * 3.0 - y * 1.0 + q2 * 1.8) * math.pi * 2))
+    m1 = np.clip((fbm(n, 3, 4, seed + 20) - 0.42) * 5, 0, 1)
+    m2 = np.clip((fbm(n, 4, 4, seed + 21) - 0.5) * 5, 0, 1)
+    fine = (np.clip(1 - v1 * 14.0, 0, 1) ** 2 * 0.75 + np.clip(1 - v1 * 3.0, 0, 1) ** 2 * 0.16) * m1
+    fine = fine + (np.clip(1 - v2 * 22.0, 0, 1) ** 2 * 0.45 + np.clip(1 - v2 * 5.0, 0, 1) ** 2 * 0.08) * m2
+    cloud = fbm(n, 4, 6, seed + 4)
+    ground = _rgb("#f0efeb")[None, None, :] * (0.99 - 0.045 * cloud[..., None])
+    vein = _rgb("#858a90")[None, None, :]
+    k = np.clip(fine, 0, 1)[..., None]
+    a = ground * (1 - k) + vein * k
+    r = 0.30 + 0.06 * fbm(n, 24, 3, seed + 12) + 0.06 * k[..., 0]
+    h = 0.02 * fbm(n, 32, 3, seed + 14)
+    return a, h, r, 0.0
+
+
+def real_plaster(n, col, seed=26, rough=0.8):
+    """smooth painted plaster: a fine orange-peel of paint, faint unevenness"""
+    peel = fbm(n, 96, 3, seed)
+    a = _rgb(col)[None, None, :] * (0.98 + 0.03 * fbm(n, 6, 4, seed + 1)[..., None])
+    return a, peel * 0.5 + 0.2 * fbm(n, 8, 3, seed + 2), rough + 0.08 * (peel - 0.5), 0.0
+
+
+# name: (pixels, generator, normal steepness)
+REAL = {
+    "steel": (1024, lambda n: real_steel(n), 0.05),
+    "steel_dark": (1024, lambda n: real_steel(n, 19, "#a9adb0"), 0.05),
+    # 150 x 75 mm white metro tiles in rows offset by half a tile; 0.6 m: 4 across, 8 up
+    "subway": (1024, lambda n: real_tiles(n, 4, 8, "#f3f2ee", "#c9c6bf", 0.6, grout_mm=2.5, bevel_mm=5.0, offset=True,
+                                          var=0.012, rough=0.1, seed=12), 3.0),
+    "marble": (1024, lambda n: real_marble(n), 1.0),
+    # 20 mm glass mosaic, the oven dome's (terracotta and copper reds)
+    "mosaic": (1024, lambda n: real_tiles(n, 24, 24, None, "#d9d2c3", 0.5, grout_mm=2.0, bevel_mm=1.2, var=0.06, rough=0.12,
+                                          seed=19, palette=["#b5472e", "#c8643a", "#9a3826", "#d9893f", "#7a2e22", "#a5402a"],
+                                          lip=0.12, wave=0.05), 2.0),
+    # 230 x 114 mm firebricks in a stretcher bond; 0.92 m: 4 across, 8 up
+    "firebrick": (1024, lambda n: real_tiles(n, 4, 8, "#d8bd92", "#a89a86", 0.92, grout_mm=4.0, bevel_mm=2.0, offset=True,
+                                             var=0.07, rough=0.85, grout_rough=0.95, seed=33, lip=0.2, wave=0.4), 2.0),
+    "ceiling": (512, lambda n: real_plaster(n, "#f2f1ed"), 1.0),
+}
+
+
+def _real_maps(name):
+    """the cached colour, normal and ARM (occlusion, roughness, metal) maps of a made material"""
+    keys = ["real_%s_%s" % (name, k) for k in ("diff", "nor", "arm")]
+    paths = [os.path.join(TEX, k + ".jpg") for k in keys]
+    if not all(os.path.exists(p) for p in paths):
+        size, gen, k = REAL[name]
+        a, h, r, metal = gen(size)
+        _save_jpg(keys[0], a)
+        _save_jpg(keys[1], _height_normal(h, k * size / 256.0))
+        arm = np.stack([np.ones((size, size)), np.clip(r, 0.02, 1), np.full((size, size), float(metal))], -1)
+        _save_jpg(keys[2], arm)
+    return paths
+
+
+def _tinted(path, tint, key):
+    """a copy of a colour map multiplied by a tint (sRGB), cached"""
+    out = os.path.join(PH, key + ".jpg")
+    if os.path.exists(out): return out
+    img = bpy.data.images.load(path)
+    n = img.size[0]
+    px = np.empty(n * img.size[1] * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    px[:, :3] *= _rgb(tint)[None, :]
+    img2 = bpy.data.images.new(key + "_tmp", img.size[0], img.size[1], alpha=False)
+    img2.pixels.foreach_set(px.ravel())
+    img2.filepath_raw = out
+    img2.file_format = "JPEG"
+    bpy.context.scene.render.image_settings.quality = 90
+    img2.save()
+    bpy.data.images.remove(img2)
+    bpy.data.images.remove(img)
+    return out
+
+
+def pbr(name, src, uvs=1.0, tint=None, normal_k=1.0, alpha=None):
+    """A realistic material: src is "ph:<asset>" (a Poly Haven scan) or a name in REAL (made here); uvs is how many
+    metres one repeat covers (a Poly Haven texture's real size is on its page); tint multiplies the colour map."""
+    if name in MATS: return MATS[name]
+    if src.startswith("ph:"):
+        a = src[3:]
+        diff, nor, arm = _fetch(a, "diff"), _fetch(a, "nor_gl"), _fetch(a, "arm")
+        if tint: diff = _tinted(diff, tint, "%s_diff_%s" % (a, tint.lstrip("#")))
+        pre = a
+    else:
+        diff, nor, arm = _real_maps(src)
+        pre = "real_" + src
+        if tint: diff = _tinted(diff, tint, "%s_diff_%s" % (pre, tint.lstrip("#")))
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.use_backface_culling = True
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = _load(diff, "%s_diff%s" % (pre, "_" + tint.lstrip("#") if tint else ""))
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    t2 = nt.nodes.new("ShaderNodeTexImage")
+    t2.image = _load(arm, pre + "_arm", data=True)
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(t2.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], b.inputs["Roughness"])
+    nt.links.new(sep.outputs["Blue"], b.inputs["Metallic"])
+    t3 = nt.nodes.new("ShaderNodeTexImage")
+    t3.image = _load(nor, pre + "_nor", data=True)
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = normal_k
+    nt.links.new(t3.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    if alpha is not None:
+        b.inputs["Alpha"].default_value = alpha
+        m.blend_method = "BLEND"
+    m["uvs"] = uvs
+    MATS[name] = m
+    return m
+
 # ---------------------------------------------------------------- shapes
 
 def _rot(rot):
@@ -414,7 +648,7 @@ def box(size, pos, m, bevel=None, seg=2, rot=(0, 0, 0), name="box", parent=None,
     out: seen from within (a chamber you look into), and invisible from outside"""
     if bevel is None:
         thin = min(size)
-        bevel = min(0.014, thin * 0.22) if ROUND[0] and thin >= 0.006 else 0.0
+        bevel = min(EDGE, thin * 0.22) if ROUND[0] and thin >= 0.006 else 0.0
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
@@ -672,9 +906,9 @@ def densify(ob, max_len):
     bm.free()
 
 
-def bake_ao(objs, dist=0.35, samples=32, tint=(0.56, 0.47, 0.44), strength=1.0, max_len=None, ground=True):
+def bake_ao(objs, dist=0.35, samples=32, tint=(0.5, 0.5, 0.5), strength=1.0, max_len=None, ground=True):
     """paint ambient occlusion into vertex colours (the game multiplies them into the colours): corners, creases and
-    where things meet the ground go softly darker, in a warm tint rather than black. Everything else in the scene
+    where things meet the ground go softly darker, neutral grey as real contact shadows are (never black). Everything else in the scene
     counts as an occluder, so a room can be baked with its fixtures standing in it."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -808,15 +1042,20 @@ def _plain(m):
     return True
 
 
-def flatten():
+def flatten(fine=True):
     """Fewer draw calls: every plain colour in the model (see _plain) is multiplied into the vertex colours, on top of
-    the baked shadows, and the faces share one material (or one for painted metal), so a model draws in one or two
-    calls per part instead of one per colour. Textured, glowing and see-through materials are left as they are.
+    the baked shadows, and the faces share one material per finish (roughness, metal or not), so a model draws in a
+    few calls per part instead of one per colour. Textured, glowing and see-through materials are left as they are.
     It looks the same: the game multiplies the vertex colours into the material's colour, which is now white. (The
     colour is stored as the sRGB value, because Godot's Compatibility renderer uses vertex colours as they are; on the
     Forward+ or Mobile renderer the material would need vertex_color_is_srgb.)"""
-    flat = mat("flat", "#ffffff", rough=0.6)
-    flat_metal = mat("flat_metal", "#ffffff", rough=0.4, metal=0.28)
+    def finish_of(b):
+        # plain colours share a material per finish: roughness to the nearest 0.1, metal or not (fine: the kitchen's
+        # real materials); or just matte and metal (the people, drawn in as few calls as possible)
+        mt = 1.0 if b.inputs["Metallic"].default_value > 0.5 else 0.0
+        r = round(b.inputs["Roughness"].default_value * 10) / 10.0 if fine else (0.35 if mt else 0.55)
+        return mat("flat_r%02d_m%d" % (int(r * 10), int(mt)), "#ffffff", rough=r, metal=mt)
+    flats = set()
     for ob in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
         me = ob.data
         if not me.materials or not me.color_attributes or not me.polygons: continue
@@ -824,13 +1063,15 @@ def flatten():
         if attr.domain != "CORNER": continue
         plain = {}
         for i, m in enumerate(me.materials):
-            if _plain(m) and m not in (flat, flat_metal):
+            if _plain(m) and m.name not in flats:
                 b = m.node_tree.nodes.get("Principled BSDF")
                 lin = np.array(b.inputs["Base Color"].default_value[:3], dtype=np.float32)
                 # the game's renderer (Godot's Compatibility) uses a vertex colour as it is, the way it uses a material
                 # colour written in sRGB: so the colour goes in as sRGB, times the shadow, exactly as it shaded before
                 srgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(np.maximum(lin, 0.0), 1.0 / 2.4) - 0.055)
-                plain[i] = (srgb.astype(np.float32), b.inputs["Metallic"].default_value > 0.1)
+                f = finish_of(b)
+                flats.add(f.name)
+                plain[i] = (srgb.astype(np.float32), f)
         if not plain: continue
         npoly = len(me.polygons)
         mi = np.empty(npoly, np.int32)
@@ -843,17 +1084,17 @@ def flatten():
         attr.data.foreach_get("color", col)
         col = col.reshape(-1, 4)
         mats = list(me.materials)
-        for extra in (flat, flat_metal):
-            if extra not in mats: mats.append(extra)
-        fi, fmi = mats.index(flat), mats.index(flat_metal)
+        for _, f in plain.values():
+            if f not in mats: mats.append(f)
         loop_poly = np.repeat(np.arange(npoly), lt)
         loop_idx = np.concatenate([np.arange(a, a + n) for a, n in zip(ls, lt)]) if npoly else np.zeros(0, np.int32)
-        for i, (rgb, metal) in plain.items():
-            faces = mi == i
+        orig = mi.copy()
+        for i, (rgb, f) in plain.items():
+            faces = orig == i
             if not faces.any(): continue
             loops = loop_idx[faces[loop_poly]]
             col[loops, :3] *= rgb[None, :]
-            mi[faces] = fmi if metal else fi
+            mi[faces] = mats.index(f)
         attr.data.foreach_set("color", col.ravel())
         # keep only the materials still used, in order, and renumber the faces
         used = sorted(set(mi.tolist()))

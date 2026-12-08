@@ -21,26 +21,30 @@
 	"materials":[
 		{
 			"name":"oak",
+			"normalTexture":{
+				"index":0
+			},
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":0
+					"index":1
 				},
-				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"metallicRoughnessTexture":{
+					"index":2
+				}
 			}
 		},
 		{
-			"name":"flat",
+			"name":"flat_r03_m0",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"roughnessFactor":0.30000001192092896
 			}
 		},
 		{
-			"name":"flat_metal",
+			"name":"flat_r06_m0",
 			"pbrMetallicRoughness":{
-				"metallicFactor":0.2800000011920929,
-				"roughnessFactor":0.4000000059604645
+				"metallicFactor":0,
+				"roughnessFactor":0.6000000238418579
 			}
 		}
 	],
@@ -85,27 +89,45 @@
 		{
 			"sampler":0,
 			"source":0
+		},
+		{
+			"sampler":0,
+			"source":1
+		},
+		{
+			"sampler":0,
+			"source":2
 		}
 	],
 	"images":[
 		{
 			"mimeType":"image/jpeg",
-			"name":"oak_albedo",
-			"uri":"tex/oak_albedo.jpg"
+			"name":"kitchen_wood_nor_gl_1k",
+			"uri":"tex/kitchen_wood_nor_gl_1k.jpg"
+		},
+		{
+			"mimeType":"image/jpeg",
+			"name":"kitchen_wood_diff_1k",
+			"uri":"tex/kitchen_wood_diff_1k.jpg"
+		},
+		{
+			"mimeType":"image/jpeg",
+			"name":"kitchen_wood_arm_1k",
+			"uri":"tex/kitchen_wood_arm_1k.jpg"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5123,
-			"count":62,
+			"count":64,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":62,
+			"count":64,
 			"max":[
 				-0.9498140215873718,
 				0.04571577161550522,
@@ -121,13 +143,13 @@
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":62,
+			"count":64,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":62,
+			"count":64,
 			"type":"VEC2"
 		},
 		{
@@ -139,53 +161,12 @@
 		{
 			"bufferView":5,
 			"componentType":5123,
-			"count":360,
-			"normalized":true,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":360,
-			"max":[
-				0.06355950981378555,
-				0.003800000064074993,
-				0.06262103468179703
-			],
-			"min":[
-				-0.058112792670726776,
-				0.003000000026077032,
-				-0.06262103468179703
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":360,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":8,
-			"componentType":5126,
-			"count":360,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":840,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":10,
-			"componentType":5123,
 			"count":301,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
-			"bufferView":11,
+			"bufferView":6,
 			"componentType":5126,
 			"count":301,
 			"max":[
@@ -201,113 +182,154 @@
 			"type":"VEC3"
 		},
 		{
-			"bufferView":12,
+			"bufferView":7,
 			"componentType":5126,
 			"count":301,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":13,
+			"bufferView":8,
 			"componentType":5126,
 			"count":301,
 			"type":"VEC2"
 		},
 		{
-			"bufferView":14,
+			"bufferView":9,
 			"componentType":5123,
 			"count":972,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":10,
+			"componentType":5123,
+			"count":360,
+			"normalized":true,
+			"type":"VEC4"
+		},
+		{
+			"bufferView":11,
+			"componentType":5126,
+			"count":360,
+			"max":[
+				0.06355950981378555,
+				0.003800000064074993,
+				0.06262103468179703
+			],
+			"min":[
+				-0.058112792670726776,
+				0.003000000026077032,
+				-0.06262103468179703
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":12,
+			"componentType":5126,
+			"count":360,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":13,
+			"componentType":5126,
+			"count":360,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":14,
+			"componentType":5123,
+			"count":840,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":496,
+			"byteLength":512,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":744,
-			"byteOffset":496,
+			"byteLength":768,
+			"byteOffset":512,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":744,
-			"byteOffset":1240,
+			"byteLength":768,
+			"byteOffset":1280,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":496,
-			"byteOffset":1984,
+			"byteLength":512,
+			"byteOffset":2048,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":336,
-			"byteOffset":2480,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":2880,
-			"byteOffset":2816,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":4320,
-			"byteOffset":5696,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":4320,
-			"byteOffset":10016,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":2880,
-			"byteOffset":14336,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1680,
-			"byteOffset":17216,
+			"byteOffset":2560,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":2408,
-			"byteOffset":18896,
+			"byteOffset":2896,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3612,
-			"byteOffset":21304,
+			"byteOffset":5304,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3612,
-			"byteOffset":24916,
+			"byteOffset":8916,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2408,
-			"byteOffset":28528,
+			"byteOffset":12528,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1944,
-			"byteOffset":30936,
+			"byteOffset":14936,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":2880,
+			"byteOffset":16880,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":4320,
+			"byteOffset":19760,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":4320,
+			"byteOffset":24080,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":2880,
+			"byteOffset":28400,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":1680,
+			"byteOffset":31280,
 			"target":34963
 		}
 	],
@@ -319,7 +341,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":32880,
+			"byteLength":32960,
 			"uri":"fp-peel-turning.bin"
 		}
 	]

@@ -1421,14 +1421,14 @@
 			"name":"shine",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.3199999928474426
+				"roughnessFactor":0.20000000298023224
 			}
 		},
 		{
-			"name":"flat",
+			"name":"flat_r05_m0",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"roughnessFactor":0.550000011920929
 			}
 		}
 	],
@@ -1593,14 +1593,14 @@
 		{
 			"bufferView":7,
 			"componentType":5123,
-			"count":12135,
+			"count":12128,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":12135,
+			"count":12128,
 			"max":[
 				0.4162730276584625,
 				1.954399824142456,
@@ -1616,25 +1616,25 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":12135,
+			"count":12128,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":10,
 			"componentType":5126,
-			"count":12135,
+			"count":12128,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":11,
 			"componentType":5121,
-			"count":12135,
+			"count":12128,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":12,
 			"componentType":5126,
-			"count":12135,
+			"count":12128,
 			"type":"VEC4"
 		},
 		{
@@ -1695,55 +1695,55 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":97080,
+			"byteLength":97024,
 			"byteOffset":17232,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":145620,
-			"byteOffset":114312,
+			"byteLength":145536,
+			"byteOffset":114256,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":145620,
-			"byteOffset":259932,
+			"byteLength":145536,
+			"byteOffset":259792,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":97080,
-			"byteOffset":405552,
+			"byteLength":97024,
+			"byteOffset":405328,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":48540,
-			"byteOffset":502632,
+			"byteLength":48512,
+			"byteOffset":502352,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":194160,
-			"byteOffset":551172,
+			"byteLength":194048,
+			"byteOffset":550864,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":90150,
-			"byteOffset":745332,
+			"byteOffset":744912,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":4160,
-			"byteOffset":835484
+			"byteOffset":835064
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":839644,
+			"byteLength":839224,
 			"uri":"fp-customer-3.bin"
 		}
 	]

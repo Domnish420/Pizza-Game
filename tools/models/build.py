@@ -22,7 +22,7 @@ from mathutils import Vector
 from common import PLACES
 
 # baking the painted-in shadows: how far occlusion reaches, and how finely big faces are cut to hold it
-BAKE = {"room.van": dict(dist=0.45, max_len=0.42), "room.kitchen": dict(dist=0.45, max_len=0.42),
+BAKE = {"room.van": dict(dist=0.45, max_len=0.2, samples=96), "room.kitchen": dict(dist=0.45, max_len=0.2, samples=96),
         "dining": dict(dist=0.9, max_len=1.0), "street": dict(dist=1.2, max_len=2.5)}
 
 
@@ -73,7 +73,8 @@ for k in keys:
             lib.bake_ao(targets, **_bake_opts(k, targets))
             if getattr(fn, "after", None): fn.after(**kw)      # e.g. soot painted inside an oven, over its baked shadows
             for o in occ: bpy.data.objects.remove(o)
-            lib.flatten()                                       # plain colours into the vertex colours: fewer draw calls
+            # plain colours into the vertex colours: fewer draw calls (the people in the fewest)
+            lib.flatten(fine=getattr(fn, "__module__", "") != "people")
         lib.export(k, animations=getattr(fn, "anims", False))   # (the people's moves: anims.py)
     except Exception:
         traceback.print_exc()

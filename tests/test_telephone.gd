@@ -99,7 +99,7 @@ func run() -> void:
 	await frames(2)                                 # (the line is heard from the next frame)
 	var dt = A._loops.get("dialtone")
 	check(w.hs_state == "ear" and not svc.on_call() and dt != null and dt.playing, "lifted with nobody calling: the dial tone", [w.hs_state, dt])
-	await wait(2.5)
+	await until(func(): return w.hs_state == "cradle", 8.0)       # (2.3 s of the game's time; a loaded machine's frames are slow)
 	check(w.hs_state == "cradle", "and it goes back", w.hs_state)
 
 	# busy with something else, you cannot answer

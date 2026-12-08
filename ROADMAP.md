@@ -155,7 +155,14 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       walking in and out at a walking pace, ordering, nodding, impatient, paying, taking their pizza, carrying the
       box out, sitting down at a chair, talking, eating (the hand brought to the mouth), getting up, the rider on the
       phone; heads turning to you; the crew too
-- [ ] The kitchen remodelled to look real and life-size (photo-scanned PBR materials, baked lighting for the Quest)
+- [x] The kitchen's surfaces and light made real: measured and photo-scanned PBR materials (brushed stainless,
+      subway tiles, marble, oak, quarry tiles, firebrick), a reflection probe so the steel shows the room, a filmic
+      (AgX) tonemap and neutral light; the equipment researched from real makers (tools/models/REFERENCE.md)
+- [x] A real-size wood oven (Ardente) built into the wall: a round deck 1.2 m across at 1.05 m, the mouth 520 mm,
+      the vault behind the wall, a log store in its base, a marble landing; the oven's deck map laid on it, so five
+      30 cm pizzas fit round the fire as in a real one
+- [ ] The rest of the kitchen remodelled life-size to the reference sheet (the deck ovens, the remaining props,
+      the topping rail's food), baked lighting for the Quest
 - [ ] The people remodelled in higher definition (on the same skeleton, so the moves carry over)
 - [x] The morning and evening in the same 3D kitchen: every job a prop you tap (deliveries, prep, wash-up, counter,
       dough, cleaning, traps, boxes, temperatures, stores, checklist, open / lock up); management on a phone

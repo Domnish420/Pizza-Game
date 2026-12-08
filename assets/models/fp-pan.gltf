@@ -20,10 +20,9 @@
 	],
 	"materials":[
 		{
-			"name":"flat_metal",
+			"name":"flat_r02_m1",
 			"pbrMetallicRoughness":{
-				"metallicFactor":0.2800000011920929,
-				"roughnessFactor":0.4000000059604645
+				"roughnessFactor":0.20000000298023224
 			}
 		}
 	],

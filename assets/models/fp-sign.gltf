@@ -21,26 +21,29 @@
 	"materials":[
 		{
 			"name":"walnut",
+			"normalTexture":{
+				"index":0
+			},
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":0
+					"index":1
 				},
-				"metallicFactor":0,
-				"roughnessFactor":0.550000011920929
+				"metallicRoughnessTexture":{
+					"index":2
+				}
 			}
 		},
 		{
-			"name":"flat",
+			"name":"flat_r09_m0",
 			"pbrMetallicRoughness":{
 				"metallicFactor":0,
-				"roughnessFactor":0.6000000238418579
+				"roughnessFactor":0.8999999761581421
 			}
 		},
 		{
-			"name":"flat_metal",
+			"name":"flat_r01_m1",
 			"pbrMetallicRoughness":{
-				"metallicFactor":0.2800000011920929,
-				"roughnessFactor":0.4000000059604645
+				"roughnessFactor":0.10000000149011612
 			}
 		}
 	],
@@ -85,27 +88,45 @@
 		{
 			"sampler":0,
 			"source":0
+		},
+		{
+			"sampler":0,
+			"source":1
+		},
+		{
+			"sampler":0,
+			"source":2
 		}
 	],
 	"images":[
 		{
 			"mimeType":"image/jpeg",
-			"name":"walnut_albedo",
-			"uri":"tex/walnut_albedo.jpg"
+			"name":"kitchen_wood_nor_gl_1k",
+			"uri":"tex/kitchen_wood_nor_gl_1k.jpg"
+		},
+		{
+			"mimeType":"image/jpeg",
+			"name":"kitchen_wood_diff_8a6a52",
+			"uri":"tex/kitchen_wood_diff_8a6a52.jpg"
+		},
+		{
+			"mimeType":"image/jpeg",
+			"name":"kitchen_wood_arm_1k",
+			"uri":"tex/kitchen_wood_arm_1k.jpg"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5123,
-			"count":314,
+			"count":338,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":314,
+			"count":338,
 			"max":[
 				0.20999999344348907,
 				0.11999999731779099,
@@ -121,13 +142,13 @@
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":314,
+			"count":338,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":314,
+			"count":338,
 			"type":"VEC2"
 		},
 		{
@@ -222,92 +243,92 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":2512,
+			"byteLength":2704,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3768,
-			"byteOffset":2512,
+			"byteLength":4056,
+			"byteOffset":2704,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3768,
-			"byteOffset":6280,
+			"byteLength":4056,
+			"byteOffset":6760,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2512,
-			"byteOffset":10048,
+			"byteLength":2704,
+			"byteOffset":10816,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2592,
-			"byteOffset":12560,
+			"byteOffset":13520,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":2400,
-			"byteOffset":15152,
+			"byteOffset":16112,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3600,
-			"byteOffset":17552,
+			"byteOffset":18512,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3600,
-			"byteOffset":21152,
+			"byteOffset":22112,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2400,
-			"byteOffset":24752,
+			"byteOffset":25712,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1488,
-			"byteOffset":27152,
+			"byteOffset":28112,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":672,
-			"byteOffset":28640,
+			"byteOffset":29600,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1008,
-			"byteOffset":29312,
+			"byteOffset":30272,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1008,
-			"byteOffset":30320,
+			"byteOffset":31280,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":672,
-			"byteOffset":31328,
+			"byteOffset":32288,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":384,
-			"byteOffset":32000,
+			"byteOffset":32960,
 			"target":34963
 		}
 	],
@@ -319,7 +340,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":32384,
+			"byteLength":33344,
 			"uri":"fp-sign.bin"
 		}
 	]

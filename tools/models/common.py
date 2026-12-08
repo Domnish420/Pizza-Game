@@ -1,5 +1,6 @@
 """The registry of models and the materials most of them share."""
-from lib import mat
+import math
+from lib import mat, pbr
 
 MODELS = {}
 
@@ -31,19 +32,19 @@ STEEL = "#cfd6da"
 
 
 # --- shared materials (made fresh for each model; lib.reset() clears them) ---
-# Steel is painted-looking and light, not a dark mirror; wood and marble have soft, low-detail textures.
-def steel(): return mat("steel", STEEL, rough=0.42, metal=0.25)
-def steel_dark(): return mat("steel_dark", "#a7b1b7", rough=0.45, metal=0.25)
-def chrome(): return mat("chrome", "#e6ebee", rough=0.32, metal=0.3)
-def black(): return mat("black", CHARCOAL, rough=0.55)
-def rubber(): return mat("rubber", "#3a3e41", rough=0.9)
-def white(): return mat("white_plastic", "#f6f4ee", rough=0.45)
-def marble(): return mat("marble", "#ffffff", rough=0.62, tex="marble", uvs=1.4)
-def oak(): return mat("oak", "#ffffff", rough=0.6, tex="oak", uvs=0.6)
-def walnut(): return mat("walnut", "#ffffff", rough=0.55, tex="walnut", uvs=0.6)
+# Real surfaces (pbr): brushed stainless, honed Carrara marble, oak, walnut; polished chrome is a plain mirror-ish metal.
+def steel(): return pbr("steel", "steel", uvs=0.5)
+def steel_dark(): return pbr("steel_dark", "steel_dark", uvs=0.5)
+def chrome(): return mat("chrome", "#e3e6e8", rough=0.12, metal=1.0)
+def black(): return mat("black", "#26292b", rough=0.5)
+def rubber(): return mat("rubber", "#2c2f31", rough=0.9)
+def white(): return mat("white_plastic", "#f1f0eb", rough=0.4)
+def marble(): return pbr("marble", "marble", uvs=1.4)
+def oak(): return pbr("oak", "ph:kitchen_wood", uvs=0.6)
+def walnut(): return pbr("walnut", "ph:kitchen_wood", uvs=0.6, tint="#8a6a52")
 def kraft(): return mat("kraft", "#ffffff", rough=0.85, tex="kraft", uvs=0.5)
-def glass(): return mat("glass", "#cfe6f0", rough=0.05, metal=0.0, alpha=0.22)
-def dark_glass(): return mat("dark_glass", "#253036", rough=0.35, metal=0.1)
+def glass(): return mat("glass", "#d8ecf2", rough=0.04, metal=0.0, alpha=0.18)
+def dark_glass(): return mat("dark_glass", "#1d2529", rough=0.1, metal=0.0)
 def red(): return mat("red", TOMATO, rough=0.45)
 def emit_warm(): return mat("emit_warm", "#ffe2b0", rough=0.5, emit="#ffd9a0", emit_k=3.0)
 def emit_cool(): return mat("emit_cool", "#f4fbff", rough=0.5, emit="#eaf6ff", emit_k=3.0)
@@ -52,7 +53,65 @@ def paint(name, col, rough=0.5): return mat(name, col, rough=rough)
 
 # where the game puts each prop (FPWorld), for baking a room with its fixtures standing in it
 PLACES = [("pass", (1.5, 0.92, -1.02)), ("bin", (-0.62, 0.92, -0.78)), ("crates", (-1.2, 0, 0.75)),
-          ("fridge", (-0.62, 0, 0.97)), ("freezer", (1.3, 0, 1.08)), ("drystore", (0.42, 0, 1.08)),
+          ("fridge", (-0.6, 0, 0.855)), ("freezer", (1.25, 0, 0.98)), ("drystore", (0.42, 0, 1.045)),
           ("mop", (-1.28, 0, 0.25)), ("trapbox", (-1.3, 0, 1.12)), ("boxes", (1.32, 1.8, -1.0)),
-          ("mixer", (-1.38, 0.92, -1.0)), ("dough_trays", (1.47, 0.92, -0.38)), ("clipboard", (-0.98, 1.55, -1.08)),
+          ("mixer", (-1.325, 0.92, -0.93)), ("dough_trays", (1.47, 0.92, -0.38)), ("clipboard", (-0.98, 1.55, -1.08)),
           ("timeclock", (0.0, 2.11, -1.087))]
+
+
+def bar_handle(p0, p1, out, off=0.035, r=0.0095, m=None):
+    """a tubular stainless pull handle from p0 to p1 (points on the surface it is fixed to), standing off it along
+    out (a unit vector) on two posts, as on a commercial fridge or counter door"""
+    from lib import tube
+    from mathutils import Vector
+    m = m or chrome()
+    a, b, o = Vector(p0), Vector(p1), Vector(out)
+    d = (b - a).normalized()
+    tube([a + o * off - d * 0.01, b + o * off + d * 0.01], r, m, seg=12, name="handle_bar")
+    for p in (a + d * 0.02, b - d * 0.02):
+        tube([p, p + o * off], r * 0.8, m, seg=10, name="handle_post")
+
+
+def badge(text_s, pos, rot, w, h, plate_col="#1c1e20", text_col="#d9dcdd", size=None, metal_text=True):
+    """a maker's name plate: a thin plate and raised letters, facing +Z before rot"""
+    from lib import box, text, _rot
+    from mathutils import Vector
+    rm = _rot(rot)
+    p = Vector(pos)
+    box((w, h, 0.002), tuple(p), mat("badge_" + plate_col, plate_col, rough=0.35, metal=0.0), rot=rot, bevel=0, name="badge")
+    q = p + (rm @ Vector((0, 0, 0.0012, 1.0))).to_3d()
+    text(text_s, tuple(q), mat("badge_text_" + text_col, text_col, rough=0.25, metal=1.0 if metal_text else 0.0),
+         size=size or h * 0.62, depth=0.0008, rot=rot, name="badge_text")
+
+
+# ---- the dome ovens' size and place (fixtures.dome_oven builds them, rooms.room opens the wall behind them; the game's
+# FPWorld.DOME_* follow these). A real Neapolitan oven, built into the right wall: see fixtures.py.
+DYD = 1.05                                   # the deck
+DXM = 1.35                                   # the mouth line: the face of the entrance arch (the deck map's y 250)
+DR, DVH = 0.6, 0.42                          # the floor's radius inside, the crown's height over the deck
+D_SZ, D_SX = DR / 197.9, DR / 121.3          # metres per deck-map unit across (z) and into the oven (x)
+DVX, DVZ = DXM + (250 - 124.5) * D_SX, 0.2   # the floor's centre (x 1.97)
+DMW, DMJ, DMH = 0.52, 0.19, 0.27             # the mouth: its width, its jambs' height, its height at the crown
+DFIRE = (DXM + (250 - 129) * D_SX, DVZ + (58 - 200) * D_SZ)     # the deck map's fire_pos (58, 129)
+WALL_X = 1.62                                # the kitchen side of the right wall
+DOME_F = (0.27, 0.62, 0.5)                   # the half-dome in the kitchen: its depth out from the wall, height, half-width
+LAND_X = 0.99                                # the landing's front edge
+
+
+def vault_height(r):
+    """the vault's height over the deck at r from its middle (0..DR): a low wall, then a quarter ellipse"""
+    t = min(max(r / DR, 0.0), 1.0)
+    return (DVH + 0.01) * (0.1 + 0.9 * math.sqrt(max(1.0 - t * t, 0.0)))
+
+
+def oven_hole(margin=0.012, n=24):
+    """the opening in the right wall behind a dome oven, as (z, y) round the wall: the vault's section where it
+    passes through the wall, a little bigger (the half-dome in front covers it)"""
+    dx = WALL_X - DVX
+    half = math.sqrt(max(DR * DR - dx * dx, 0.0)) + margin
+    pts = []
+    for i in range(n + 1):
+        u = -half + 2 * half * i / n
+        r = math.sqrt(dx * dx + u * u)
+        pts.append((DVZ + u, DYD - 0.015 + (vault_height(r) if r < DR else 0.0) + margin))
+    return [(DVZ + half, DYD - 0.015)] + pts[::-1] + [(DVZ - half, DYD - 0.015)]
