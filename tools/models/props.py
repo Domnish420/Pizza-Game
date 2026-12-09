@@ -831,6 +831,29 @@ def turning_peel():
     tube([(-0.95, 0.0272, 0), (-1.22, 0.0305, 0)], 0.016, oak(), name="grip")
 
 
+@model("oven_brush")
+def oven_brush():
+    """the oven brush: a 200 mm beech head with a block of brass bristles under it (their tips on the deck at y 0, the
+    head's middle at the origin, across Z) and a steel scraper blade along its back edge, on a long aluminium handle
+    with a wooden grip running back toward you along -X, tipped up as you hold it to sweep"""
+    beech = mat("brush_beech", "#c9a06a", rough=0.7)
+    brass = mat("brush_brass", "#b8913f", rough=0.45, metal=0.6)
+    steel = mat("brush_steel", "#a9b0b4", rough=0.35, metal=0.5)
+    alu = mat("peel_alu", "#d9dde0", rough=0.3, metal=0.3)
+    box((0.05, 0.03, 0.2), (0, 0.047, 0), beech, bevel=0.006, name="head")
+    # the bristles in tufts, 4 rows of 13, splayed a little at the tips
+    for r in range(4):
+        for k in range(13):
+            z = -0.09 + k * 0.015
+            x = -0.0165 + r * 0.011
+            box((0.007, 0.032, 0.009), (x, 0.016, z), brass, bevel=0.0, name="tuft")
+    box((0.003, 0.034, 0.19), (-0.028, 0.03, 0), steel, bevel=0.0, rot=(0, 0, -12), name="scraper")
+    # the handle: from a socket on the head's back, up and back to your hand
+    cyl(0.013, 0.04, (-0.03, 0.06, 0), steel, axis="x", seg=12, name="socket")
+    tube([(-0.04, 0.062, 0), (-0.3, 0.12, 0), (-1.25, 0.33, 0)], 0.011, alu, name="shaft")
+    tube([(-1.0, 0.276, 0), (-1.27, 0.335, 0)], 0.016, oak(), name="grip")
+
+
 # ---------------------------------------------------------------- oven doors (shut between services)
 # Both are placed like the ovens (scene coordinates): over the mouth (y 0.79..1.41, z -0.19..0.59), facing -X.
 

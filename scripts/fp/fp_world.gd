@@ -168,6 +168,7 @@ var xr_held: Array = [null, null]       # what each hand carries in its fist: {k
 var peel_carry = null                   # the pizza riding on the peel in your real hand: {pz, from: "shelf" / "board"}
 var peel_stand: Node3D = null           # where the launching peel stands by the oven (in a headset)
 var turner_stand: Node3D = null         # and the turning peel beside it (if you have one)
+var brush_stand: Node3D = null          # and the oven brush (if you have one)
 var wheel_rest: Node3D = null           # the pizza wheel lying on the board's counter (in a headset, if you have one)
 const WHEEL_R := 0.05                   # its wheel's radius (the model: tools/models/props.py, "cutter.wheel")
 const PEEL_REACH := 1.02                # from your fist to the middle of the peel's blade (metres)
@@ -248,13 +249,13 @@ func _ready() -> void:
 
 ## where the sounds come from in VR (Art.places): the fire, the logs and the peels at the oven; the bell at the pass;
 ## the customers (their murmur, an order, paying) beyond the hatch or in the dining room; the knock at the back door;
-## the time clock; a ticket on the rail; your hands' own sounds (a tap, a slap, a sprinkle, a scoop, a cut) at the hand
+## the time clock; a ticket on the rail; the oven brush at the oven; your hands' own sounds (a tap, a slap, a sprinkle, a scoop, a cut) at the hand
 ## that made them (snd_hand, moved each frame)
 var snd_hand: Node3D
 const HAND_SOUNDS := ["tap", "slap", "sprinkle", "scoop", "plop", "cut"]
 func _sound_places() -> void:
 	var front := Vector3(0, 1.25, -2.6 if dine else -1.8)
-	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, ov_zc), ["fire", "log", "peel"]], "pass": [PASS_AT + Vector3(0, 0.08, 0), ["bell"]],
+	var spots := {"oven": [Vector3(ov_xm + 0.34, ov_y + 0.15, ov_zc), ["fire", "log", "peel", "sweep"]], "pass": [PASS_AT + Vector3(0, 0.08, 0), ["bell"]],
 		"front": [front, ["murmur", "ding", "cash", "rain"]], "door": [Vector3(-1.58, 1.2, 0.75), ["knock"]],
 		"clock": [CLOCK_AT, ["punch"]], "rail": [Vector3(0, 1.9, -1.0), ["ticket"]]}
 	for k in spots:
@@ -669,6 +670,7 @@ var log_nodes := []                    # the logs burning on the fire bed
 var embers: MeshInstance3D
 var peel: Node3D                       # the launching peel, under a pizza you are sliding in or out
 var turner: Node3D                     # the turning peel
+var brush3d: Node3D                    # the oven brush, sweeping where you drag over the bare deck
 var grip_at = null                     # where your right hand holds the peel's handle (or null)
 var oven_door: Node3D
 var oven_display: Label3D                 # an electric deck's temperature display
@@ -736,6 +738,9 @@ func _oven_inside(kind: String, ov: Oven) -> void:
 	# the peels: the launching peel under a pizza you slide, the turning peel at the edge you turn
 	peel = _peel_model("peel", 0.165)
 	turner = _peel_model("peel.turning", 0.1)
+	brush3d = _peel_node("brush")
+	brush3d.visible = false
+	add_child(brush3d)
 
 ## a peel model (or a stand-in): its blade centred on the node, the handle back toward you along -X
 func _peel_model(key: String, blade_r: float) -> Node3D:
@@ -836,7 +841,9 @@ func _sync_oven() -> void:
 	var seen := {}
 	peel.visible = false
 	turner.visible = false
+	brush3d.visible = false
 	grip_at = null
+	if dg != null and dg.mode == "brush" and _xr_holding("brush") < 0: _hold(brush3d, _deck3d(dg.pos, ov_y + 0.005), 1.0, 0.0, 0.053, 0.222)
 	var ir: bool = Equip.has("ir_thermo") and ov.def.feeds
 	var ir_at = null                     # where your infrared thermometer is pointed (the spot a pizza is moving to)
 	var ir_t := 0.0
@@ -914,7 +921,9 @@ func _sync_display(t: float, dome := false) -> void:
 	if oven_display.text != s: oven_display.text = s
 
 ## a peel in your hand: blade at `at` (scaled), the handle back toward you, your right hand round its end
-func _hold(pl: Node3D, at: Vector3, s: float, yaw: float) -> void:
+## (`rise`: the handle's height over the blade where it leaves it, `slope`: how much it climbs as it runs back: the
+## oven brush's handle slopes up to your hand)
+func _hold(pl: Node3D, at: Vector3, s: float, yaw: float, rise: float = 0.03, slope: float = 0.0) -> void:
 	pl.visible = true
 	pl.position = at - Vector3(0, 0.005 * s, 0)
 	pl.scale = Vector3.ONE * s
@@ -924,11 +933,11 @@ func _hold(pl: Node3D, at: Vector3, s: float, yaw: float) -> void:
 	var lx := -0.4
 	var x := -0.45
 	while x >= -1.05:
-		var w: Vector3 = pl.global_transform * Vector3(x, 0.03, 0.0)
+		var w: Vector3 = pl.global_transform * Vector3(x, rise - slope * x, 0.0)
 		if cam.is_position_behind(w) or cam.unproject_position(w).y > vh * 0.8: break
 		lx = x
 		x -= 0.05
-	grip_at = pl.global_transform * Vector3(lx, 0.03, 0.0)
+	grip_at = pl.global_transform * Vector3(lx, rise - slope * lx, 0.0)
 
 ## the fire: the logs on it burning down (charring, shrinking), the coals glowing, flames as big as the fire is
 func _sync_fire(ov: Oven) -> void:
@@ -3189,6 +3198,7 @@ func _xr(_dt: float) -> void:
 		_xr_ladle_dip(i)
 		_xr_peel(i, h, _dt)
 		_xr_turner(i)
+		_xr_brush(i)
 		var tip := _xr_tip(i, h, o)
 		_xr_wheel(i)
 		_xr_mop(i, h, o)
@@ -3364,6 +3374,9 @@ func _xr_take(i: int, palm: Vector3) -> void:
 		"turner":
 			if svc == null or (xr_held[1 - i] != null and xr_held[1 - i].kind == "turner"): return
 			_xr_hold_peel(i, "turner")
+		"brush":
+			if svc == null or (xr_held[1 - i] != null and xr_held[1 - i].kind == "brush"): return
+			_xr_hold_peel(i, "brush")
 		"wheel":
 			if svc == null or (xr_held[1 - i] != null and xr_held[1 - i].kind == "wheel"): return
 			_xr_hold_wheel(i)
@@ -3386,27 +3399,37 @@ func _xr_hold_ladle(i: int, oz: int, _rack: Node3D) -> void:
 
 ## the launching peel in your fist: it reaches forward from your hand, its blade flat (worked out in the controller's
 ## grip frame, OpenXR's: -Z where your index finger points, +Y up), so it lies as a peel does whichever hand holds it
-## (the turning peel the same way: a small round blade on a longer handle)
+## (the turning peel the same way: a small round blade on a longer handle; the oven brush too, its head down below the
+## line of your arm where its handle slopes down to it)
 func _xr_hold_peel(i: int, kind: String = "peel") -> void:
 	var vh := _vr_hand(i)
 	var pl := _peel_node(kind)
 	(vh if vh != null else self).add_child(pl)
-	var reach: float = PEEL_REACH if kind == "peel" else TURNER_REACH
-	var in_grip := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(0, -0.02, -reach))
+	var reach: float = {"peel": PEEL_REACH, "turner": TURNER_REACH, "brush": BRUSH_REACH}[kind]
+	var in_grip := Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(0, -0.02 - (BRUSH_DROP if kind == "brush" else 0.0), -reach))
 	pl.transform = Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(90.0 if i == 1 else -90.0)), Vector3.ZERO).affine_inverse() * in_grip
-	var stand: Node3D = peel_stand if kind == "peel" else turner_stand
+	var stand: Node3D = {"peel": peel_stand, "turner": turner_stand, "brush": brush_stand}[kind]
 	if stand != null: stand.visible = false
 	xr_held[i] = {"kind": kind, "node": pl, "prev": null, "v": Vector3.ZERO, "trig": false, "last": null, "on": null, "mode": ""}
 
 ## a peel to hold: the launching peel or the turning peel, the models the oven uses (full size: you hold the end of
 ## the handle), its blade centred on the node and flat, the handle back along -X
 const TURNER_REACH := 1.08
+const BRUSH_REACH := 1.21       # the oven brush: its head this far forward of your fist ...
+const BRUSH_DROP := 0.29        # ... and this far down (its handle slopes up to your hand)
 func _peel_node(kind: String) -> Node3D:
 	var pl := Node3D.new()
-	var m := Art.model("fp.peel" if kind == "peel" else "fp.peel.turning")
+	var m := Art.model({"peel": "fp.peel", "turner": "fp.peel.turning", "brush": "fp.oven_brush"}[kind])
 	if m != null:
 		pl.add_child(m)
 		_shade(m)
+		return pl
+	if kind == "brush":
+		# the head across, the bristles' tips at the origin, the handle sloping up and back to your fist
+		_box(Vector3(0.05, 0.03, 0.2), Vector3(0, 0.047, 0), Color("c9a06a"), pl)
+		_box(Vector3(0.04, 0.032, 0.19), Vector3(0, 0.016, 0), Color("b8913f"), pl, 0.45, 0.5)
+		var hd := _cyl(0.011, 1.24, Vector3(-0.64, 0.2, 0), Color("d5d9db"), pl, 0.3)
+		hd.rotation_degrees.z = 90.0 - 12.5
 		return pl
 	var br := 0.17 if kind == "peel" else 0.1
 	_cyl(br, 0.006, Vector3(0, 0.003, 0), Color("d5d9db"), pl, 0.3)                 # the blade
@@ -3540,6 +3563,19 @@ func _xr_turner(i: int) -> void:
 				ovv._up(o.at)
 				held.on = null
 
+## each frame with the oven brush in your hand: its head down on the deck sweeps what it passes over (OvenView's brush)
+func _xr_brush(i: int) -> void:
+	var held = xr_held[i]
+	if held == null or held.kind != "brush" or svc == null: return
+	var b := _peel_blade(i)
+	var dp := _deck2d(b)
+	if absf(b.y - ov_y) > 0.03 or dp.y > OvenView.MOUTH_Y or not svc.oven.on_floor(dp, 0.0):
+		held.last = null
+		return
+	if held.last != null and (held.last as Vector2).distance_to(dp) > 0.5:
+		if svc.oven_brush(held.last, dp) and svc.oven.debris() > 0.05: XRRig.pulse(i, 0.15, 0.02)
+	held.last = dp
+
 ## where a pizza on your peel sits: on its blade
 func _peel_carry_at() -> Vector3:
 	for i in 2:
@@ -3551,6 +3587,7 @@ func _make_peel_stand() -> void:
 	if peel_stand != null or svc == null: return
 	peel_stand = _stand("peel", Vector3(peel_x, 0.0, -0.2))          # (leaning on the front of the oven, or its landing)
 	if Equip.has("turner"): turner_stand = _stand("turner", Vector3(peel_x, 0.0, 0.66))
+	if Equip.has("oven_brush"): brush_stand = _stand("brush", Vector3(peel_x, 0.0, 0.9))
 
 ## a peel leaning on the front of the oven beside the mouth: its blade on the floor, its handle up at your hand (the
 ## stand's origin is the end of the handle, where you take hold)
@@ -3567,11 +3604,11 @@ func _make_wheel_rest() -> void:
 
 func _stand(kind: String, at: Vector3) -> Node3D:
 	var pl := _peel_node(kind)
-	var br := 0.165 if kind == "peel" else 0.1
-	var reach: float = PEEL_REACH if kind == "peel" else TURNER_REACH          # the blade's middle from your fist
+	var br: float = {"peel": 0.165, "turner": 0.1, "brush": 0.05}[kind]
+	var reach: float = {"peel": PEEL_REACH, "turner": TURNER_REACH, "brush": Vector2(BRUSH_REACH, BRUSH_DROP).length()}[kind]   # the blade's middle from your fist
 	var st := Node3D.new()
 	add_child(st)
-	pl.rotation_degrees.z = -97.0                       # the handle up, leaning back against the oven
+	pl.rotation_degrees.z = -84.5 if kind == "brush" else -97.0       # the handle up, leaning back against the oven
 	var dir := Vector3(sin(deg_to_rad(7.0)), cos(deg_to_rad(7.0)), 0)
 	st.position = at + Vector3(0, 0.01 + br, 0) + dir * reach
 	pl.position = -dir * reach
@@ -3715,6 +3752,8 @@ func _xr_let_go(i: int, palm: Vector3) -> void:
 		"turner":
 			if turner_stand != null: turner_stand.visible = true
 			if held.on != null and ctrls.oven.drag != null: ctrls.oven._up(held.on.at)
+		"brush":
+			if brush_stand != null: brush_stand.visible = true
 		"peel":
 			if peel_stand != null: peel_stand.visible = true
 			peel_carry = null                                 # (a pizza on it stays where the kitchen has it: the shelf or the board)
@@ -4020,6 +4059,7 @@ func _xr_release(i: int) -> void:
 		if peel_stand != null: peel_stand.visible = true
 		peel_carry = null
 	if xr_held[i] != null and xr_held[i].kind == "wheel" and wheel_rest != null: wheel_rest.visible = true
+	if xr_held[i] != null and xr_held[i].kind == "brush" and brush_stand != null: brush_stand.visible = true
 	if xr_held[i] != null and xr_held[i].kind == "turner":
 		if turner_stand != null: turner_stand.visible = true
 		if xr_held[i].on != null and ctrls.oven.drag != null: ctrls.oven._up(xr_held[i].on.at)

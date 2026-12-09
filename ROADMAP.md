@@ -116,6 +116,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       takeaway steams itself soft; in 3D the first one waiting stands on the shelf, steaming while it is fresh
 - [x] Draining the fresh mozzarella: fior di latte and buffalo torn too recently weep whey into the pizza (a soupy
       middle, a slower underside, paler in 3D); torn first thing or the night before they have drained
+- [x] The oven floor: flour falls off every launch and chars black on the deck, logs puff ash round the fire, the next
+      pizza on the spot picks it up (black, bitter bottoms); the oven brush sweeps it, in 3D and in a headset
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

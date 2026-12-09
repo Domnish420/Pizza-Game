@@ -118,10 +118,10 @@ func adjust(a: Dictionary, rec: Dictionary, by_staff: bool) -> void:
 	if Data.DOUGHS[style].shape == "roll" and not has("docker"):
 		a.look -= 6.0
 		a.notes.append("Big bubbles in the base")
-	if Game.tier("oven").type == "wood" and not has("oven_brush"):
+	if by_staff and not has("oven_brush"):               # (yours pick up what is on the floor: Oven.land)
 		a.look -= 5.0
 		a.taste -= 4.0
-		a.notes.append("Ash on the bottom")
+		a.notes.append("Burnt flour and ash on the bottom")
 	if by_staff and turning_oven() and not has("turner"):
 		a.look -= 6.0
 		a.notes.append("Pale on one side")
@@ -312,7 +312,7 @@ func need(id: String) -> int:
 			var plan := G.dough_plan()
 			for st in plan: balls += int(plan[st])
 			return int(ceil(float(max(balls, Stock.dough_count())) / float(it.get("holds", 12)))) + 1
-		"oven_brush": return 1 if G.tier("oven").type == "wood" else 0
+		"oven_brush": return 1
 		"serving_board": return 0
 		"knife": return 1 + G.staff_of("prep").size()
 		"board":

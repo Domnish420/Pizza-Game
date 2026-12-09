@@ -539,6 +539,20 @@ it still is: past four grams (`Pizza.SOUPY`) the middle goes soupy (the review s
 gram up to fifteen), the underside bakes slower (`floor_k`: the water boils off first) and in 3D the middle stays
 pale. Torn, you are told to give it a few hours: tear it first thing, or the night before.
 
+**The oven floor** (`Oven.dust`, `soot`, `land`, `brush`, `_char`, `_ash_puff`; `Pizza.deck_black`). Flour falls off
+every pizza as it is slid in: a couple of grams (`SPILL`, more off a well-floured base) in a ring round where it lands,
+thicker on the side the peel came out, none under it. On the deck it chars: black in about half a minute at 430 °C,
+minutes on a deck oven at its setting, not at all on a cold one; every log thrown on puffs a little ash over the floor
+round the fire. A pizza laid down picks up three quarters of the black under it (`PICK`): a few specks nobody minds
+(`Pizza.BLACK_OK`), but a spot used again and again without brushing gets blacker each time, and past that the bottom
+is bitter (up to twelve points of taste and eight of look) and the review says to brush the floor between pizzas. The
+first time a pizza goes down on black you are told. Drag over the bare deck (not a pizza) and the oven brush sweeps it:
+brass bristles 20 cm across (`BRUSH_R`), most of what it passes over in one stroke, never from under a pizza; in 3D the
+brush is in your hand on the deck, in a headset it leans by the oven with the peels and you sweep with its head down
+on the deck. The specks are drawn on the deck (`OvenView._dirt`, pale flour and black). Without a brush you are told;
+an oven tender (or Marco) keeps the floor brushed, and the crew brush before they launch (without a brush in the
+kitchen their pizzas come out black underneath). Every oven needs one; the van starts with one.
+
 ### 2. The pizza and the bake
 
 In the 3D kitchen the pizza on the bench and the board is `Pizza3D` (see section 0); in the oven and the classic

@@ -48,6 +48,8 @@ var wet := 0.0             # how long the sauce has sat on the raw base (real se
                            #   and the longer it sits the more it sticks to the peel
 var stuck := 0.0           # how badly it stuck to the peel going in (0 slid off .. 1 stuck fast)
 var whey := 0.0            # grams of free whey on it, from fresh mozzarella torn too recently to have drained
+var deck_black := 0.0      # grams of charred flour and ash off the oven floor stuck to its bottom (Oven.land)
+const BLACK_OK := 0.4      # a few specks nobody minds; more and the bottom is black and bitter
 
 const SOAK := 60.0         # real seconds sauced before a base with no flour under it starts to stick; flour buys more
 const WHEY_K := 0.12       # torn fresh, a fior di latte weeps about an eighth of its weight in whey as it bakes
@@ -457,6 +459,10 @@ func assess(c: Dictionary) -> Dictionary:
 		a.taste -= 10.0 * clampf((base.flour - PizzaBase.BURNS) / 0.6 + 0.5, 0.5, 1.5)     # floury: it burns on the floor
 		a.notes.append("Burnt flour underneath: bitter")
 	if whey > SOUPY: a.taste -= clampf((whey - SOUPY) * 1.5, 0.0, 15.0)                   # whey pooled in the middle
+	if deck_black > BLACK_OK:                                                                # the oven floor not brushed
+		a.taste -= clampf((deck_black - BLACK_OK) * 6.0 + 2.0, 0.0, 12.0)
+		a.look -= clampf((deck_black - BLACK_OK) * 4.0 + 1.0, 0.0, 8.0)
+		a.notes.append("Black specks of burnt flour and ash stuck to the bottom: brush the oven floor between pizzas")
 	a.look = clamp(a.look, 0.0, 100.0)
 	a.taste = clamp(a.taste, 0.0, 100.0)
 

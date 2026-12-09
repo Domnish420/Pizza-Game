@@ -1571,6 +1571,7 @@ func step(dt: float) -> void:
 				to_pass(w.job, _plate(w.job, w.s.skill, false))
 				w.job = null
 			elif w.left <= 0 and slot >= 0:
+				if Equip.has("oven_brush"): oven.brush_all()                  # (a pizzaiolo brushes the floor before launching)
 				oven.load_staff(w.job, slot)
 				w.job.state = "oven"
 				w.job = null
@@ -1631,6 +1632,7 @@ func step(dt: float) -> void:
 	if c.fornaio or helps.has("oven"):
 		for o in oven.mine():
 			if o.pz.bake_avg() >= o.pz.bake_target: oven_pull(o, helps.has("oven"))
+		if (Equip.has("oven_brush") or helps.has("oven")) and oven.debris() > 0.6: oven.brush_all()      # (they keep the floor brushed)
 	# the dough on the side: the crew keeps trays coming out to temper (on your own, you take them out yourself)
 	if minute() - temper_at >= 10.0:
 		temper_at = minute()
@@ -2088,6 +2090,9 @@ func oven_load(pz: Pizza, slot: int, at: Vector2 = Vector2.INF) -> void:
 	_launch(pz)
 	oven.load_pizza(pz, slot, false, at)
 	pz.tk.state = "oven"
+	if pz.deck_black > Pizza.BLACK_OK and not black_told:
+		black_told = true
+		Kit.main.toast("It went down on burnt flour: the floor there is black with what earlier pizzas dropped, and it sticks to the bottom. Brush the deck between pizzas (drag over the bare floor).", true)
 	dirty = true
 	Art.sfx("peel", true)
 
@@ -2125,6 +2130,22 @@ func oven_pull(o: Dictionary, by_marco: bool = false) -> void:
 	if not by_marco and view == "oven" and oven.mine().is_empty() and oven.shelf.is_empty(): set_view("board")
 	dirty = true
 	Art.sfx("peel", true)
+
+## the oven brush swept over the bare deck from a to b (the deck's units): the flour and black on it go. False if you
+## have no brush (said once)
+var brush_told := false
+var black_told := false
+var swept := 0.0                 # grams brushed off the floor this service
+func oven_brush(a: Vector2, b: Vector2) -> bool:
+	if not Equip.has("oven_brush"):
+		if not brush_told:
+			brush_told = true
+			Kit.main.toast("You need an oven brush to sweep the floor. Order one from %s." % Equip.SHOP.name, true)
+		return false
+	var g := oven.brush(a, b)
+	swept += g
+	if g > 0.02: Art.sfx("sweep", true, 0.3)
+	return true
 
 ## the oven at opening: lit (a wood oven) or switched on (a deck) this morning, the morning job; got going by the boss
 ## if you work for one or on a training day; or stone cold

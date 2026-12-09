@@ -190,6 +190,16 @@ def peel():
     return norm(fade(x, ms_out=20), -10)
 
 
+def sweep():
+    """the oven brush swept over the stone: brass bristles scratching, a short stroke that swells and dies away"""
+    n = int(0.34 * SR)
+    t = np.arange(n) / SR
+    x = shaped_noise(0.34, 1800, 9000, tilt=-0.3) * np.sin(np.pi * t / t[-1]) ** 1.2
+    x *= 0.75 + 0.25 * periodic_am(n, 38.0, 1.0)            # (the tufts catching on the grain of the stone)
+    x += 0.25 * shaped_noise(0.34, 300, 1200) * np.sin(np.pi * t / t[-1]) ** 2
+    return norm(fade(x, ms_out=25), -13)
+
+
 def cut():
     """the pizza wheel rolling through the crust: a run of tiny crunches"""
     x = silence(0.46)
@@ -370,7 +380,7 @@ def rain():
     return norm(np.roll(x, -k), -9)
 
 
-SOUNDS = {f.__name__: f for f in (tap, ding, bell, cash, bad, up, punch, plop, scoop, sprinkle, slap, peel, cut, log, ring,
+SOUNDS = {f.__name__: f for f in (tap, ding, bell, cash, bad, up, punch, plop, scoop, sprinkle, slap, peel, sweep, cut, log, ring,
                                   knock, app, ticket, pickup, hangup, fire, murmur, room, rain, voice, dialtone)}
 LOOPS = ("fire", "murmur", "room", "rain", "voice", "dialtone")
 

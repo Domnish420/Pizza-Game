@@ -9,6 +9,7 @@ extends Control
 ##        has not, for leopard spots all round
 ##   hold a pizza's middle still a moment (the turning peel under all of it): it is held up to the dome ("doming") ->
 ##     the top and the cheese finish fast from the dome's heat and the base stops cooking; let go to set it back down
+##   drag over the bare deck (the oven brush)                -> sweeps the flour and the black off the floor there
 ## Art keys: "oven.<type>" (background), "oven.fire" (flame). Pizzas are drawn by PizzaDraw.
 
 const W := 400.0
@@ -17,7 +18,7 @@ const MOUTH_Y := 250.0     # anything dragged below this line has left the oven
 
 var svc: ServiceScreen
 var font: Font
-var drag = null            # {pz, o (deck item or null), mode "move"/"lift"/"dome", pos, start, last, t0 (when, on clock),
+var drag = null            # {pz, o (deck item or null), mode "move"/"lift"/"dome"/"brush", pos, start, last, t0 (when, on clock),
                            #   edge (lift: the lifted edge's angle on the pizza)}
 var clock := 0.0           # seconds, frame by frame
 const DOME_HOLD := 0.6     # a pizza's middle held still this long (seconds): it goes up to the dome
@@ -68,7 +69,9 @@ func _down(p: Vector2) -> void:
 		if o.auto: continue
 		var dd: float = p.distance_to(o.at)
 		if dd < _pizza_r(o.pz) * 1.3 and (best == null or dd < p.distance_to(best.at)): best = o
-	if best == null: return
+	if best == null:
+		if p.y < MOUTH_Y and ov.on_floor(p, 0.0): drag = {"pz": null, "o": null, "mode": "brush", "pos": p, "start": p, "last": p}
+		return
 	var centre: Vector2 = best.at
 	if p.distance_to(centre) < _pizza_r(best.pz) * 0.5:
 		drag = {"pz": best.pz, "o": best, "mode": "move", "pos": p, "start": p, "t0": clock}
@@ -82,6 +85,12 @@ func _down(p: Vector2) -> void:
 
 func _move(p: Vector2) -> void:
 	if drag.mode == "dome": return                   # (held up: it stays over its spot)
+	if drag.mode == "brush":
+		if not svc.oven_brush(drag.last, p): drag = null
+		else:
+			drag.pos = p
+			drag.last = p
+		return
 	drag.pos = p
 	if drag.mode == "lift": lift_push(p - drag.last)
 	drag.last = p
@@ -156,12 +165,15 @@ func _up(p: Vector2) -> void:
 	elif p.y > MOUTH_Y:
 		svc.oven_pull(dg.o)
 	elif ov.free_place():
-		if ov.spot_ok(p, dg.o): dg.o.at = p              # slide it nearer the fire or further away
+		if ov.spot_ok(p, dg.o):                          # slide it nearer the fire or further away
+			dg.o.at = p
+			ov.land(dg.o, false)
 	else:
 		var slot := _nearest_free(p, dg.o.slot)
 		if slot >= 0:
 			dg.o.slot = slot
 			dg.o.at = ov.pos[slot]
+			ov.land(dg.o, false)
 
 # ---------- drawing ----------
 ## the deck's heat as a faint glow: hotter is brighter and more orange (where a pizza will cook faster)
@@ -185,6 +197,59 @@ func _heat_glow(ov: Oven) -> void:
 	# one texel per cell, so each texel's centre lands on its cell's centre; filtered smoothly in between
 	draw_texture_rect(heat_tex, Rect2(Vector2.ZERO, Vector2(Oven.GW, Oven.GH) * Oven.GC), false)
 
+## what lies on the floor: loose flour as pale specks, charred flour and ash as dark ones, as thick as there is of each
+## (eight specks a side to each of the oven's cells, about 8 mm each). A few times a second, only the cells whose
+## amounts have moved on a step are drawn again (so a phone or a headset does not stutter on it).
+const SPECK := 8
+const STEPS := 12.0
+var dirt_img: Image
+var dirt_tex: ImageTexture
+var dirt_at := -1.0
+var dirt_lv := PackedInt32Array()       # each cell's drawn levels: black * 16 + flour
+var speck_n := PackedFloat32Array()      # each speck's own threshold: it shows once there is this much on its cell
+
+func _dirt(ov: Oven) -> void:
+	if ov.dust.is_empty(): return
+	var w := Oven.GW * SPECK
+	if dirt_img == null:
+		dirt_img = Image.create(w, Oven.GH * SPECK, false, Image.FORMAT_RGBA8)
+		speck_n.resize(w * Oven.GH * SPECK)
+		for j in speck_n.size(): speck_n[j] = fposmod(sin((j % w) * 12.9898 + (j / w) * 78.233) * 43758.5453, 1.0)
+		dirt_lv.resize(Oven.GW * Oven.GH)
+		dirt_lv.fill(0)
+		dirt_tex = ImageTexture.create_from_image(dirt_img)
+	if clock - dirt_at > 0.25:
+		dirt_at = clock
+		var changed := false
+		for i in dirt_lv.size():
+			var b := roundf((1.0 - exp(-ov.soot[i] / 0.2)) * STEPS) / STEPS        # (the share of its specks showing)
+			var f := roundf((1.0 - exp(-ov.dust[i] / 0.2)) * STEPS) / STEPS
+			var lv := int(b * STEPS) * 16 + int(f * STEPS)
+			if lv == dirt_lv[i]: continue
+			dirt_lv[i] = lv
+			changed = true
+			var x0 := (i % Oven.GW) * SPECK
+			var y0 := (i / Oven.GW) * SPECK
+			for y in range(y0, y0 + SPECK):
+				for x in range(x0, x0 + SPECK):
+					var n := speck_n[y * w + x]
+					var c := Color(0, 0, 0, 0)
+					if n < b: c = Color(0.09, 0.07, 0.055, 0.85)
+					elif n < b + f * (1.0 - b): c = Color(0.95, 0.92, 0.84, 0.7)
+					dirt_img.set_pixel(x, y, c)
+		if changed: dirt_tex.update(dirt_img)
+	draw_texture_rect(dirt_tex, Rect2(Vector2.ZERO, Vector2(Oven.GW, Oven.GH) * Oven.GC), false)
+
+## the brush's head on the deck where it sweeps, its handle back out of the mouth
+func _brush_head(p: Vector2) -> void:
+	var d: Vector2 = drag.pos - drag.start
+	var ang := 0.0 if d.length() < 1.0 else d.angle() + PI * 0.5
+	draw_set_transform(_off() + p * _k(), ang, Vector2(_k(), _k()))
+	draw_rect(Rect2(-Oven.BRUSH_R, -7, Oven.BRUSH_R * 2.0, 14), Color("b8913f"))
+	draw_rect(Rect2(-Oven.BRUSH_R, -4, Oven.BRUSH_R * 2.0, 8), Color("c9a06a"))
+	draw_set_transform(_off(), 0, Vector2(_k(), _k()))
+	draw_line(p, Vector2(p.x, MOUTH_Y + 40.0), Color("8a6a48"), 5.0)
+
 func _text(pos: Vector2, text: String, px: int, col: Color) -> void:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	draw_string(font, pos - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
@@ -195,6 +260,7 @@ func _draw() -> void:
 	var ov: Oven = svc.oven
 	draw_set_transform(off, 0, Vector2(k, k))
 	if draw3d:
+		_dirt(ov)
 		if ov.free_place():
 			_heat_glow(ov)
 			if drag != null and drag.mode == "move":
@@ -245,6 +311,7 @@ func _draw() -> void:
 			for i in 7:
 				var fl := sin(Time.get_ticks_msec() / 120.0 + i * 1.7)
 				draw_circle(ov.fire_pos + Vector2(fl * 5.0, -50 + i * 16), (9.0 + fl * 2.5) * lv, Color("ff8a2a") if i % 2 == 0 else Color("ffc94a"))
+	_dirt(ov)
 	# deck spots
 	for i in ov.slots:
 		if ov.item_in(i) == null: draw_arc(ov.pos[i], ov.prad, 0, TAU, 40, Color(1, 1, 1, 0.14), 1.5)
@@ -281,6 +348,7 @@ func _draw() -> void:
 		draw_arc(drag.o.at, _pizza_r(drag.pz) * 1.12, 0.0, TAU, 40, Color(1.0, 0.85, 0.5, 0.7), 3.0)
 		draw_line(drag.o.at, Vector2(drag.o.at.x, MOUTH_Y + 40.0), Color("8a6a48"), 5.0)
 	if drag != null and drag.mode == "dome": _text(Vector2(200, 304), "Up to the dome: the top finishes, the base stops", 12, Kit.CHEESE)
+	if drag != null and drag.mode == "brush" and not draw3d: _brush_head(drag.pos)
 	if drag != null and drag.mode == "lift" and not draw3d:
 		# the turning peel under the lifted side, its handle back out of the mouth
 		var e: Vector2 = drag.o.at + Vector2.from_angle(drag.edge + drag.pz.turn) * _pizza_r(drag.pz) * 0.85

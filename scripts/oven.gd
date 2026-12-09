@@ -122,11 +122,14 @@ func load_pizza(pz: Pizza, slot: int, auto: bool, at: Vector2 = Vector2.INF) -> 
 	shelf.erase(pz)
 	pz.stage = "oven"
 	var o := {"slot": slot, "at": pos[slot] if at == Vector2.INF else at, "owner": "me", "pz": pz, "mult": float(pz.d.bake), "auto": auto, "p": 0.0}
+	land(o)
 	items.append(o)
 	return o
 
 func load_staff(tk: Dictionary, slot: int) -> void:
-	items.append({"slot": slot, "at": pos[slot], "owner": "staff", "tk": tk, "p": 0.0, "mult": float(Data.DOUGHS[tk.rec.base].bake), "auto": true})
+	var o := {"slot": slot, "at": pos[slot], "owner": "staff", "tk": tk, "p": 0.0, "mult": float(Data.DOUGHS[tk.rec.base].bake), "auto": true}
+	land(o)
+	items.append(o)
 
 ## where a pizza can sit, on a deck you can place pizzas on freely (a wood oven): inside the chamber, off the fire,
 ## not on top of another pizza
@@ -148,6 +151,130 @@ func on_floor(p: Vector2, r: float) -> bool:
 	if p.y >= TUNNEL.z and p.x >= TUNNEL.x + r and p.x <= TUNNEL.y - r: return true
 	var q := (p - FLOOR_C) / (FLOOR_R - Vector2(r, r) * 0.85)
 	return q.length_squared() <= 1.0
+
+# ---------- what lies on the deck ----------
+## Flour falls off every pizza as it is slid in: round the spot it lands on, most on the side the peel is pulled back
+## out from. On a hot deck it chars (black in about half a minute at 430 °C, minutes on a cooler deck oven), and every
+## log thrown on puffs a little ash out over the floor round the fire. The next pizza laid over it picks up what is under
+## it, stuck to its bottom: black, bitter specks. So a pizzaiolo brushes the floor every few pizzas (the oven brush): a
+## swipe over the bare deck sweeps it off. Kept on the heat grid's cells (GW x GH, GC units each), in grams.
+const SPILL := 0.9         # g of flour a launch leaves round the pizza ...
+const SPILL_F := 2.0       # ... and this much more for each unit of flour under the base (PizzaBase.flour)
+const ASH_PUFF := 0.35     # g of ash a log puffs out over the floor round the fire
+const CHAR_T := 230.0      # flour on the deck chars above this (°C) ...
+const CHAR_S := 4.0        # ... going black in about this many oven seconds at 430 °C (half a minute, real), slower cooler
+const PICK := 0.75         # the share of what is under it a pizza picks up as it lands
+const BRUSH_R := 30.0      # half the brush head's width (a 20 cm head)
+const BRUSH_L := 22.0      # sweeping this far over a spot takes most of what is on it (1 - 1/e)
+var dust := PackedFloat32Array()    # g of loose flour on each cell
+var soot := PackedFloat32Array()    # g of black on each cell: charred flour and ash
+
+func _debris() -> void:
+	if dust.is_empty():
+		dust.resize(GW * GH)
+		soot.resize(GW * GH)
+
+## all the flour and black on the floor (g)
+func debris(black_only: bool = false) -> float:
+	var s := 0.0
+	for i in soot.size(): s += soot[i] + (0.0 if black_only else dust[i])
+	return s
+
+## the black on the floor under a circle of radius r at p (g)
+func black_under(p: Vector2, r: float) -> float:
+	var s := 0.0
+	for i in soot.size():
+		if soot[i] > 0.0: s += soot[i] * _under(cell_at(i).distance_to(p), r)
+	return s
+
+## how much of a cell whose centre is d from a pizza's middle lies under it (soft at the rim: the cells are coarse)
+static func _under(d: float, r: float) -> float:
+	return clampf((r - d) / GC + 0.5, 0.0, 1.0)
+
+## a pizza going down on the deck at o.at: first it picks up what is under it (the black sticks to its bottom), then the
+## flour that falls off it lands round it (`spill` false: only moved, nothing falls)
+func land(o: Dictionary, spill: bool = true) -> void:
+	_debris()
+	var pz = o.get("pz")
+	var r: float = prad * (pz.base.R / 106.0 if pz != null else 1.0)
+	var at: Vector2 = o.at
+	for i in soot.size():
+		var w := _under(cell_at(i).distance_to(at), r)
+		if w <= 0.0: continue
+		var got := soot[i] * PICK * w
+		soot[i] -= got
+		dust[i] -= dust[i] * PICK * w                    # (loose flour too, baked into its bottom: harmless)
+		if pz != null: pz.deck_black += got
+	if not spill: return
+	var g: float = SPILL + SPILL_F * clampf(pz.base.flour if pz != null else 0.4, 0.0, 2.2)
+	var ws := PackedFloat32Array()
+	ws.resize(soot.size())
+	var tot := 0.0
+	for i in soot.size():
+		var c := cell_at(i)
+		if not on_floor(c, 0.0): continue
+		var v := c - at
+		var d := v.length()
+		var w := exp(-pow((d - r * 1.15) / (r * 0.2), 2))           # a ring just outside its rim ...
+		if d > 0.0: w *= 1.0 + 1.5 * maxf(v.y / d, 0.0)          # ... thicker toward the mouth, where the peel came out
+		ws[i] = w
+		tot += w
+	if tot <= 0.0: return
+	for i in soot.size(): dust[i] += g * ws[i] / tot
+
+## a log thrown on: a puff of ash settles over the floor round the fire
+func _ash_puff() -> void:
+	_debris()
+	var ws := PackedFloat32Array()
+	ws.resize(soot.size())
+	var tot := 0.0
+	for i in soot.size():
+		var c := cell_at(i)
+		if not on_floor(c, 0.0): continue
+		ws[i] = exp(-pow(c.distance_to(fire_pos) / 85.0, 2))
+		tot += ws[i]
+	if tot <= 0.0: return
+	for i in soot.size(): soot[i] += ASH_PUFF * ws[i] / tot
+
+## the flour on the hot deck charring (dt oven seconds)
+func _char(dt: float) -> void:
+	if dust.is_empty(): return
+	for i in dust.size():
+		if dust[i] <= 0.0: continue
+		var c := cell_at(i)
+		var t: float = deck_at(c) if def.feeds else deck_t
+		var k: float = maxf(t - CHAR_T, 0.0) / (430.0 - CHAR_T) / CHAR_S * dt
+		if k <= 0.0: continue
+		var b: float = dust[i] * minf(k, 1.0)
+		dust[i] -= b
+		soot[i] += b
+
+## the brush swept over the deck from a to b: what lies within the head's reach goes (not from under a pizza). Returns
+## the grams swept off
+func brush(a: Vector2, b: Vector2) -> float:
+	_debris()
+	var ln := a.distance_to(b)
+	if ln <= 0.0: return 0.0
+	var f := 1.0 - exp(-ln / BRUSH_L)
+	var got := 0.0
+	for i in soot.size():
+		if soot[i] + dust[i] <= 0.0: continue
+		var c := cell_at(i)
+		if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) > BRUSH_R: continue
+		if items.any(func(o): return c.distance_to(o.at) < prad * 0.9): continue
+		got += (soot[i] + dust[i]) * f
+		soot[i] *= 1.0 - f
+		dust[i] *= 1.0 - f
+	return got
+
+## the whole floor brushed (between services, or by an oven tender): what is not under a pizza goes
+func brush_all() -> void:
+	_debris()
+	for i in soot.size():
+		var c := cell_at(i)
+		if items.any(func(o): return c.distance_to(o.at) < prad * 0.9): continue
+		soot[i] = 0.0
+		dust[i] = 0.0
 
 # ---------- heat ----------
 func level() -> float:
@@ -185,6 +312,7 @@ func add_log(grade: float) -> void:
 		return
 	logs.append({"age": 0.0, "m": 1.0, "g": grade})
 	fire = power()
+	_ash_puff()
 
 ## move everything on by dt seconds. speed scales bake time (below 1 = faster). Returns staff pizzas that are done.
 ## The times in here (bake seconds, logs, coals, the dome and the deck) are the test pace's: `tempo` stretches them.
@@ -193,6 +321,7 @@ func step(dt: float, speed: float) -> Array:
 	dt /= tempo
 	if def.feeds: _burn(dt)
 	else: _heat_deck(dt)
+	_char(dt)
 	if fault == "thermocouple" and on:           # a worn thermocouple: the pilot holds a while, then the valve shuts
 		pilot -= dt
 		if pilot <= 0.0:

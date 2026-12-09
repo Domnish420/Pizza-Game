@@ -222,7 +222,7 @@
    "name": "Pizza oven brush and scraper",
    "cat": "pizza",
    "price": 34.99,
-   "desc": "Sweeps ash off the oven floor. Without it, wood-fired bases pick up ash.",
+   "desc": "Brass bristles and a scraper on a long handle: sweeps the flour that falls off every pizza (it burns black on the deck) and a wood fire's ash off the oven floor, or the next bases pick it up.",
    "rule": "oven_brush",
    "short": "oven brush"
   },
@@ -616,6 +616,7 @@
   "van": {
    "ladle_2": 1,
    "peel": 1,
+   "oven_brush": 1,
    "wheel": 1,
    "scraper": 1,
    "dough_tray": 2,
