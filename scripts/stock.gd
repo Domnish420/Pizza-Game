@@ -1013,12 +1013,46 @@ func dough_back() -> Array:
 	return [back, lost]
 
 ## put a tray in the fridge; returns how many balls fitted
-func add_dough(style: String, n: int, q: float, speed: int, grade: float, ball_cost: float) -> int:
+func add_dough(style: String, n: int, q: float, speed: int, grade: float, ball_cost: float, mt: float = DDT) -> int:
 	n = int(min(n, floor(max(0.0, store_free("fridge")) / DOUGH_LITRES)))
 	n = min(n, Equip.dough_room())
 	if n > 0:
-		Game.s.dough.append({"style": style, "n": n, "q": int(round(q)), "d": Game.s.day, "speed": speed, "g": grade, "c": ball_cost})
+		Game.s.dough.append({"style": style, "n": n, "q": int(round(q)), "d": Game.s.day, "speed": speed, "g": grade, "c": ball_cost, "mt": snappedf(mt, 0.1)})
 	return n
+
+# ---------- the dough's temperature off the mixer ----------
+## Yeast works by its temperature (about twice as fast for every 10 °C, as in `dough_over`). For a dough that proves
+## overnight in the fridge a baker aims it at about 23 °C coming off the mixer (the desired dough temperature), and gets
+## it there with the water: the flour is at the room's temperature, the mixer's friction warms the dough, and it ends
+## up at a third of room + flour + water + friction. So the water it wants is 3 x 23 - room - flour - friction: iced on
+## a hot day with a mixer that heats it, warm on a winter morning kneading by hand. Off the mixer over 27 °C the dough
+## races before the fridge cools it (ready tomorrow and over a day early, slack and sticky over 30); under 19 it is
+## slow (it needs a second night).
+const DDT := 23.0              # the desired dough temperature
+const MIX_HOT := 27.0
+const MIX_COLD := 19.0
+const FRICTION := [4.0, 14.0, 12.0, 12.0, 13.0]     # °C on the sum, by mixer: hands, planetary, the spirals
+const TAP_C := [11.0, 17.0, 13.0, 7.0]               # the cold tap (mains water) by season
+const ICED_C := 2.0
+
+func tap_c(day: int = -1) -> float:
+	return float(TAP_C[Game.season(day)])
+
+## the mixer's friction (kneading by hand while it is broken)
+func friction() -> float:
+	return float(FRICTION[0]) if Upkeep.broken("mixer") else float(FRICTION[clampi(int(Game.s.upg.mixer), 0, FRICTION.size() - 1)])
+
+## what a dough mixed with water at this temperature comes off the mixer at (°C)
+func mix_temp(water_c: float) -> float:
+	return (2.0 * kitchen_c() + water_c + friction()) / 3.0
+
+## the water that brings a dough out at the desired temperature
+func water_for(target: float = DDT) -> float:
+	return 3.0 * target - 2.0 * kitchen_c() - friction()
+
+## +1 it races (as heavy yeast does), -1 it is slow, 0 right
+static func mix_speed(t: float) -> int:
+	return 1 if t > MIX_HOT else (-1 if t < MIX_COLD else 0)
 
 ## the weight of every part for a given weight of flour: {ingredient id or "water": grams}
 func dough_parts(style: String, flour_g: float) -> Dictionary:

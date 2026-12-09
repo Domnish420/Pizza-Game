@@ -125,6 +125,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       sign it is ready); fresh logs on a cooled dome smoke it grey again
 - [x] Deliveries cool on the road: a drive of 6-24 minutes, a hot bag or a bare box, the air outside with the weather;
       lukewarm or cold by how far it went (no more coin toss)
+- [x] The dough's temperature off the mixer: the water picked against the kitchen's heat and the mixer's friction
+      (aim 23 °C); too warm it races and goes slack, too cold it is slow; iced on a hot day, warm on a cold one
 - [x] Toppings out of the fridge: on an unchilled counter a pan of cold food warms up and has four hours, all told
       (its oldest food's clock, carried back into the tub overnight), then it is binned; pans get three hours' trade,
       not a full pan; hard cheese, cured pepperoni, olives and the like keep; a chilled rail needs none of it

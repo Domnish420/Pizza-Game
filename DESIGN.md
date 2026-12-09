@@ -509,6 +509,19 @@ and stretching thin it 1.7 times as fast and the slap barely moves it (the bench
 at the oven the extra burns on the floor: a taste penalty and "Burnt flour underneath: bitter". The shader's `flour`
 dusts raw dough with pale, matte specks. Still to come: the dough's look under the fingers as it is worked.
 
+**The dough's temperature off the mixer** (`Stock.mix_temp`, `water_for`, `mix_speed`, `friction`, `tap_c`, `DDT`,
+`FRICTION`, `TAP_C`; the water row in `DoughGame`). Yeast works by its temperature, so a baker aims a dough that proves
+overnight in the fridge at about 23 °C coming off the mixer (the desired dough temperature) and gets it there with the
+water: the flour is at the kitchen's temperature, the kneading warms it (the sum's friction: hands 4 °C, a planetary
+mixer 14, a spiral 12; by hand while the mixer is broken), and the dough comes out at a third of room + flour + water +
+friction. The cold tap is 11 °C in spring, 17 in summer, 13 in autumn, 7 in winter. Before the water goes in you pick
+it: iced (2 °C), the cold tap, tepid (25) or hand-warm (35), or, with a probe thermometer, mixed to exactly what the
+sum asks for; the card says what it will come off at. Over 27 °C it races before the fridge cools it, as heavy yeast
+does (ready tomorrow and over a day early); over 30 it is slack and sticky to ball as well (up to 12 off its quality);
+under 19 it is slow (two nights). Too much yeast and too cold water cancel out. So a heatwave with a spiral mixer wants
+iced water and a winter morning kneading by hand wants it hand-warm. The lot keeps the temperature it came off at
+(`mt`). Cooks making the dough for you get it right.
+
 **Tempering the dough** (`Stock`: a dough lot's `out`; `PizzaBase.temp`, `over`, `give()`). Dough is cold-proved in
 the fridge, and a ball straight out of it (3 °C) is tight: it springs back. A tray comes out onto the side to temper a
 couple of hours before its balls are opened. A ball warms toward the kitchen's temperature by Newton's cooling

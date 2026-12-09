@@ -29,6 +29,9 @@ var cuts := []
 var scores := {}
 var speed := 0
 var total_lbl: Label
+var water_c := -999.0       # the water's temperature (°C; unset: the cold tap)
+var water_btns := []        # [[Button, °C]]
+var water_lbl: Label
 
 class KneadPad extends Control:
 	signal kneaded(dist: float)
@@ -106,6 +109,7 @@ func _build_measure() -> void:
 		head.add_child(bb)
 	add_child(head)
 	add_child(Kit.label("Hold a button to pour, tap it for a pinch. Stop inside the green mark. Nothing comes back out of the bowl, so the recipe is judged against the flour you actually added.", 17, Kit.MUTED, true))
+	_build_water()
 	var tg := _targets()
 	for p in d.parts:
 		var ing: String = p.ing
@@ -139,6 +143,53 @@ func _build_measure() -> void:
 	add_child(foot)
 	_refresh_measure()
 
+## the water's temperature, chosen before it goes in: with the room's and the mixer's heat it sets how warm the dough
+## comes off the mixer (`Stock.mix_temp`). With a probe thermometer you can mix it to exactly what the sum asks for.
+func _water_options() -> Array:
+	var out := [["Iced · %d °C" % roundi(Stock.ICED_C), Stock.ICED_C], ["Cold tap · %d °C" % roundi(Stock.tap_c()), Stock.tap_c()], ["Tepid · 25 °C", 25.0], ["Hand-warm · 35 °C", 35.0]]
+	if Equip.has("probe"):
+		var w: float = clampf(roundf(Stock.water_for()), Stock.ICED_C, 40.0)
+		out.append(["Mixed to %d °C (probe)" % roundi(w), w])
+	return out
+
+func _build_water() -> void:
+	if water_c < -100.0: water_c = Stock.tap_c()
+	water_btns = []
+	var wh := Kit.hbox(8)
+	wh.add_child(Kit.label("Water:", 18, Kit.MUTED))
+	for o in _water_options():
+		var c_: float = o[1]
+		var wb := Kit.button(o[0], func():
+			water_c = c_
+			_refresh_water(), "ghost", 16)
+		water_btns.append([wb, c_])
+		wh.add_child(wb)
+	add_child(wh)
+	water_lbl = Kit.label("", 16, Kit.MUTED, true)
+	add_child(water_lbl)
+	_refresh_water()
+
+func _refresh_water() -> void:
+	var poured: bool = float(added.get("water", 0.0)) > 0.0
+	for e in water_btns:
+		var on: bool = absf(water_c - e[1]) < 0.01
+		var b: Button = e[0]
+		b.disabled = poured and not on
+		var bg: Color = Kit.CHEESE if on else Kit.PANEL2
+		b.add_theme_stylebox_override("normal", Kit.box(bg, 10, 8))
+		b.add_theme_stylebox_override("hover", Kit.box(bg.lightened(0.06), 10, 8))
+		b.add_theme_stylebox_override("disabled", Kit.box(Color(bg, 0.35 if not on else 1.0), 10, 8))
+		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+			b.add_theme_color_override(st, Kit.DARK if on else Kit.INK)
+	var mt := Stock.mix_temp(water_c)
+	var by: String = "your hands add" if Stock.friction() <= Stock.FRICTION[0] else "the mixer adds"
+	var txt := "The kitchen and the flour are %d °C and %s about %d °C kneading. With water at %d °C it comes off at about %d °C (aim %d)." % [roundi(Stock.kitchen_c()), by, roundi(Stock.friction() / 3.0), roundi(water_c), roundi(mt), roundi(Stock.DDT)]
+	if mt > Stock.MIX_HOT: txt += " Too warm: it will race. Colder water."
+	elif mt < Stock.MIX_COLD: txt += " Too cold: it will be slow. Warmer water."
+	if water_lbl:
+		water_lbl.text = txt
+		water_lbl.add_theme_color_override("font_color", Kit.BASIL if absf(mt - Stock.DDT) <= 2.0 else (Kit.CHEESE if Stock.mix_speed(mt) == 0 else Kit.TOMATO))
+
 func _num(x: float) -> String:
 	return str(int(x)) if abs(x - round(x)) < 0.01 else ("%.2f" % x).rstrip("0")
 
@@ -153,6 +204,7 @@ func _refresh_measure() -> void:
 		if Equip.has(e.tool): e.val.text = "%s / %s %s" % [_fmt(added[ing], e.target), _fmt(e.target, e.target), _unit(ing)]
 		else: e.val.text = "%s? (no %s)" % [Equip.weigh(added[ing] * (1.0 + e.bias), e.tool).replace(" g", " " + _unit(ing)), "scales" if e.tool == "scales" else "jug"]
 	for k in added: total += added[k]
+	if water_lbl and float(added.get("water", 0.0)) > 0.0 and water_btns.size() > 0 and not water_btns.any(func(e): return e[0].disabled): _refresh_water()
 	if total_lbl: total_lbl.text = "On the scale: %s  ·  makes about %d balls of %d g" % [("%.2f kg" % (total / 1000.0)) if total >= 1000 else "%d g" % int(total), int(total / d.ball), d.ball]
 
 func _stop_pour() -> void:
@@ -228,7 +280,10 @@ func _mix() -> void:
 	scores.measure = clamp(100.0 - max(0.0, dev - 1.0) * 9.0, 0, 100) * 0.4 + avg * 0.6
 	scores.hyd = pct.water
 	var yr: float = pct.yeast / want.yeast
-	speed = 1 if yr > 1.6 else (-1 if yr < 0.55 else 0)
+	scores.yeast_speed = 1 if yr > 1.6 else (-1 if yr < 0.55 else 0)
+	if water_c < -100.0: water_c = Stock.tap_c()
+	scores.mt = Stock.mix_temp(water_c)
+	speed = clampi(int(scores.yeast_speed) + Stock.mix_speed(scores.mt), -1, 1)
 	step = 1
 	_build()
 
@@ -273,14 +328,16 @@ func _build_cut() -> void:
 
 func _finish() -> void:
 	var cut_s: float = (cuts[0] + cuts[1] + cuts[2]) / 3.0
-	var q: float = clamp(scores.measure * 0.5 + scores.knead * 0.3 + cut_s * 0.2 + c.proof_q + Equip.dough_q_bonus(), 0, 100)
+	var mt: float = scores.get("mt", Stock.DDT)
+	var slack: float = clampf((mt - 30.0) * 3.0, 0.0, 12.0)       # (over 30 °C it is slack and sticky to ball)
+	var q: float = clamp(clamp(scores.measure * 0.5 + scores.knead * 0.3 + cut_s * 0.2 + c.proof_q + Equip.dough_q_bonus(), 0, 100) - slack, 0, 100)
 	var total := 0.0
 	for k in added: total += added[k]
 	var balls := int(total / d.ball)
 	var grade: float = gsum / gw if gw > 0 else 2.0
 	var per_ball: float = _spent_total() / max(1, balls)
 	var tray_room := Equip.dough_room()
-	var fitted := Stock.add_dough(style, balls, q, speed, grade, per_ball)
+	var fitted := Stock.add_dough(style, balls, q, speed, grade, per_ball, mt)
 	Upkeep.used_mixer()
 	var mins: float = ceil(15.0 + 6.0 * kg / c.knead)
 	var notes := Day.spend(mins)
@@ -296,8 +353,12 @@ func _finish() -> void:
 	add_child(Kit.label("%s grade flour. Each ball cost %s to make. It took %d minutes; it is now %s." % [Data.grade_name(grade), Kit.cents(per_ball), mins, Data.hhmm(Day.now())], 18, Kit.MUTED, true))
 	if notes.size() > 0: add_child(Kit.label("\n".join(notes), 16, Kit.CHEESE, true))
 	var note := "It cold-proofs overnight and is ready tomorrow."
-	if speed > 0: note = "Heavy on the yeast: it will be ready tomorrow but overproofs a day early."
-	elif speed < 0: note = "Light on the yeast: it needs two nights before it is ready."
+	var ys: int = scores.get("yeast_speed", 0)
+	if speed > 0: note = ("Heavy on the yeast" if ys > 0 else "Off the mixer at %d °C, too warm" % roundi(mt)) + ": it will be ready tomorrow but overproofs a day early."
+	elif speed < 0: note = ("Light on the yeast" if ys < 0 else "Off the mixer at %d °C, too cold" % roundi(mt)) + ": it needs two nights before it is ready."
+	if speed == 0 and ys != 0: note = "Off the mixer at %d °C, and %s on the yeast: the two cancel out, and it is ready tomorrow." % [roundi(mt), "heavy" if ys > 0 else "light"]
+	elif speed == 0: note += " It came off the mixer at %d °C." % roundi(mt)
+	if slack > 0.0: note += " So warm it went slack and sticky to ball (quality -%d)." % roundi(slack)
 	add_child(Kit.label(note, 20, Kit.INK, true))
 	if fitted < balls: add_child(Kit.label(("Your proving trays were full: %d balls had nowhere to go and were binned. Order more trays from %s." % [balls - fitted, Equip.SHOP.name]) if tray_room < balls else ("The fridge was full: %d balls had nowhere to go and were binned." % (balls - fitted)), 19, Kit.TOMATO, true))
 	if not Equip.has("scraper"): add_child(Kit.label("No bench scraper: the balls came out uneven (quality -8).", 16, Kit.CHEESE, true))
