@@ -977,21 +977,38 @@ func _sync_fire(ov: Oven) -> void:
 		var heat: float = clamp((ov.dome - 100.0) / 380.0, 0.0, 1.3) if ov.def.feeds else 1.0
 		oven_light.light_energy = (0.3 + 1.2 * heat) * flick
 
-## between services: a wood oven lit this morning stands open with its fire going; a cold one is shut
+## between services: a wood oven lit this morning stands open with its fire going; after close its fire burns down to
+## embers on the open hearth till its door is shut on them for the night; one left open all night is still open in the
+## morning, one shut stays shut till it is lit
 func _sync_closed_oven() -> void:
 	if fire_oven == null: return
 	var L: Dictionary = Game.s.get("oven_lit", {})
+	var night: Dictionary = Game.s.get("oven_night", {})
 	var lit: bool = int(L.get("day", -1)) == Game.s.day and Game.s.phase == "morning"
 	if Story.role() == "pizzaiolo" and Game.s.phase == "morning": lit = true
-	oven_door.visible = not lit
+	var left_open: bool = Story.role() != "pizzaiolo" and not night.is_empty() and float(night.get("shut", -1.0)) < 0.0
+	if not lit and left_open and Game.s.phase != "morning" and int(night.get("day", -1)) == Game.s.day:
+		oven_door.visible = false                  # tonight's embers, glowing less as they die
+		oven_light.visible = true
+		for n in log_nodes: n.visible = false
+		if embers != null: embers.visible = true
+		fire_oven.logs = []
+		fire_oven.coals = clampf(exp(-(Stock.abs_min() - float(night.at)) / 90.0), 0.0, 1.0)
+		fire_oven.dome = Oven.left_at()
+		_sync_fire(fire_oven)
+		return
+	oven_door.visible = not lit and not left_open
 	oven_light.visible = lit
 	for f in flames: f.node.visible = lit
 	for n in log_nodes: n.visible = false
 	if embers != null: embers.visible = lit
-	if not lit: return
+	if not lit:
+		fire_oven.logs = []                        # (no fire: nothing to hear through an open mouth)
+		fire_oven.coals = 0.0
+		return
 	if fire_oven.logs.size() < 2: fire_oven.add_log(2.0)
 	fire_oven.step(get_process_delta_time(), 1.0)
-	fire_oven.dome = Oven.warm_dome(float(Game.s.clock) - float(L.get("at", Game.s.clock - 120)), float(Game.s.get("oven_ash", 0.0)))
+	fire_oven.dome = Oven.morning_dome()
 	_sync_fire(fire_oven)
 
 func _mk_oven(r: Node3D, kind: String) -> void:
@@ -1800,7 +1817,7 @@ func _sync_jobs() -> void:
 		var on_now: bool = G.s.phase == "morning" and (int(on.get("day", -1)) == G.s.day or Story.role() == "pizzaiolo")
 		var mins: float = (150.0 if Story.role() == "pizzaiolo" else float(G.s.clock) - float(on.get("at", G.s.clock))) if on_now else -1.0
 		var okind: String = G.tier("oven").type
-		if Data.OVENS[okind].feeds: _sync_display(Oven.warm_dome(mins, float(G.s.get("oven_ash", 0.0))) if on_now else Oven.ROOM, true)
+		if Data.OVENS[okind].feeds: _sync_display(Oven.morning_dome() if G.s.phase == "morning" else Oven.left_at(), true)     # (what the night left, unlit)
 		else: _sync_display(Oven.warm_deck(okind, mins) if on_now else -1.0)
 	_sync_oven_kit(blink)
 	if prep_screen != null: prep_screen.text = _prep_text(morning)

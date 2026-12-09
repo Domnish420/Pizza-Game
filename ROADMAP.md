@@ -118,6 +118,9 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       middle, a slower underside, paler in 3D); torn first thing or the night before they have drained
 - [x] The oven floor: flour falls off every launch and chars black on the deck, logs puff ash round the fire, the next
       pizza on the spot picks it up (black, bitter bottoms); the oven brush sweeps it, in 3D and in a headset
+- [x] The wood oven keeps its heat overnight: the door shut on the embers at close (a tap, the Jobs page, the closing
+      checklist, or the fornaio) and it is still at 200-270 °C in the morning, hot again in about an hour; left open it
+      is barely warm by morning
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

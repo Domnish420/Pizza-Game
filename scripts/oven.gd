@@ -510,8 +510,9 @@ func _fill_deck(d_dome: float) -> void:
 	deck.resize(GW * GH)
 	for i in GW * GH: deck[i] = deck_target(cell_at(i), d_dome)
 
-## the day starts: the oven was lit `minutes` (game minutes) before opening and kept going, or (-1) never lit
-func start_day(minutes: float, grade: float = 2.0) -> void:
+## the day starts: the oven was lit `minutes` (game minutes) before opening and kept going, or (-1) never lit. A wood
+## oven starts from `t0`: what its masonry kept of last night's heat (residual()), when it was lit or, not lit, now
+func start_day(minutes: float, grade: float = 2.0, t0: float = ROOM) -> void:
 	if not def.feeds:
 		deck_t = ROOM + (fault_to(kind, fault) - ROOM) * (1.0 - exp(-minutes / fault_tau(kind, fault))) if minutes >= 0.0 else ROOM
 		on = true                                  # (never switched on: it is, the moment you open)
@@ -519,20 +520,21 @@ func start_day(minutes: float, grade: float = 2.0) -> void:
 		return
 	wood_grade = grade
 	logs = []
+	t0 = clampf(t0, ROOM, DOME_HOT)
 	if minutes < 0.0:
-		dome = 20.0
+		dome = t0
 		coals = 0.0
 		deck.resize(GW * GH)
-		deck.fill(20.0)
+		deck.fill(t0)
 		lit = false
 		fire = 0.0
 		return
-	dome = 20.0 + (DOME_HOT - 20.0) * (1.0 - exp(-minutes * draught() / 45.0))
+	dome = warm_dome(minutes, ash, t0)
 	coals = min(1.0, minutes / 60.0)
 	deck.resize(GW * GH)
 	for i in GW * GH:
 		var full := deck_target(cell_at(i), DOME_HOT)
-		deck[i] = 20.0 + (full - 20.0) * (1.0 - exp(-minutes / 55.0))
+		deck[i] = full - (full - minf(t0, full)) * exp(-minutes / 55.0)
 	for k in 2: logs.append({"age": 20.0, "m": 0.8, "g": grade})          # kept fed: two logs going at opening
 	lit = true
 	fire = power()
@@ -543,9 +545,78 @@ func relight() -> void:
 	went_out = false
 	if fault == "thermocouple": pilot = randf_range(PILOT[0], PILOT[1]) * MIN_S
 
-## the dome's heat for a morning oven lit `minutes` ago (for the kitchen between services), over this much ash
-static func warm_dome(minutes: float, ash_kg: float = 0.0) -> float:
-	return 20.0 + (DOME_HOT - 20.0) * (1.0 - exp(-max(0.0, minutes) * draught_of(ash_kg) / 45.0))
+## the dome's heat for a morning oven lit `minutes` ago (for the kitchen between services), over this much ash, lit
+## at t0 °C (a cold oven at the room's)
+static func warm_dome(minutes: float, ash_kg: float = 0.0, t0: float = ROOM) -> float:
+	return DOME_HOT - (DOME_HOT - clampf(t0, ROOM, DOME_HOT)) * exp(-max(0.0, minutes) * draught_of(ash_kg) / 45.0)
+
+## minutes from lighting till the dome is at READY, lit at t0 °C over this much ash
+const READY := 430.0
+static func ready_minutes(t0: float = ROOM, ash_kg: float = 0.0) -> float:
+	if t0 >= READY: return 0.0
+	return 45.0 / draught_of(ash_kg) * log((DOME_HOT - maxf(t0, ROOM)) / (DOME_HOT - READY))
+
+# ---------- the night ----------
+## A wood oven's masonry holds its heat: some 20 cm of refractory, then insulation, round the chamber. Left open at
+## night, the mouth and the flue draw the room's air through it and it is barely warm by morning; with the iron door
+## shut it loses heat through its insulation only, and is still at 200-270 °C at seven the next morning. Lit then,
+## it comes up to heat in about an hour instead of an hour and a half or more, on the same logs.
+## (Newton's cooling, from the chamber's heat at close: the dome's and the floor's.)
+const NIGHT_OPEN := 4.0      # hours to cool to within a third (1/e) of the room, the mouth open
+const NIGHT_SHUT := 14.0     # ... and with the door shut
+
+## the masonry's heat now: the dome's and the floor's, together
+func held() -> float:
+	if deck.is_empty(): return dome
+	var s := 0.0
+	for t in deck: s += t
+	return 0.5 * dome + 0.5 * s / deck.size()
+
+## what it is at, at `abs_min` (Stock.abs_min()), from a night's record: {at (abs minute it closed), t (held() then),
+## shut (the abs minute its door was shut, or -1)}. An empty record: the room's
+static func residual(night: Dictionary, abs_min: float) -> float:
+	if night.is_empty(): return ROOM
+	var at := float(night.at)
+	var shut := float(night.get("shut", -1.0))
+	var open_end: float = minf(abs_min, shut) if shut >= 0.0 else abs_min
+	var t: float = ROOM + (float(night.t) - ROOM) * exp(-maxf(open_end - at, 0.0) / 60.0 / NIGHT_OPEN)
+	if shut >= 0.0: t = ROOM + (t - ROOM) * exp(-maxf(abs_min - maxf(shut, at), 0.0) / 60.0 / NIGHT_SHUT)
+	return t
+
+## the oven's heat left from last night at this abs minute (now if -1)
+static func left_at(abs_min: float = -1.0) -> float:
+	if Story.role() == "pizzaiolo": return ROOM                          # (the boss's oven is the boss's)
+	return residual(Game.s.get("oven_night", {}), Stock.abs_min() if abs_min < 0.0 else abs_min)
+
+## what last night left it at when it was lit this morning (lit: the oven_lit record)
+static func lit_from(lit: Dictionary) -> float:
+	return left_at(float(lit.get("day", Game.s.day)) * 1440.0 + float(lit.get("at", Game.s.clock)))
+
+## the dome between services this morning: lit (and coming up from what the night left) or not
+static func morning_dome() -> float:
+	var L: Dictionary = Game.s.get("oven_lit", {})
+	var ash_kg := float(Game.s.get("oven_ash", 0.0))
+	if Story.role() == "pizzaiolo": return warm_dome(150.0, ash_kg)
+	if int(L.get("day", -1)) == Game.s.day: return warm_dome(float(Game.s.clock) - float(L.at), ash_kg, lit_from(L))
+	return left_at()
+
+## the door is shut tonight (the record of today's close)
+static func shut_tonight() -> bool:
+	var n: Dictionary = Game.s.get("oven_night", {})
+	return not n.is_empty() and int(n.get("day", -1)) == Game.s.day and float(n.get("shut", -1.0)) >= 0.0
+
+## shut the door on tonight's embers (now): false if there is no fire of today's to shut it on, or it is shut
+static func shut_door() -> bool:
+	var n: Dictionary = Game.s.get("oven_night", {})
+	if n.is_empty() or int(n.get("day", -1)) != Game.s.day or float(n.get("shut", -1.0)) >= 0.0: return false
+	n.shut = Stock.abs_min()
+	return true
+
+## what it will be at when you are in tomorrow (Day.START), as things stand, or with the door shut now
+static func by_morning(shut_now: bool = false) -> float:
+	var n: Dictionary = Game.s.get("oven_night", {}).duplicate()
+	if shut_now and float(n.get("shut", -1.0)) < 0.0: n.shut = Stock.abs_min()
+	return residual(n, float(Game.s.day + 1) * 1440.0 + float(Day.START))
 
 ## one pizza in the wood oven: the floor from the deck under it; each edge from the dome plus the flames, by how
 ## squarely it faces the fire and how far it is from it

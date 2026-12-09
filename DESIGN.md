@@ -339,6 +339,17 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     five minutes), or the Jobs
     page; it is on the opening checklist when there is enough to matter. Working for the boss, the boss's oven is not
     yours to keep.
+  - **The wood oven keeps its heat overnight** (`oven.gd`, "the night"; `Game.s.oven_night`). At close the chamber's
+    heat (`held()`: the dome's and the floor's, about 450 °C after a service) is written down and it cools from closing
+    time by Newton's law: left open, the mouth and the flue draw the room's air through it (a time constant of 4 hours)
+    and it is barely warm, 60-80 °C, by seven the next morning; with the iron door shut on the embers it cools through
+    its insulation only (14 hours) and is still at 200-270 °C. Lit warm, the dome comes up from there (`warm_dome(...,
+    t0)`, `start_day(..., t0)`) and is hot enough for pizza (430 °C) in about an hour instead of an hour and forty
+    minutes (`ready_minutes`); not lit, it opens with only that heat and no fire. Shutting it is on the closing
+    checklist: a tap on the oven after close (two minutes; it tells you the morning's heat either way), the Jobs page,
+    or a fornaio or pizzaiolo on the staff does it at close. In 3D the embers glow on the open hearth after close,
+    fading, until the door goes on; an oven left open all night is still open in the morning; the dial over the mouth
+    reads what is left.
   - **The ovens' dial thermometers are live** (the model's `temp_needle`, turned by `fp_world._sync_display`): 0 °C at
     the lower left round to 500 °C at the lower right, the red band 300-400 °C. A dome oven's reads the dome, a deck
     oven's its deck, in the morning and in service.

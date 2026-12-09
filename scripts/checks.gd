@@ -75,8 +75,8 @@ func items(kind: String) -> Array:
 			if Data.OVENS[Game.tier("oven").type].feeds:
 				var raked: bool = int(Game.s.get("ash_day", -1)) == Game.s.day
 				if raked or float(Game.s.get("oven_ash", 0.0)) >= Oven.ASH_OK:
-					out.append(_item("ash", "Rake yesterday's ash out of the cold oven", raked, "The oven"))
-				out.append(_item("oven", "Light the wood oven, two hours before opening", int(lit.get("day", -1)) == Game.s.day, "The oven"))
+					out.append(_item("ash", "Rake yesterday's ash out of the oven before lighting it", raked, "The oven"))
+				out.append(_item("oven", "Light the wood oven, %s before opening" % ("two hours" if Oven.left_at() < 150.0 else "an hour and a half"), int(lit.get("day", -1)) == Game.s.day, "The oven"))
 			else:
 				out.append(_item("oven", "Switch the oven on, %d minutes before opening" % int(Oven.warm_minutes(Game.tier("oven").type)),
 					int(lit.get("day", -1)) == Game.s.day, "The oven"))
@@ -108,6 +108,8 @@ func items(kind: String) -> Array:
 			var defrosted: bool = Upkeep.frosts() and int(Game.s.upkeep.get("frost", -1)) == Game.s.day
 			if defrosted or Upkeep.frost() >= Upkeep.FROST_DUE:
 				out.append(_item("defrost", "Defrost the freezer (%d mm of ice)" % roundi(Upkeep.frost()) if not defrosted else "Defrost the freezer", defrosted, "The freezer"))
+			if Data.OVENS[Game.tier("oven").type].feeds and int(Game.s.get("oven_night", {}).get("day", -1)) == Game.s.day:
+				out.append(_item("oven_door", "Shut the oven door on the embers (it keeps its heat for the morning)", Oven.shut_tonight(), "The oven"))
 			if Upkeep.has("dish") and not Upkeep.broken("dish"):
 				out.append(_item("dish", "Clean the dishwasher's filters and wash arms", int(Game.s.upkeep.get("dish", -1)) == Game.s.day, "Jobs: the kit"))
 			var wiped: bool = Upkeep.has("seals") and int(Game.s.upkeep.get("seal", -1)) == Game.s.day

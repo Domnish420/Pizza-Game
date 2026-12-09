@@ -114,19 +114,31 @@ func _ready() -> void:
 					Game.s.ash_day = Game.s.day, "The ash is out: the fire will draw"), "ghost", 15)
 			ab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			lc[1].add_child(ab)
-		if Data.OVENS[G.tier("oven").type].feeds and morning:
+		if Data.OVENS[G.tier("oven").type].feeds and morning and Story.role() != "pizzaiolo":
 			if int(lit.get("day", -1)) == G.s.day:
-				lc[1].add_child(Kit.label("The oven is at about %d °C (lit at %s)." % [Oven.warm_dome(float(G.s.clock) - float(lit.at), float(G.s.get("oven_ash", 0.0))), Data.hhmm(int(lit.at))], 15, Kit.MUTED))
+				lc[1].add_child(Kit.label("The oven is at about %d °C (lit at %s)." % [Oven.morning_dome(), Data.hhmm(int(lit.at))], 15, Kit.MUTED))
 			else:
+				var warm := Oven.left_at()
+				if warm > 60.0: lc[1].add_child(Kit.label("The oven is still at about %d °C from last night." % roundi(warm), 15, Kit.MUTED))
 				var lb := Kit.button("Light the wood oven · 3 logs, 10 min", func():
 					if Stock.have("wood") < 3.0:
 						Kit.main.toast("You need at least 3 logs to light it, and you have %d. Order firewood." % int(Stock.have("wood")), true)
 						return
 					var lg := Stock.take("wood", 3.0)
+					var mins := roundi(Oven.ready_minutes(Oven.left_at(), float(Game.s.get("oven_ash", 0.0))) / 5.0) * 5
 					_do(10, func(): Game.s.oven_lit = {"day": Game.s.day, "at": Game.s.clock, "g": lg.g},
-						"The oven is lit: about two hours to come up to 450 °C"), "ghost", 15)
+						"The oven is lit: about %d minutes to come up to 430 °C" % mins), "ghost", 15)
 				lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				lc[1].add_child(lb)
+		# after close, the iron door shut on the embers keeps the oven's heat for the morning
+		if Data.OVENS[G.tier("oven").type].feeds and not morning and int(G.s.get("oven_night", {}).get("day", -1)) == G.s.day:
+			if Oven.shut_tonight():
+				lc[1].add_child(Kit.label("The oven door is shut: about %d °C by the morning." % roundi(Oven.by_morning()), 15, Kit.MUTED))
+			else:
+				var db := Kit.button("Shut the oven door on the embers · 2 min (%d °C by the morning, %d left open)" % [roundi(Oven.by_morning(true)), roundi(Oven.by_morning())], func():
+					_do(2, func(): Oven.shut_door(), "The door is shut: the oven keeps its heat for the morning"), "ghost", 15)
+				db.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				lc[1].add_child(db)
 		# the dough out of the fridge to temper, two hours or so before opening; what is left back in at night (in 3D
 		# you tap the dough trays)
 		if morning and Stock.dough_out() > 0:

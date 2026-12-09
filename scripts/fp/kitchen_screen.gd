@@ -501,15 +501,27 @@ func _oven_job() -> void:
 		Kit.main.toast("%s lit the oven at dawn. You will feed it during service." % Story.BOSS)
 		return
 	var L: Dictionary = G.s.get("oven_lit", {})
+	var ash: float = float(G.s.get("oven_ash", 0.0))
 	if G.s.phase != "morning":
-		Kit.main.toast("The fire is dying down for the night")
+		# after close: shut the iron door on the embers and the masonry keeps its heat for the morning
+		if Oven.shut_tonight():
+			Kit.main.toast("The door is shut on the embers. The oven is at about %d °C and will be about %d °C when you are in tomorrow." % [roundi(Oven.left_at()), roundi(Oven.by_morning())])
+		elif int(G.s.get("oven_night", {}).get("day", -1)) == G.s.day:
+			var open_t := Oven.by_morning()
+			_spend(2, "", func():
+				Oven.shut_door()
+				Kit.main.toast("You push the last embers to the back and shut the iron door on them. It will be about %d °C when you are in tomorrow (left open, about %d °C): lit then, it is hot in about %d minutes." % [
+					roundi(Oven.by_morning()), roundi(open_t), roundi(Oven.ready_minutes(Oven.by_morning(), ash))]))
+		else: Kit.main.toast("The fire is dying down for the night")
 		return
 	if int(L.get("day", -1)) == G.s.day:
-		var m := float(G.s.clock) - float(L.at)
-		Kit.main.toast("The oven is at about %d °C (lit at %s). It wants 450 °C by opening: about two hours from lighting." % [Oven.warm_dome(m, float(G.s.get("oven_ash", 0.0))), Data.hhmm(int(L.at))])
+		var t0 := Oven.lit_from(L)
+		Kit.main.toast("The oven is at about %d °C (lit at %s%s). It is hot enough for pizza (430 °C) about %d minutes from lighting." % [Oven.morning_dome(), Data.hhmm(int(L.at)),
+			(", on last night's %d °C" % roundi(t0)) if t0 > 60.0 else "", roundi(Oven.ready_minutes(t0, ash) / 5.0) * 5])
 		return
-	if float(G.s.get("oven_ash", 0.0)) >= Oven.ASH_OK:
-		_spend(5, "You rake the old ash (%.1f kg) out of the cold oven into the metal bin. Now it will draw." % G.s.oven_ash, func():
+	var warm := Oven.left_at()
+	if ash >= Oven.ASH_OK:
+		_spend(5, "You rake the old ash (%.1f kg) out of the %s oven into the metal bin. Now it will draw." % [ash, "cold" if warm < 60.0 else "still-warm"], func():
 			G.s.oven_ash = 0.0
 			G.s.ash_day = G.s.day)
 		return
@@ -517,7 +529,9 @@ func _oven_job() -> void:
 		Kit.main.toast("You need at least 3 logs to light it, and you have %d. Order firewood." % int(Stock.have("wood")), true)
 		return
 	var lg := Stock.take("wood", 3.0)
-	_spend(10, "You lay kindling and three logs in the oven and light them. It takes about two hours to come up to heat; it is kept fed until you open.", func():
+	var mins := roundi(Oven.ready_minutes(warm, ash) / 5.0) * 5
+	_spend(10, ("You lay kindling and three logs in the oven and light them. It takes about %d minutes to come up to heat; it is kept fed until you open." % mins) if warm < 60.0
+		else ("You lay three logs on last night's warm hearth (%d °C) and they catch at once. It is hot in about %d minutes; it is kept fed until you open." % [roundi(warm), mins]), func():
 		G.s.oven_lit = {"day": G.s.day, "at": G.s.clock, "g": lg.g})
 func _spend(minutes: float, done_text: String, fn: Callable) -> void:
 	if fn.is_valid(): fn.call()

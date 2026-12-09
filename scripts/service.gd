@@ -2161,8 +2161,10 @@ func _light_for_service() -> void:
 			r.notes.append("The oven was not switched on this morning, so you opened with it cold.")
 			Kit.main.toast("The oven is cold: nobody switched it on this morning. It is on now, but the first pizzas will bake slowly until it comes up to heat.", true)
 		return
+	var t0 := Oven.ROOM                                             # what last night left in it when it was lit, or now
 	if Story.role() == "pizzaiolo": minutes = 150.0                  # Marco lit it at dawn
 	elif int(L.get("day", -1)) == G.s.day:
+		t0 = Oven.lit_from(L)
 		minutes = max(0.0, float(G.s.clock) - float(L.at))
 		# keeping it going all morning burns a log every half hour; if the wood ran out it went low
 		var want: float = floor(minutes / 30.0)
@@ -2171,11 +2173,14 @@ func _light_for_service() -> void:
 			var got: float = Stock.take("wood", want).got
 			oven.ash += Oven.ASH_LOG * got
 			if got < want: minutes *= 0.5 + 0.5 * got / want
-	else: oven.ash = float(G.s.get("oven_ash", 0.0))
-	oven.start_day(minutes, float(L.get("g", 2.0)))
+	else:
+		oven.ash = float(G.s.get("oven_ash", 0.0))
+		t0 = Oven.left_at()
+	oven.start_day(minutes, float(L.get("g", 2.0)), t0)
 	if minutes < 0.0 and not training:
-		r.notes.append("The wood oven was never lit this morning, so you opened with a cold oven.")
-		Kit.main.toast("The oven is stone cold: nobody lit it this morning. Throw logs on and give it time to heat.", true)
+		r.notes.append("The wood oven was never lit this morning, so you opened with %s oven." % ("a cold" if t0 < 100.0 else "only last night's heat in the"))
+		Kit.main.toast(("The oven is stone cold: nobody lit it this morning." if t0 < 100.0 else "Nobody lit the oven this morning: it has only last night's heat in it (%d °C), and no fire." % roundi(t0))
+			+ " Throw logs on and give it time to heat.", true)
 
 ## light a gas deck's pilot again: the knob held in and the igniter clicked, a count of thirty while the thermocouple
 ## warms, then the burners catch
@@ -2947,7 +2952,10 @@ func finish(sold_out: bool) -> void:
 	done = true
 	Stock.live_min = -1.0
 	var G := Game
-	if oven.def.feeds and Story.role() != "pizzaiolo": G.s.oven_ash = oven.ash         # (the boss's oven is the boss's)
+	if oven.def.feeds and Story.role() != "pizzaiolo":                 # (the boss's oven is the boss's)
+		G.s.oven_ash = oven.ash
+		# it cools from closing time (sold out early, the fire was still burning till then)
+		G.s.oven_night = {"day": G.s.day, "at": float(G.s.day) * 1440.0 + maxf(float(G.s.clock), Day.close_time()), "t": oven.held(), "shut": -1.0}
 	if not busy.is_empty(): stop_busy()
 	for e in G.s.dock: e.erase("handling")
 	for p in parties:

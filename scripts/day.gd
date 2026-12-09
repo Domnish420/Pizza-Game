@@ -356,6 +356,10 @@ func start_evening() -> Array:
 	var notes := []
 	Game.s.clock = int(close_time()) + 15
 	notes.append_array(Upkeep.tick())
+	# whoever minds the oven lets the fire burn down and shuts the door on the embers, so it keeps its heat overnight
+	if Story.role() != "pizzaiolo" and (Game.staff_of("fornaio").size() > 0 or Game.staff_of("pizzaiolo").size() > 0) and Oven.shut_door():
+		notes.append("%s shut the oven door on the embers at close: it will still be about %d °C in the morning." % [
+			"Your fornaio" if Game.staff_of("fornaio").size() > 0 else "Your pizzaiolo", roundi(Oven.by_morning())])
 	for e in Game.s.dock.duplicate():      # anything still at the back door gets shoved in at close
 		var res := Stock.put_away(e, false, now())
 		notes.append("%s's delivery was still at the back door at close. It was stacked in front of the old stock.%s" % [Data.SUP[e.sup].name, _waste_text(res)])
