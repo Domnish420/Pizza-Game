@@ -123,6 +123,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       is barely warm by morning
 - [x] The dome goes black with soot while a fire comes up in a cool oven and burns white once it is hot through (the
       sign it is ready); fresh logs on a cooled dome smoke it grey again
+- [x] Deliveries cool on the road: a drive of 6-24 minutes, a hot bag or a bare box, the air outside with the weather;
+      lukewarm or cold by how far it went (no more coin toss)
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

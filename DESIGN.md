@@ -548,6 +548,16 @@ goes again once so somebody runs it; it has stopped steaming by then. A boxed ta
 soft after four minutes (`SOFT_S`, a point and a half a minute up to fifteen). What it is when it is handed over is what
 they eat, and the review says so ("Dried out under the lamp", "Gone soft in the box").
 
+**Deliveries cool on the road** (`Service.arrive_temp`, `T_OUT`, `BAG_TAU`, `BOX_TAU`, `TRIP`; `Weather.air`, `road`).
+A pizza leaves the oven at about 85 °C and cools toward the air outside by Newton's law. Each delivery is 6-24 minutes
+from the pass to the door (longer in snow and storms: `Weather.road`). In a closed insulated bag it holds its heat
+(a time constant of some 70 minutes: still over 55 °C after the longest drive on an ordinary day); a box alone on the
+seat loses it in about 22 minutes' time constant, quicker in the cold. The air is the season's, warmer or colder with
+the weather (`Weather.air`: about 13 °C in spring, 21 in summer, -1 on a snowy winter day). Under 55 °C the customer
+calls it lukewarm and it tastes a little off; under 45 cold, a point of taste a degree up to 18 ("Arrived lukewarm (49
+°C)", "Arrived cold (29 °C)"). Your drivers take a hot bag when there are enough for them (KitBox: one per driver);
+the app's riders bring their own. Drinks and cold food do not mind the ride.
+
 **Draining the fresh mozzarella** (`Stock.weeps`, `wet_left`, `wetness`, `DRAIN_TAU`; `Pizza.whey`, `floor_k()`). Fior
 di latte and buffalo (the cheese's grades 3 to 5) are high-moisture: torn and put straight on a pizza they weep whey
 into it as it bakes. Torn and left in the fridge in their tub they drain: a third of the free whey is left after three

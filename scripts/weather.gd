@@ -100,6 +100,16 @@ static func drinks(day: int = -1) -> float:
 static func wet(day: int = -1) -> bool:
 	return kind(day) in ["rain", "storm"]
 
+## the air outside (°C): the season's, warmer or colder with the weather
+const AIR := [13.0, 21.0, 12.0, 5.0]
+const AIR_WX := {"sun": 3.0, "cloud": 0.0, "rain": -2.0, "storm": -3.0, "heat": 11.0, "cold": -7.0, "snow": -6.0}
+static func air(day: int = -1) -> float:
+	return AIR[Game.season(day)] + float(AIR_WX.get(kind(day), 0.0))
+
+## how much longer the roads take today (snow and storms slow the drivers)
+static func road(day: int = -1) -> float:
+	return {"snow": 1.35, "storm": 1.15}.get(kind(day), 1.0)
+
 ## a line for the phone: "Rain: fewer walking in, more ordering in. Market day: ..."
 static func line(day: int = -1) -> String:
 	var k: Dictionary = KINDS[kind(day)]

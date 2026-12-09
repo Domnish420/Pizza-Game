@@ -571,7 +571,7 @@
    "name": "Insulated delivery bag, holds 3 pizzas",
    "cat": "foh",
    "price": 34.99,
-   "desc": "One per delivery driver. Without one, deliveries arrive cold.",
+   "desc": "One per delivery driver. A pizza in one keeps its heat for the whole drive; in a bare box it is lukewarm after a quarter of an hour and cold after twenty minutes or so, sooner in winter.",
    "rule": "delivery_bag",
    "short": "delivery bag"
   },

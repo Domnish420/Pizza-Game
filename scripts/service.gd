@@ -578,6 +578,7 @@ func spawn_party() -> int:
 	if type == "deliv":
 		if not order(p): return n
 		p.pos = Vector2(-100, -100)
+		p.trip = randf_range(TRIP[0], TRIP[1]) * Weather.road()      # minutes on the road to their door
 	elif type == "dine" and door.size() >= 4:
 		p.type = "take"
 		p.n = min(n, 2)
@@ -843,6 +844,7 @@ func act_seat(p: Dictionary) -> bool:
 ## hand over (or run to the table) every pizza of this party that is on the pass
 func act_handover(p: Dictionary, by_player: bool = false) -> void:
 	if p.get("app", false): p.late = max(0.0, t - float(p.collect_t))
+	elif p.type == "deliv" and not p.has("bag"): p.bag = randf() < Equip.bag_share()     # (whichever driver takes it: one with a hot bag?)
 	for tk in ready_tks(p):
 		tickets.erase(tk)
 		tk.state = "done"
@@ -866,6 +868,25 @@ func act_handover(p: Dictionary, by_player: bool = false) -> void:
 	else:
 		if settle(p, false, by_player): leave(p)
 
+# ---------- the heat in it ----------
+## A pizza leaves the oven at about 85 °C through its topping and cools toward the air by Newton's law. In the dining
+## room it is eaten in its first minutes, and the heated pass keeps it hot while it waits; boxed and driven to
+## someone's door, how warm it gets there goes by the drive and what it rides in: a closed insulated bag holds its heat
+## (a time constant of some 70 minutes), a box alone on the seat loses it within a quarter of an hour or so (22
+## minutes, quicker out in the cold). Under 55 °C people call it lukewarm, under 45 cold; the review says so.
+## (The app's riders bring their own bags; snow and storms slow the roads: Weather.road.)
+const T_OUT := 85.0
+const BAG_TAU := 70.0
+const BOX_TAU := 22.0
+const T_WARM := 55.0
+const T_COLD := 45.0
+const TRIP := [6.0, 24.0]          # minutes from the pass to a delivery's door (your drivers)
+
+## how warm a delivery gets there: `mins` on the road, in a hot bag or a bare box, through air at `air` °C
+static func arrive_temp(mins: float, bag: bool, air: float = 18.0) -> float:
+	var tau: float = BAG_TAU if bag else BOX_TAU * clampf(0.75 + air / 60.0, 0.75, 1.1)     # (a box loses it faster in the cold)
+	return air + (T_OUT - air) * exp(-maxf(mins, 0.0) / tau)
+
 # ---------- the pass ----------
 const DRY_S := 180.0        # real seconds under the strip warmer before a pizza starts to dry
 const SOFT_S := 240.0       # and in a box before it steams itself soft
@@ -882,6 +903,7 @@ func _hot_food(tk: Dictionary) -> bool:
 ## it: after three minutes the cheese skins over and the rim goes leathery, worse every minute. A boxed one keeps its
 ## heat and steams itself soft instead. What it is when it is handed over is what they eat.
 func _held(tk: Dictionary, it: Dictionary) -> void:
+	it.hot = _hot_food(tk)
 	if not _hot_food(tk) or it.has("held"): return
 	var secs := pass_secs(tk)
 	it.held = secs
@@ -966,11 +988,16 @@ func _verdict(p: Dictionary, walked: bool) -> Dictionary:
 	var n: int = p.items.size()
 	var expect: float = [1.6, 2.4, 3.4][G.s.price]     # ingredient grade people expect at this price level
 	var v := {"n": n, "paid": 0.0, "look": 0.0, "taste": 0.0, "grade": 0.0, "notes": [], "allergy": false, "walked": walked, "bad": false}
-	var cold: bool = p.type == "deliv" and not p.get("app", false) and randf() > Equip.bag_share()       # went out without a hot bag (app riders bring their own)
+	var chill := 0.0                 # what a delivery lost on the road (see arrive_temp)
+	if p.type == "deliv" and p.items.any(func(it): return it.get("hot", true)):
+		var hot := arrive_temp(float(p.get("trip", 12.0)), p.get("app", false) or p.get("bag", true), Weather.air())
+		v.arrived = hot
+		chill = clampf((T_WARM - hot) * 1.0, 0.0, 18.0)
+		if hot < T_COLD: v.notes.append("Arrived cold (%d °C)" % roundi(hot))
+		elif hot < T_WARM: v.notes.append("Arrived lukewarm (%d °C)" % roundi(hot))
 	var boards: bool = p.type == "dine" and randf() < float(Equip.count("serving_board")) / max(1, seated() + int(p.n))
-	if cold: v.notes.append("Arrived cold")
 	for it in p.items:
-		var tt: float = clamp(it.taste + (it.grade - expect) * 7.0 - (15.0 if cold else 0.0), 0.0, 100.0)
+		var tt: float = clamp(it.taste + (it.grade - expect) * 7.0 - (chill if it.get("hot", true) else 0.0), 0.0, 100.0)
 		if boards: it.look = min(100.0, it.look + 4.0)
 		v.look += it.look / n
 		v.taste += tt / n
@@ -1233,6 +1260,7 @@ func accept_app() -> void:
 		_app_rate(-0.05)
 		return
 	p.state = "app"
+	p.trip = randf_range(TRIP[0], TRIP[1]) * Weather.road()          # (the rider's ride, in the rider's own bag)
 	p.collect_t = t + float(Data.APP.prep_secs) * k
 	p.collect_at = c.open + p.collect_t * gm         # the time on the clock the rider is booked for
 	Game.s.app.orders = int(Game.s.app.get("orders", 0)) + 1
