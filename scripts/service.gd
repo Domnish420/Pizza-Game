@@ -146,6 +146,8 @@ func _ready() -> void:
 	var missing := Stock.assign_rail(Day.line_ids())
 	if Equip.rail_size() < int(G.tier("prep").rail): r.notes.append("The counter takes %d gastronorm pans and you own %d, so you worked out of %d slots. Order more from %s." % [int(G.tier("prep").rail), Equip.count(Equip.rail_pan_id()), Equip.rail_size(), Equip.SHOP.name])
 	if missing.size() > 0: r.notes.append("No room on the rail for: " + ", ".join(missing.map(func(i): return Data.ING[i].name.to_lower())) + ".")
+	Stock.live_min = abs_now()
+	Stock.rail_out()                 # (the pans filled this morning come out of the cool box)
 	_layout()
 	_build_ui()
 	set_view("front")
@@ -1450,6 +1452,11 @@ func step(dt: float) -> void:
 		Art.sfx("knock")
 		dirty = true
 	_crew_step(dt)
+	# pans on an unchilled counter that have had their four hours out of the fridge
+	for nt in Stock.rail_expire():
+		r.notes.append(nt + ".")
+		Kit.main.toast(nt + ". Fill the pan fresh.", true)
+		dirty = true
 	# the inspector
 	var at: float = G.s.hygiene.get("at", -1.0)
 	if at >= 0 and at <= now and not done and not training:
@@ -2825,7 +2832,10 @@ func _crew_step(dt: float) -> void:
 		if w.job != "": continue
 		if w.role == "prep":
 			for id in line_items():
-				if prepping.has(id) or Stock.rail_have(id) >= per_pizza(id) * 6.0: continue
+				var low: float = minf(per_pizza(id) * 6.0, Stock.fill_to(id) * 0.5)
+				var sl := Stock.rail_slot(id)
+				if sl >= 0 and Stock.timed(Stock.rail()[sl]): low = per_pizza(id) * 1.5     # (let it run down: a top-up keeps the old food's clock)
+				if prepping.has(id) or Stock.rail_have(id) >= low: continue
 				var job := line_job(id, true, Day.prep_mult() * (1.25 - 0.08 * w.s.skill))
 				if job.is_empty(): continue
 				prepping[id] = w.s.name
@@ -2833,7 +2843,9 @@ func _crew_step(dt: float) -> void:
 				w.left = secs(job.minutes)
 				var raw: float = job.raw
 				var q: float = 0.6 + 0.08 * w.s.skill
-				w.fn = func(): line_job_done(id, raw, q)
+				w.fn = func():
+					Stock.dregs(id)
+					line_job_done(id, raw, q)
 				break
 		if w.job == "" and w.role == "porter":
 			if Stock.dirty_tubs() >= 3:
@@ -2922,10 +2934,14 @@ func _build_prep() -> void:
 			if Data.needs_prep(id):
 				var ls: Array = Stock.prepped_lots(id)
 				tubs = "  ·  %d tub%s, %s%s" % [ls.size(), "" if ls.size() == 1 else "s", Data.qty(id, Stock.prepped(id)), (" (" + _day_dot(ls[0]) + ")") if ls.size() > 0 else ""]
-			return ["Pan %d: %s (about %d pizzas)%s  ·  %s raw%s" % [slot + 1, Data.qty(id, a), a / max(pp, 0.01), tubs, Data.qty(id, Stock.have(id)), ("  ·  " + ("you are" if who == "you" else who + " is") + " on it") if who != "" else ""],
-				Kit.TOMATO if a < pp * 2 else (Kit.CHEESE if a < pp * 6 else Kit.MUTED)]])
+			var pan: Dictionary = Stock.rail()[slot]
+			var out := ""
+			var om := Stock.out_mins(pan)
+			if Stock.timed(pan): out = "  ·  out %s, %d °C (binned at 4 h)" % [Data.dur(om), roundi(Stock.pan_temp(pan))]
+			return ["Pan %d: %s (about %d pizzas)%s%s  ·  %s raw%s" % [slot + 1, Data.qty(id, a), a / max(pp, 0.01), out, tubs, Data.qty(id, Stock.have(id)), ("  ·  " + ("you are" if who == "you" else who + " is") + " on it") if who != "" else ""],
+				Kit.TOMATO if a < pp * 2 or om > Stock.OUT_LIMIT - 30.0 else (Kit.CHEESE if a < pp * 6 or om > Stock.OUT_LIMIT - 60.0 else Kit.MUTED)]])
 		if slot >= 0 and not prepping.has(id):
-			if Stock.refill_source(id) > 0.5 and Stock.rail_have(id) < Stock.pan_cap(id) * 0.7:
+			if Stock.refill_source(id) > 0.5 and Stock.rail_have(id) < Stock.fill_to(id) * 0.7:
 				h.add_child(Kit.button("Refill pan · 1 min", refill_now.bind(slot), "primary", 15))
 			if Data.needs_prep(id) and Stock.have(id) > 0 and Equip.prep_block(id) != "":
 				h.add_child(Kit.label(Equip.prep_block(id), 14, Kit.TOMATO, true))

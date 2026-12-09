@@ -389,6 +389,7 @@ func job(name: String, act: Dictionary) -> void:
 			var pan: Dictionary = Stock.rail()[i] if i >= 0 and i < Stock.rail().size() else {}
 			if pan.is_empty() or pan.ing == "": Kit.main.toast("That pan is not used tonight")
 			elif Stock.refill_source(pan.ing) <= 0.5: Kit.main.toast(("Prep some %s first (the tubs on the prep counter)" % Data.ING[pan.ing].name.to_lower()) if Data.needs_prep(pan.ing) else ("No %s in stock" % Data.ING[pan.ing].name.to_lower()), true)
+			elif Stock.fill_to(pan.ing) < Stock.pan_cap(pan.ing) - 1.0: Kit.main.toast("The %s pan has what three hours will take: more would only sit out of the fridge" % Data.ING[pan.ing].name.to_lower())
 			else: Kit.main.toast("The %s pan is full" % Data.ING[pan.ing].name.to_lower())
 		"coil": _coil_job()
 		"dough":

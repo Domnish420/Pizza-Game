@@ -129,6 +129,11 @@ func hhmm(m: float) -> String:
 	var mi := int(round(m))
 	return "%02d:%02d" % [(mi / 60) % 24, mi % 60]
 
+## "1 h 20 min" (or "35 min") for a span of minutes
+func dur(m: float) -> String:
+	var mi := int(round(maxf(m, 0.0)))
+	return ("%d h %02d min" % [mi / 60, mi % 60]) if mi >= 60 else "%d min" % mi
+
 const OZ_G := 30.0      # one fluid ounce of sauce, in grams (ml for oils)
 var LADLES := []        # portion ladle sizes sold on the equipment site, in oz (see data/equipment.json)
 

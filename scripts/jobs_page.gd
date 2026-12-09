@@ -319,8 +319,9 @@ func _ready() -> void:
 		var rl := Stock.rail()
 		var empty := 0
 		for pan in rl:
-			if pan.ing == "" or pan.q < Stock.pan_cap(pan.ing) * 0.5: empty += 1
+			if pan.ing == "" or pan.q < Stock.fill_to(pan.ing) * 0.5: empty += 1
 		kc0[1].add_child(Kit.label("%s: %d pans on the rail. %s" % [Game.tier("prep").n, rl.size(), "Every topping comes out of a pan. Fill them from the tubs (or straight from the stores for things that need no prep) before you open." if empty > 0 else "All set up."], 15, Kit.MUTED if empty == 0 else Kit.INK, true))
+		if not Stock.rail_chilled(): kc0[1].add_child(Kit.label("No chilled rail: the pans wait in the cool box till you open, then cold food has four hours out on the counter before what is left goes in the bin. Each gets about three hours' trade, not a full pan.", 14, Kit.MUTED, true))
 		var filled := []
 		for pan in rl:
 			if pan.ing != "": filled.append("%s %s" % [Data.ING[pan.ing].name.to_lower(), Data.qty(pan.ing, pan.q)])

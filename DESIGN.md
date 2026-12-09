@@ -568,6 +568,22 @@ it still is: past four grams (`Pizza.SOUPY`) the middle goes soupy (the review s
 gram up to fifteen), the underside bakes slower (`floor_k`: the water boils off first) and in 3D the middle stays
 pale. Torn, you are told to give it a few hours: tear it first thing, or the night before.
 
+**Toppings out of the fridge** (`Stock.out_mins`, `fill_to`, `out_need`, `pan_temp`, `rail_expire`, `OUT_LIMIT`,
+`OUT_FILL`, `PAN_TAU`; `"ambient"` in `data/ingredients.json`). On a counter with no chilled rail (the folding table,
+the stainless bench) the pans sit at the kitchen's temperature: cold food warms toward it with a time constant of 75
+minutes (`pan_temp`, above 8 °C within the first hour). The food-safety rule is the one real kitchens keep: cold food
+may be out of the fridge four hours, all told, and then what is left is binned. A pan's clock is its oldest food's: a
+pan topped up before it ran out keeps the old food's time, so you let it run down and fill it fresh (a prep cook does,
+and bins the last spoonfuls of a pan out two hours or more rather than top them up: `Stock.dregs`, "old pan").
+The time adds up: a pan that goes back in a tub at close takes its minutes out with it (`been`), and filled from that
+tub the next day it starts with them gone; one that has had its four hours is binned at close. So such a pan is filled
+with what about three hours' trade will take (`out_need`: the day's covers, the menu's share of it, never less than
+four pizzas' worth), not to the top. Pans filled in the morning wait in the cool box till opening, when their clock
+starts. Hard cheese, dry-cured pepperoni and salami, anchovies, olives, capers, pickles, raw sliced veg and herbs keep
+at room temperature (`"ambient": true`) and fill the pan. The Prep tab shows each timed pan's time out and its
+temperature; at four hours it is binned in service ("…had four hours out of the fridge: binned"), in the waste log as
+"four hours out". A refrigerated prep counter keeps everything at about 4 °C: full pans, no clock.
+
 **The oven floor** (`Oven.dust`, `soot`, `land`, `brush`, `_char`, `_ash_puff`; `Pizza.deck_black`). Flour falls off
 every pizza as it is slid in: a couple of grams (`SPILL`, more off a well-floured base) in a ring round where it lands,
 thicker on the side the peel came out, none under it. On the deck it chars: black in about half a minute at 430 °C,

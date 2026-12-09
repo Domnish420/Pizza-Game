@@ -67,7 +67,7 @@ func add(id: String, q: float, grade: int, unit_cost: float, x: float = -1.0, fr
 	if not Game.s.stock.has(id): Game.s.stock[id] = []
 	var ls: Array = Game.s.stock[id]
 	for l in ls:
-		if l.has("th"): continue
+		if l.has("th") or l.has("been"): continue
 		if abs(l.x - x) < 0.01 and int(l.g) == grade and abs(l.c - unit_cost) < 0.0000001 and l.get("f", false) == front:
 			l.q += q
 			return
@@ -79,10 +79,11 @@ func take(id: String, q: float) -> Dictionary:
 	return _take_from(lots(id), q)
 
 func _take_from(ls: Array, q: float) -> Dictionary:
-	var out := {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0}
+	var out := {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "been": 0.0}
 	var gw := 0.0
 	while q > 0.00001 and ls.size() > 0:
 		var u: float = min(ls[0].q, q)
+		out.been = maxf(out.been, float(ls[0].get("been", 0.0)))     # (food back from the counter: its time out so far)
 		ls[0].q -= u
 		q -= u
 		out.got += u
@@ -251,8 +252,7 @@ func _shrink_rail(n: int) -> void:
 	while r.size() > n:
 		var pan: Dictionary = r.pop_back()
 		if pan.ing == "" or pan.q <= 0.5: continue
-		if Data.needs_prep(pan.ing): prepped_lots(pan.ing).append({"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": 4, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": true, "at": float(pan.get("at", -1e9))})
-		else: add(pan.ing, pan.q, int(round(pan.g)), pan.c, pan.x)
+		_back_in(pan, 4, true)
 
 func rail_chilled() -> bool:
 	return bool(Game.tier("prep").chilled)
@@ -312,11 +312,11 @@ func refill(i: int) -> Dictionary:
 	var out := {"grams": 0.0, "minutes": 1.0, "tubs_emptied": 0}
 	var id: String = pan.ing
 	if id == "": return out
-	var room: float = pan_cap(id) - pan.q
+	var room: float = fill_to(id) - pan.q
 	if room <= 0.5: return out
 	var got := {}
 	if Data.needs_prep(id):
-		got = {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "pq": 0.0, "at": -1e9}
+		got = {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "pq": 0.0, "at": -1e9, "been": 0.0}
 		var ls := prepped_lots(id)
 		while room > 0.5 and ls.size() > 0:
 			var tub: Dictionary = ls[0]
@@ -329,6 +329,7 @@ func refill(i: int) -> Dictionary:
 			got.got += u
 			got.cost += u * tub.c
 			got.x = min(got.x, tub.x)
+			got.been = maxf(got.been, float(tub.get("been", 0.0)))
 			if tub.q <= 0.5:
 				ls.pop_front()
 				wash_add(int(tub.get("size", 4)))
@@ -337,6 +338,7 @@ func refill(i: int) -> Dictionary:
 		got = take(id, room)
 		got.pq = 0.85
 	if got.got <= 0: return out
+	_clock_in(pan, float(got.get("been", 0.0)))
 	var total: float = pan.q + got.got
 	pan.c = (pan.c * pan.q + got.cost) / total
 	pan.g = (pan.g * pan.q + got.g * got.got) / total
@@ -366,13 +368,17 @@ func assign_rail(ids: Array) -> Array:
 		r[free] = {"ing": id, "q": 0.0, "x": 0.0, "g": 2.0, "c": 0.0, "pq": 0.8}
 	return missing
 
-## the counter at close: an unchilled rail has to go back into tubs (or the stores) in the fridge overnight
+## the counter at close: an unchilled rail has to go back into tubs (or the stores) in the fridge overnight. Whatever has
+## had its four hours out of the fridge cannot go back: it is binned.
 func close_rail() -> Array:
 	var notes := []
 	if rail_chilled(): return notes
 	for pan in rail():
 		if pan.ing == "" or pan.q <= 0.5: continue
 		var id: String = pan.ing
+		if out_mins(pan) >= OUT_LIMIT:
+			notes.append(_bin_pan(pan) + " at close.")
+			continue
 		if Data.needs_prep(id):
 			var size := 2 if pan.q / 1000.0 * line_vol(id) <= 2.0 else 4
 			if clean_tubs(size) == 0: size = 6 - size
@@ -381,12 +387,130 @@ func close_rail() -> Array:
 				notes.append("No clean tub for the %s left on the counter: binned." % Data.ING[id].name.to_lower())
 			else:
 				take("tub%d" % size, 1)
-				prepped_lots(id).append({"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": size, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": Equip.label_tub(), "at": float(pan.get("at", -1e9))})
-				prepped_lots(id).sort_custom(func(a, b): return a.x < b.x)
+				_back_in(pan, size, Equip.label_tub())
 		else:
-			add(id, pan.q, int(round(pan.g)), pan.c, pan.x)
+			_back_in(pan, 0, false)
 		pan.q = 0.0
+		pan.erase("out")
+		pan.erase("been")
 	return notes
+
+## a pan's food back into the fridge: a tub of this size for prepped food (labelled or not), the stores for the rest.
+## It takes its time out of the fridge so far with it.
+func _back_in(pan: Dictionary, size: int, lab: bool) -> void:
+	var id: String = pan.ing
+	var been := out_mins(pan)
+	if Data.needs_prep(id):
+		var tub := {"q": pan.q, "x": pan.x, "g": pan.g, "c": pan.c, "size": size, "made": Game.s.day, "pq": pan.get("pq", 0.8), "lab": lab, "at": float(pan.get("at", -1e9))}
+		if been > 0.0: tub.been = been
+		prepped_lots(id).append(tub)
+		prepped_lots(id).sort_custom(func(a, b): return a.x < b.x)
+	elif been > 0.0:
+		if not Game.s.stock.has(id): Game.s.stock[id] = []
+		var ls: Array = Game.s.stock[id]
+		ls.append({"q": pan.q, "x": pan.x, "g": int(round(pan.g)), "c": pan.c, "f": false, "been": been})      # (a lot of its own: not merged)
+		_sort(ls)
+	else:
+		add(id, pan.q, int(round(pan.g)), pan.c, pan.x)
+
+# ---------- toppings out of the fridge ----------
+## On a counter with no chilled rail the pans sit at the kitchen's temperature. Cold food may be out of the fridge for
+## four hours, all told (the time adds up when it goes back in the fridge and out again); then what is left is binned.
+## The oldest food in a pan sets its clock, so a pan topped up before it ran out keeps the old food's time: let a pan
+## run down and fill it fresh. On such a counter a pan gets what about three hours' trade will take, not a full pan.
+## Filled before service, the pans wait in the cool box: their clock starts when they go out on the counter at opening.
+## Hard cheese, dry-cured sausage, olives, capers and the like keep at room temperature (`"ambient": true` in the data).
+## A chilled rail keeps it all cold and none of this applies.
+const OUT_LIMIT := 240.0      # minutes out of the fridge, all told
+const OUT_FILL := 180.0       # an unchilled pan gets what this many minutes of trade will use
+const PAN_TAU := 75.0         # minutes a pan of cold food takes to come 63% of the way to the kitchen's temperature
+
+func keeps_out(id: String) -> bool:
+	return bool(Data.ING[id].get("ambient", false))
+
+## does this pan count its time out of the fridge
+func timed(pan: Dictionary) -> bool:
+	return pan.ing != "" and pan.q > 0.5 and not rail_chilled() and not keeps_out(pan.ing)
+
+## minutes the food in this pan has been out of the fridge, all told
+func out_mins(pan: Dictionary, now: float = -1.0) -> float:
+	if not timed(pan): return 0.0
+	var been: float = float(pan.get("been", 0.0))
+	var o: float = float(pan.get("out", -1.0))
+	if o < 0.0: return been            # (in the cool box till opening)
+	return been + maxf(0.0, (now if now >= 0.0 else now_min()) - o)
+
+## food going into a pan that has already been out this long: the pan keeps the oldest food's time. Out on the counter
+## in a service; before one it waits in the cool box.
+func _clock_in(pan: Dictionary, been: float) -> void:
+	if rail_chilled() or keeps_out(pan.ing): return
+	var age: float = maxf(out_mins(pan), been) if pan.q > 0.5 else been
+	pan.been = age
+	pan.out = live_min if live_min >= 0.0 else -1.0
+
+## the service opens: the pans come out of the cool box onto the counter
+func rail_out() -> void:
+	for pan in rail():
+		if timed(pan) and float(pan.get("out", -1.0)) < 0.0: pan.out = now_min()
+
+## how much a pan of this is filled to
+func fill_to(id: String) -> float:
+	var cap := pan_cap(id)
+	if rail_chilled() or keeps_out(id): return cap
+	return minf(cap, out_need(id))
+
+## grams of this the next OUT_FILL minutes of trade will use: its share of the menu times the day's covers, spread
+## over the opening hours (and never less than four pizzas' worth)
+func out_need(id: String) -> float:
+	var g := 0.0
+	var all: Array = Game.active_recipes()
+	for rc in all:
+		if rc.spec.has(id): g += float(rc.spec[id])
+	if g <= 0.0: return pan_cap(id)
+	var each: float = g / float(max(1, all.size()))
+	var hours: float = maxf(60.0, Day.close_time() - Day.open_time())
+	var per_min: float = float(Game.covers()) * each / hours
+	var most: float = 0.0
+	for rc in all: most = maxf(most, float(rc.spec.get(id, 0.0)))
+	return maxf(per_min * OUT_FILL * 1.2, most * 4.0)
+
+## the food's temperature in a pan (°C): cold from the fridge, warming toward the kitchen's on the counter
+func pan_temp(pan: Dictionary) -> float:
+	if rail_chilled(): return FRIDGE_C + 1.0
+	var k := kitchen_c()
+	if pan.ing == "" or pan.q <= 0.5 or keeps_out(pan.ing): return k
+	var o: float = float(pan.get("out", -1.0))
+	if o < 0.0: return FRIDGE_C + 2.0
+	return k - (k - FRIDGE_C) * exp(-maxf(0.0, now_min() - o) / PAN_TAU)
+
+## pans that have had their four hours: what is left goes in the bin. Returns a line for each.
+func rail_expire() -> Array:
+	var notes := []
+	if rail_chilled(): return notes
+	for pan in rail():
+		if timed(pan) and out_mins(pan) >= OUT_LIMIT: notes.append(_bin_pan(pan))
+	return notes
+
+## a prep cook filling a pan that has been out a couple of hours bins the last spoonfuls rather than top them up (the
+## fresh food would only inherit their clock)
+func dregs(id: String) -> void:
+	var sl := rail_slot(id)
+	if sl < 0: return
+	var pan: Dictionary = rail()[sl]
+	if not timed(pan) or out_mins(pan) < 120.0 or pan.q > fill_to(id) * 0.25: return
+	log_waste(id, pan.q, pan.q * pan.c, "old pan")
+	pan.q = 0.0
+	pan.erase("out")
+	pan.erase("been")
+
+func _bin_pan(pan: Dictionary) -> String:
+	var id: String = pan.ing
+	var txt := "%s of %s had four hours out of the fridge: binned" % [Data.qty(id, pan.q), Data.ING[id].name.to_lower()]
+	log_waste(id, pan.q, pan.q * pan.c, "four hours out")
+	pan.q = 0.0
+	pan.erase("out")
+	pan.erase("been")
+	return txt
 
 # ---------- pizza boxes ----------
 ## Boxes come flat in sleeves. Before service someone folds a stack of them; a takeaway pizza goes into a folded

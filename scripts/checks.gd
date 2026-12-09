@@ -90,7 +90,7 @@ func items(kind: String) -> Array:
 		var counter_done := true
 		for id in Day.line_ids():
 			var sl := Stock.rail_slot(id)
-			if sl < 0 or Stock.rail()[sl].q < Stock.pan_cap(id) * 0.5:
+			if sl < 0 or Stock.rail()[sl].q < Stock.fill_to(id) * 0.5:
 				if Stock.refill_source(id) > 0.5 or sl < 0: counter_done = false
 		out.append(_item("counter", "Set up the counter", counter_done, "Jobs: the counter"))
 		out.append(_item("boxes", "Fold the pizza boxes", Stock.folded() >= min(Stock.boxes_needed(), Stock.fold_cap()) or Stock.have("box") < 1, "Jobs: pizza boxes"))

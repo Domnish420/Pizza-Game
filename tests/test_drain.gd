@@ -72,6 +72,7 @@ func run() -> void:
 	G.s.clock -= 300
 
 	# ---------- a low-moisture block, and buffalo ----------
+	pan.q = maxf(pan.q, 600.0)   # (the rail pan holds three hours' trade; the pizzas above have taken 400 g of it)
 	pan.g = 2.0
 	var block = margherita()
 	block.use("mozz", 100.0)
