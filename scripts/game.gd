@@ -485,10 +485,18 @@ func train_cost(x: Dictionary) -> int:
 ## Play a Delphinos Intergalactic shift. The restaurant's own day is put aside (kept in the save until the shift ends,
 ## so a game closed in the middle of one opens on the restaurant's day again) and the station's kitchen is made ready
 ## for the level (`_stage_level`); the service runs it (ServiceScreen, with `level` set) and `end_level` puts it back.
-func play_level(id: String, players: int = 1) -> bool:
+func play_level(id: String, players: int = 1, rng_seed: int = 0) -> bool:
 	if level != null: return false
-	var lv := Level.new(id, players, randi() % 1000000 + 1)
+	var lv := Level.new(id, players, rng_seed if rng_seed != 0 else randi() % 1000000 + 1)
 	if not lv.valid(): return false
+	# cooking together: the host runs the rules and starts everyone else on the same level; a player follows the host
+	var co := Coop.active()
+	if co != null:
+		if co.hosting():
+			lv.net = "host"
+			lv.players = maxi(lv.players, co.count())
+			co.start_level(id, lv.players, lv.seed_n)
+		else: lv.follow_host()
 	var snap: Dictionary = s.duplicate(true)
 	level = lv
 	s.level_snap = snap
@@ -496,6 +504,10 @@ func play_level(id: String, players: int = 1) -> bool:
 	save_game()
 	if Kit.main != null: Kit.main.start_service()
 	return true
+
+## (co-op, a player) the host has started a level: this kitchen starts it too, unless it is in the middle of a shift
+func coop_level(id: String, players: int, rng_seed: int) -> void:
+	if level == null and String(s.get("phase", "")) != "service": play_level(id, players, rng_seed)
 
 ## The station's kitchen at the start of a shift: opening time, the oven hot, no staff, spotless, nothing arriving,
 ## and plenty of everything the level's menu needs: the toppings prepped and on the rail, the dough tempered, boxes

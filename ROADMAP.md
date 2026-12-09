@@ -65,8 +65,10 @@ gravity lever; solo and multiplayer; Overcooked's difficulty scale. See `DESIGN.
 - [ ] Gravity, the rest: grabbing the lever's handle in VR, sauce that will not leave the ladle, flour clouds, the
       mess after a slam, things other than the bench's pizza floating
 - [x] The way to the levels without a phone (a headset): a card in the diary opens the star chart
-- [ ] Co-op over Wi-Fi: host and join, up to four headsets, the host running the rules and the others' hands
-      sending their calls; everyone's hands seen in the room
+- [x] Co-op over Wi-Fi: host and join from the Galaxy page, up to four cooks, each at their own bench and oven; the
+      order rail, the clock, the score, the gravity and the lever shared through the host
+- [ ] Co-op, the rest: the other cooks seen in the room (their hands and pizzas), joining by a code over the
+      internet, a cook dropping out and back in mid-shift
 - [ ] Alien customers to look at (models for the five races) and their cookware
 
 ## 1. Hands-on jobs

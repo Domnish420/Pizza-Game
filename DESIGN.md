@@ -906,11 +906,21 @@ longer, each pizza scores a quarter more, and a level you are stuck on can be sk
 are Overcooked's rules as we understand them; its exact numbers are not published, so ours are first-pass and in
 `data/galaxy.json`.)
 
-**Solo and co-op.** Solo you run the whole kitchen as now. Co-op is two to four players in one kitchen, each in their
-own headset, on the same Wi-Fi: one hosts, the others join (Godot's high-level multiplayer over ENet, found on the
-local network, no server to pay for). The host runs the rules (the service, the ovens, the gravity) and the others'
-hands send the same calls the 3D world already makes (`rail_tap`, `claim`, `do_action`); everyone sees the same
-tickets, pizzas and floating things. Online play (over the internet, needing a relay server) can come after.
+**Solo and co-op.** Solo you run the whole kitchen as now. Co-op is two to four cooks on one shift, each in their
+own headset (or on their own phone), on the same Wi-Fi: one hosts, the others join (Godot's high-level multiplayer
+over ENet, the host found on the local network by a beacon, no server to pay for). The Galaxy page's "Cook together"
+card does it: Host a kitchen, or Join one it has heard on the Wi-Fi; a cook with no name goes by their place (Chef 1
+is the host, then Chef 2, 3, 4). The host picks the shift and everyone's kitchen starts it, from the same random
+numbers. It is a shared brigade: each cook works their own bench and oven, run in their own headset, because dough in
+your hands cannot wait for the network; what the kitchen shares goes through the host. That is the order rail (take
+an order and it is yours on everyone's rail, with your name on it; if two take one at once the host's first wins and
+the other pizza is a spare), the clock, the score, the gravity (it fails on the host and fails for everyone) and the
+lever (anyone's pull brings it back for all). A cook's finished pizza goes to the host's pass as plain data (how it
+looks and tastes, what went on it) and scores there; only the host takes orders over the comms or loses one, and
+only the host ends the shift. If the host's headset goes, the shift ends for the others with the score it had. The
+code is `Coop` (the network: `act()` sends a cook's call to the host, which takes only the calls in `Coop.ACTS`) and
+the co-op section of `ServiceScreen` (`net_snapshot`, `net_call`, `_net_apply`). Online play (over the internet,
+needing a relay server) can come after, and so can seeing the other cooks' hands in the room.
 
 Decisions taken without asking (the owner can change any of them): co-op on the same Wi-Fi first; up to four
 players; Overcooked's stars with player scaling and Assist mode rather than an Easy/Normal/Hard switch; Operation

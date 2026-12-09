@@ -74,6 +74,7 @@ var critic_in := false
 var envoy_at := -1.0               # when the visiting race's envoy comes in today (-1: no ship today)
 var lv_acc := 0.0                  # (a level) seconds since the last order came in over the comms
 var lv_gstate := "on"            # (a level) the gravity as the kitchen last saw it
+var net_ending := false          # (co-op, a player) the host has ended the shift
 var floating: Array = []           # (a level) the pizzas the gravity is following while it is off: [Pizza]
 var float_said := 0                # (a level) when the toast last said things will not stay put (msec)
 
@@ -132,6 +133,10 @@ func _ready() -> void:
 		day_s = G.level.secs
 		k = Level.slow(k)
 		lv_acc = INF
+		if G.level.net == "host": Coop.shared().target = self
+		elif G.level.net == "player":
+			Coop.shared().state_changed.connect(_net_apply)
+			Coop.shared().left.connect(_net_lost)
 	gm = (c.close - c.open) / day_s
 	# opened late: the start of the day has gone
 	t = clamp((float(G.s.clock) - c.open) / (c.close - c.open), 0.0, 0.9) * day_s
@@ -1567,8 +1572,9 @@ func step(dt: float) -> void:
 					r.app_cancel = r.get("app_cancel", 0) + 1
 					expire(p, "The rider left without it")
 			"queue", "door", "ask", "wait", "bill", "complain":
-				p.pat -= dt
-				if p.pat <= 0: expire(p)
+				if not p.get("net", false):      # (a co-op order from the host: the host says when it is lost)
+					p.pat -= dt
+					if p.pat <= 0: expire(p)
 			"phone":
 				if minute() >= p.arrive:
 					p.state = "wait"
@@ -1793,6 +1799,7 @@ func staff_result(tk: Dictionary) -> Dictionary:
 
 func to_pass(tk: Dictionary, res: Dictionary) -> void:
 	dirty = true
+	if tk.has("net_id") and not tk.gone: Coop.shared().act("serve_id", [tk.net_id, _plain(res)])   # (co-op: it scores on the host)
 	Hygiene.dirty("boh", 45.0 / max(10.0, float(c.total)))
 	if tk.gone:
 		Stock.log_binned(res.use, res.cost)
@@ -1870,6 +1877,7 @@ func claim(tk: Dictionary) -> void:
 		return
 	tk.owner = "me"
 	tk.state = "make"
+	if tk.has("net_id"): Coop.shared().act("claim_id", [tk.net_id])     # (co-op: it is ours, the others' rails say)
 	ladle_g = 0.0
 	bench = Pizza.new(tk, dq)
 	_dough_feel(bench)
@@ -3194,7 +3202,15 @@ func weightless() -> bool:
 ## the lever on the wall (in 3D, or the top bar's button while the gravity is off)
 func pull_lever() -> void:
 	if Game.level == null or done: return
-	if Game.level.gravity.pull_lever():
+	var gv: Gravity = Game.level.gravity
+	if Game.level.net == "player":                  # (co-op: the host's generator is the one that counts)
+		if gv.state == "down" or gv.state == "off":
+			Coop.shared().act("pull_lever")
+			Art.sfx("lever")
+			Art.buzz(60)
+		elif gv.state == "on": Kit.main.toast("The lever is up: the gravity is on")
+		return
+	if gv.pull_lever():
 		Art.sfx("lever")
 		Art.buzz(60)
 		dirty = true
@@ -3205,7 +3221,9 @@ func _level_step(dt: float) -> bool:
 	var lv: Level = Game.level
 	var gv: Gravity = lv.gravity
 	var was: String = lv_gstate                         # (what the kitchen last saw: a failure can start between steps)
-	lv.step(dt)
+	var player := lv.net == "player"
+	if player: lv.step_mirror(dt)                       # (co-op: the host's clock and gravity; see _net_apply)
+	else: lv.step(dt)
 	lv_gstate = gv.state
 	oven.gfire = gv.fire()
 	if was != "down" and was != "off" and (gv.state == "down" or gv.state == "off"): _gravity_fails()
@@ -3214,6 +3232,7 @@ func _level_step(dt: float) -> bool:
 		Art.buzz(320)
 		Kit.main.toast("Nobody pulled the lever: the backup generator slammed the gravity back on", true)
 	if not floating.is_empty() and gv.state == "on" and (gv.settled() or gv.t > 8.0): _gravity_settles()
+	if player: return true                              # (the host takes the orders and ends the shift)
 	# orders over the comms: one every so often, at once when there are none, never more than so many waiting
 	lv_acc += dt
 	var open := 0
@@ -3325,6 +3344,7 @@ func _level_end() -> void:
 	var lv: Level = Game.level
 	if not busy.is_empty(): stop_busy()
 	lv.finish()
+	_net_close()
 	Tutor.clear_tip()                                  # (a tip about the shift does not belong on its results)
 	Game.end_level()
 	Kit.main.show_hub("galaxy")
@@ -3341,16 +3361,169 @@ static func _level_results(lv: Level) -> void:
 	var fails := gv.pulled + gv.slams
 	if fails > 0:
 		var times := func(n: int) -> String: return ["never", "once", "twice"][n] if n < 3 else "%d times" % n
-		var how: String = "you pulled the lever every time" if gv.slams == 0 else ("the backup slammed it back on every time" if gv.pulled == 0
-			else "you pulled the lever %s and the backup slammed it back on %s" % [times.call(gv.pulled), times.call(gv.slams)])
+		var who := "you" if lv.net == "" else "the brigade"           # (co-op: whoever pulled it, it was pulled for all)
+		var how: String = "%s pulled the lever every time" % who if gv.slams == 0 else ("the backup slammed it back on every time" if gv.pulled == 0
+			else "%s pulled the lever %s and the backup slammed it back on %s" % [who, times.call(gv.pulled), times.call(gv.slams)])
 		v.add_child(Kit.label("The gravity failed %s: %s." % [times.call(fails), how], 17, Kit.MUTED, true))
 	var row := Kit.hbox(10)
 	var id: String = lv.lv.id
 	var players := lv.players
-	row.add_child(Kit.button("Play again", func():
+	if lv.net == "player": row.add_child(Kit.label("The host picks the next shift", 17, Kit.MUTED))     # (co-op)
+	else: row.add_child(Kit.button("Play again", func():
 		Kit.main.close_modal()
 		Game.play_level(id, players)))
 	row.add_child(Kit.button("Back to the levels", Kit.main.close_modal, "ghost"))
 	v.add_child(row)
 	Kit.main.modal(v, 760)
 	Art.sfx("up" if lv.stars > 0 else "bad")
+
+# ---------- Operation Pizza: cooking together (co-op over Wi-Fi) ----------
+# Each cook works their own bench and oven in their own headset (the dough in your hands cannot wait for the
+# network); what the kitchen shares goes through the host: the orders on the rail (one cook takes an order and it
+# is theirs on everyone's rail), the clock, the score, the gravity and its lever. The host's level is the one that
+# counts: a player's pizza scores when it reaches the host's pass. See `Coop`.
+
+## (the host) what everyone else needs, ten times a second: the level, and the orders on the rail
+func net_snapshot() -> Dictionary:
+	var co := Coop.shared()
+	var orders := []
+	for tk in tickets:
+		if tk.gone or not tk.p.get("ship", false) or tk.state == "pass" or tk.state == "done": continue
+		var by: String = co.my_name if tk.owner == "me" else String(tk.owner)     # (another cook's name, on an order they took)
+		orders.append({"id": tk.id, "rec": tk.rec.id, "by": by, "wait": clampf(float(tk.p.pat) / maxf(1.0, float(tk.p.max)), 0.0, 1.0)})
+	return {"lv": Game.level.net_snapshot() if Game.level != null else {}, "orders": orders}
+
+## (the host) a call from another cook's kitchen
+func net_call(peer: int, method: String, args: Array) -> void:
+	if Game.level == null or done: return
+	match method:
+		"claim_id": if args.size() >= 1: _net_claim(peer, int(args[0]))
+		"serve_id": if args.size() >= 2 and args[1] is Dictionary: _net_serve(peer, int(args[0]), args[1])
+		"pull_lever": pull_lever()
+
+func _tk_by_id(id: int):
+	for tk in tickets:
+		if int(tk.id) == id: return tk
+	return null
+
+## (the host) another cook has taken an order: first come, first served (if it is taken, their kitchen hears so)
+func _net_claim(peer: int, id: int) -> void:
+	var tk = _tk_by_id(id)
+	if tk == null or tk.state != "new" or tk.owner != "": return
+	tk.owner = Coop.shared().name_of(peer)             # (the rail says who is making it)
+	tk.state = "remote"
+	tk.peer = peer
+	dirty = true
+
+## (the host) another cook's pizza for an order they took: on to the pass, where it goes up to its ship and scores
+func _net_serve(peer: int, id: int, res: Dictionary) -> void:
+	var tk = _tk_by_id(id)
+	if tk != null and tk.state == "new" and tk.owner == "": _net_claim(peer, id)     # (a spare, for an order nobody had taken)
+	if tk == null or tk.gone or tk.state != "remote" or int(tk.get("peer", 0)) != peer: return
+	var a := res.duplicate(true)
+	a.mine = false
+	for key in ["look", "taste", "cost", "spec_cost"]: a[key] = float(a.get(key, 0.0))
+	for key in ["use", "spec"]:
+		if not a.get(key) is Dictionary: a[key] = {}
+	if not a.get("notes") is Array: a.notes = []
+	to_pass(tk, a)
+
+## (a player) the host's kitchen: its clock, score and gravity, and the orders on its rail mirrored on ours
+func _net_apply() -> void:
+	var co := Coop.shared()
+	var st: Dictionary = co.state
+	if st.is_empty() or Game.level == null or done: return
+	Game.level.apply_net(st.get("lv", {}))
+	var seen := {}
+	for o in st.get("orders", []):
+		var id := int(o.id)
+		seen[id] = true
+		var tk = null
+		for x in tickets:
+			if int(x.get("net_id", -1)) == id: tk = x
+		if tk == null:
+			if not Data.REC.has(String(o.rec)): continue
+			tk = _net_ticket(id, String(o.rec))
+		tk.p.pat = float(o.wait) * float(tk.p.max)
+		var by := String(o.by)
+		if by != "" and by != co.my_name:
+			if tk.owner == "me" and not tk.gone:      # (we both took it at once: theirs got there first)
+				tk.gone = true
+				Kit.main.toast("%s took that order first: your pizza for it is a spare" % by, true)
+			elif tk.state == "new":
+				tk.owner = by
+				tk.state = "remote"
+	for tk in tickets.duplicate():
+		if tk.has("net_id") and not seen.has(int(tk.net_id)): _net_drop(tk)
+	dirty = true
+	if bool(st.get("lv", {}).get("done", false)) and not net_ending:
+		net_ending = true
+		finish.call_deferred(false)                     # (not inside the network's signal: the screen changes)
+
+## (a player) an order the host has put on its rail, on ours: a ship's courier waiting at the hatch
+func _net_ticket(id: int, rec_id: String) -> Dictionary:
+	var p := _new_party("take", 1)
+	p.ship = true
+	p.net = true
+	p.state = "wait"
+	p.pos = w_pos(waiters.size())
+	p.target = p.pos
+	p.max = 100.0
+	p.pat = 100.0
+	waiters.append(p)
+	parties.append(p)
+	nid = maxi(nid, id + 1)                          # (its number is the host's, so every cook calls it the same)
+	var tk := {"id": id, "net_id": id, "rec": Orders.build(Data.REC[rec_id], []), "p": p, "state": "new", "owner": "", "gone": false, "age": 0.0}
+	tickets.append(tk)
+	p.tks.append(tk)
+	p.n = 1
+	Art.sfx("ding")
+	return tk
+
+## (a player) an order gone from the host's rail: served (ours or another cook's) or lost. A pizza we are still
+## making for it becomes a spare
+func _net_drop(tk: Dictionary) -> void:
+	var p: Dictionary = tk.p
+	if tk.state == "pass" or tk.state == "new" or tk.state == "remote":
+		tickets.erase(tk)
+		spike(tk, "UP TO ITS SHIP" if tk.state == "pass" or tk.state == "remote" else "LOST", 2.5)
+		tk.state = "done"
+		tk.gone = true
+		leave(p)
+		parties.erase(p)
+	else:
+		tk.gone = true
+
+## (a player) the host has gone: the shift ends here with the score it had
+func _net_lost(reason: String) -> void:
+	if done or Game.level == null: return
+	Kit.main.toast(reason + " The shift ends here.", true)
+	finish.call_deferred(false)
+
+## the end of a level: the host sends everyone the final score; a player stops listening
+func _net_close() -> void:
+	var co := Coop.active()
+	if co == null or Game.level == null: return
+	if Game.level.net == "host" and co.target == self:
+		co.push_now()
+		co.target = null
+	elif Game.level.net == "player":
+		if co.state_changed.is_connected(_net_apply): co.state_changed.disconnect(_net_apply)
+		if co.left.is_connected(_net_lost): co.left.disconnect(_net_lost)
+
+## a result as plain data (numbers, text, lists, dictionaries), to send over the network
+static func _plain(v):
+	if v is Dictionary:
+		var d := {}
+		for key in v:
+			var x = _plain(v[key])
+			if x != null: d[key] = x
+		return d
+	if v is Array:
+		var a := []
+		for x in v:
+			var y = _plain(x)
+			if y != null: a.append(y)
+		return a
+	if v is Object: return null
+	return v

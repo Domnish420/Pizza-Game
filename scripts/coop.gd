@@ -17,6 +17,7 @@ signal roster_changed
 signal state_changed
 signal joined
 signal left(reason: String)
+signal level_started(id: String, players: int, rng_seed: int)
 
 const PORT := 47010
 const BEACON_PORT := 47011
@@ -55,6 +56,25 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	leave()
 
+## the game's own co-op node (at /root/Coop, the same path on every device, so their calls find each other)
+static func shared() -> Coop:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var c := root.get_node_or_null("Coop") as Coop
+	if c == null:
+		c = (load("res://scripts/coop.gd") as GDScript).new()
+		c.name = "Coop"
+		root.add_child(c)
+	return c
+
+## the co-op session going on, or null when playing alone
+static func active() -> Coop:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var c := root.get_node_or_null("Coop") as Coop
+	return c if c != null and c.playing() else null
+
+func name_of(id: int) -> String:
+	return String(players.get(id, {}).get("name", "Chef"))
+
 func me() -> int:
 	return multi.get_unique_id() if role != "" else 1
 
@@ -77,10 +97,11 @@ func host(player_name: String = "Chef", on_port: int = PORT) -> Error:
 	if err != OK: return err
 	multi.multiplayer_peer = peer
 	role = "host"
-	my_name = player_name
-	players = {1: {"name": player_name, "slot": 0}}
+	my_name = player_name if player_name != "" and player_name != "Chef" else "Chef 1"
+	players = {1: {"name": my_name, "slot": 0}}
 	_beacon = PacketPeerUDP.new()
 	_beacon.set_broadcast_enabled(true)
+	_beacon_t = BEACON_EVERY                   # (the first beacon at once: whoever is looking hears it straight away)
 	roster_changed.emit()
 	return OK
 
@@ -139,9 +160,10 @@ func _hello(player_name: String, version: int) -> void:
 		get_tree().create_timer(3.0).timeout.connect(func():       # (they hang up on hearing it; if not, cut them off)
 			if _connected(id) and not players.has(id): peer.disconnect_peer(id))
 		return
+	if player_name == "" or player_name == "Chef": player_name = "Chef %d" % (slot + 1)     # (cooks without a name: by number)
 	players[id] = {"name": player_name.substr(0, 24), "slot": slot}
 	_send_roster()
-	if target != null and target.has_method("net_snapshot"): _state.rpc_id(id, target.net_snapshot())
+	if is_instance_valid(target) and target.has_method("net_snapshot"): _state.rpc_id(id, target.net_snapshot())
 
 @rpc("authority", "reliable")
 func _refused(reason: String) -> void:
@@ -161,6 +183,7 @@ func _connected(id: int) -> bool:
 func _roster(p: Dictionary) -> void:
 	var first := players.is_empty()
 	players = p
+	if players.has(me()): my_name = String(players[me()].name)       # (the name the host gave us)
 	roster_changed.emit()
 	if first: joined.emit()
 
@@ -180,9 +203,37 @@ func _act(method: String, args: Array) -> void:
 	_apply(id, method, args)
 
 func _apply(id: int, method: String, args: Array) -> void:
-	if target == null or not target.has_method(method): return
+	if not is_instance_valid(target): return
+	if target.has_method("net_call"):                   # (the service: it decides what each call does)
+		acts_taken += 1
+		target.net_call(id, method, args)
+		return
+	if not target.has_method(method): return
 	acts_taken += 1
 	target.callv(method, [id] + args)
+
+# ---------- starting a level together ----------
+
+## (the host) a level is starting: everyone in the kitchen starts it too, from the same random numbers
+func start_level(id: String, n: int, rng_seed: int) -> void:
+	if not hosting(): return
+	for pid in players:
+		if pid != 1 and _connected(pid): _start.rpc_id(pid, id, n, rng_seed)
+
+@rpc("authority", "reliable")
+func _start(id: String, n: int, rng_seed: int) -> void:
+	level_started.emit(id, n, rng_seed)
+	# the game's own session: the host has started a level, so this kitchen starts it too (by its path, not its
+	# name: the tests load this script before the game's autoloads are there to be named)
+	var game := get_node_or_null("/root/Game")
+	if name == "Coop" and game != null: game.coop_level.call_deferred(id, n, rng_seed)     # (not inside the network's callback: the screen changes)
+
+## (the host) send everyone the kitchen now, not at the next tick (the shift has just ended)
+func push_now() -> void:
+	if not hosting() or not is_instance_valid(target) or not target.has_method("net_snapshot"): return
+	var snap: Dictionary = target.net_snapshot()
+	for pid in players:
+		if pid != 1 and _connected(pid): _state.rpc_id(pid, snap)
 
 # ---------- the kitchen's state ----------
 
@@ -195,7 +246,7 @@ func _process(delta: float) -> void:
 	if role == "": return
 	if not hosting(): return
 	_send_t += delta
-	if _send_t >= SEND_EVERY and players.size() > 1 and target != null and target.has_method("net_snapshot"):
+	if _send_t >= SEND_EVERY and players.size() > 1 and is_instance_valid(target) and target.has_method("net_snapshot"):
 		_send_t = 0.0
 		var snap: Dictionary = target.net_snapshot()
 		for id in players:

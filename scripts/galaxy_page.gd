@@ -2,9 +2,16 @@ class_name GalaxyPage
 extends VBoxContainer
 ## The hub's Intergalactic page (Operation Pizza): the station's shifts as levels, the stars you have on each, Assist
 ## mode, and Play. Before the station opens it says how far the galaxy has got (`Galaxy.swarmed`). The rules are in
-## `Stars` and `Level`; `Game.play_level` starts one.
+## `Stars` and `Level`; `Game.play_level` starts one. Cooking together (`Coop`) starts here too: host a kitchen on the
+## Wi-Fi or join one, and the host picks the shift for everyone.
+
+## kitchens on the Wi-Fi, heard while a Galaxy page is open (it lasts across the hub redrawing the page)
+static var finder: Coop.Finder
+static var live := 0
+const FOUND_FOR := 3500            # (msec: a host not heard from for this long has gone)
 
 var hub: Hub
+var heard := ""                    # (the kitchens on the list as drawn: redrawn when it changes)
 
 func _init(h: Hub) -> void:
 	hub = h
@@ -28,9 +35,113 @@ func _ready() -> void:
 	add_child(top)
 	add_child(Kit.label("The station's gravity fails in service: pull the lever on the wall to bring it back gently, before the backup slams it back on and everything floating comes down hard."
 		+ (" Assist is on: customers wait longer, shifts run longer and pizzas score more; a level you are stuck on can be skipped." if Stars.assist() else ""), 16, Kit.MUTED, true))
+	add_child(_lobby())
 	var g := Kit.grid(2)
 	add_child(g)
 	for lv in all: g.add_child(_card(lv))
+
+func _enter_tree() -> void:
+	live += 1
+
+func _exit_tree() -> void:
+	live -= 1
+	var co := Coop.active()
+	if co != null:
+		for sig in [co.roster_changed, co.joined]:
+			if sig.is_connected(_redraw): sig.disconnect(_redraw)
+		if co.left.is_connected(_left): co.left.disconnect(_left)
+	GalaxyPage._quiet.call_deferred()
+
+## (no Galaxy page open any more: stop listening for kitchens)
+static func _quiet() -> void:
+	if live <= 0 and finder != null:
+		finder.stop()
+		finder = null
+
+func _process(_dt: float) -> void:
+	if finder == null: return
+	finder.poll()
+	if _hosts_key() != heard: _redraw()
+
+func _redraw() -> void:
+	if is_inside_tree(): hub.render.call_deferred()
+
+func _left(reason: String) -> void:
+	Kit.main.toast(reason, true)
+	_redraw()
+
+## the kitchens heard on the Wi-Fi recently: [[address, {name, port, players, max}]]
+static func hosts() -> Array:
+	var out := []
+	if finder == null: return out
+	var now := Time.get_ticks_msec()
+	for ip in finder.found:
+		var h: Dictionary = finder.found[ip]
+		if now - int(h.seen) <= FOUND_FOR and int(h.v) == Coop.VERSION: out.append([ip, h])
+	return out
+
+func _hosts_key() -> String:
+	return ",".join(hosts().map(func(e): return "%s:%d/%d" % [e[0], int(e[1].players), int(e[1].port)]))
+
+# ---------- cooking together ----------
+
+## the co-op card: host or join a kitchen on the Wi-Fi; once in one, who is cooking and who picks the shift
+func _lobby() -> Control:
+	var cd = Kit.card("Cook together")
+	var box: VBoxContainer = cd[1]
+	var co := Coop.active()
+	if co != null:
+		if finder != null:                                   # (in a kitchen now: no need to look for one)
+			finder.stop()
+			finder = null
+		co.roster_changed.connect(_redraw)
+		co.joined.connect(_redraw)
+		co.left.connect(_left)
+		if co.hosting() or not co.players.is_empty():
+			var cooks := []
+			var ids: Array = co.players.keys()
+			ids.sort_custom(func(a, b): return int(co.players[a].slot) < int(co.players[b].slot))
+			for id in ids: cooks.append(String(co.players[id].name) + (" (you)" if int(id) == co.me() else ""))
+			var whose := "Your kitchen" if co.hosting() else "%s's kitchen" % co.name_of(1)
+			box.add_child(Kit.label("%s: %s" % [whose, ", ".join(cooks)], 18, Kit.INK, true))
+		else: box.add_child(Kit.label("Joining the kitchen…", 18, Kit.MUTED))
+		box.add_child(Kit.label(("Pick a shift and everyone plays it with you: each cook at their own bench and oven, one order rail, one clock, one score and one lever between you. Others can still join."
+			if co.hosting() else "The host picks the shift. Each cook works their own bench and oven; the order rail, the clock, the score and the lever are shared: take an order and it is yours on everyone's rail."), 15, Kit.MUTED, true))
+		box.add_child(Kit.button("Stop hosting" if co.hosting() else "Leave", _leave, "ghost", 17))
+		return cd[0]
+	box.add_child(Kit.label("Up to four cooks on the same Wi-Fi, each in their own headset or on their own phone. One hosts; the others join their kitchen.", 15, Kit.MUTED, true))
+	if finder == null:
+		finder = Coop.Finder.new()
+		if finder.start() != OK: box.add_child(Kit.label("(Not listening for kitchens on this Wi-Fi: is another copy of the game open?)", 14, Kit.MUTED, true))
+	var found := hosts()
+	heard = _hosts_key()
+	for e in found:
+		var h: Dictionary = e[1]
+		var row := Kit.hbox(8)
+		var l := Kit.label("%s's kitchen · %d of %d cooks" % [h.name, int(h.players), int(h.max)], 17)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		if int(h.players) < int(h.max): row.add_child(Kit.button("Join", _join.bind(String(e[0]), int(h.port)), "primary", 17))
+		else: row.add_child(hub._tag("Full"))
+		box.add_child(row)
+	if found.is_empty(): box.add_child(Kit.label("Looking for kitchens on this Wi-Fi…", 15, Kit.MUTED))
+	box.add_child(Kit.button("Host a kitchen", _host, "ghost", 17))
+	return cd[0]
+
+func _host() -> void:
+	var err := Coop.shared().host()
+	if err != OK: Kit.main.toast("Could not open a kitchen on this Wi-Fi (error %d)" % err, true)
+	_redraw()
+
+func _join(address: String, at_port: int) -> void:
+	var err := Coop.shared().join(address, "Chef", at_port)
+	if err != OK: Kit.main.toast("Could not reach that kitchen (error %d)" % err, true)
+	_redraw()
+
+func _leave() -> void:
+	var co := Coop.active()
+	if co != null: co.leave()
+	_redraw()
 
 func _card(lv: Dictionary) -> Control:
 	var cd = Kit.card(lv.name)
@@ -49,7 +160,10 @@ func _card(lv: Dictionary) -> Control:
 	row.add_child(stars)
 	row.add_child(Kit.label("  ".join(Stars.targets(lv, 1).map(func(s): return str(s))), 15, Kit.MUTED))
 	box.add_child(row)
-	if Stars.open(lv.id):
+	var co := Coop.active()
+	if co != null and not co.hosting() and Stars.open(lv.id):
+		box.add_child(hub._tag("The host picks the shift"))
+	elif Stars.open(lv.id):
 		var act := Kit.hbox(8)
 		act.add_child(Kit.button("Play", func(): Game.play_level(lv.id, 1), "primary", 18))
 		if Stars.assist() and Stars.best(lv.id) == 0 and not Stars.st().skipped.has(lv.id):

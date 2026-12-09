@@ -20,12 +20,15 @@ var gravity: Gravity
 var done := false
 var stars := 0                 # stars earned, once done
 var best_before := 0
+var net := ""                # co-op: "" alone, "host" (runs the rules for everyone), "player" (follows the host's)
+var seed_n := 0               # (its random numbers: co-op players start from the host's)
 
 func _init(id: String, n_players: int = 1, rng_seed: int = 0) -> void:
 	lv = Stars.level(id)
 	players = clampi(n_players, 1, 4)
 	secs = Stars.shift_secs(lv) if not lv.is_empty() else 0.0
 	gravity = Gravity.new(rng_seed)
+	seed_n = rng_seed
 	var gv: Dictionary = lv.get("gravity", {})
 	gravity.mean_gap = float(gv.get("gap", 0.0))
 	gravity.slam_after = float(gv.get("slam", 10.0))
@@ -119,4 +122,35 @@ func summary() -> String:
 
 func net_snapshot() -> Dictionary:
 	return {"id": lv.get("id", ""), "t": t, "secs": secs, "score": score, "stars": stars_now(), "next": next_target(),
-		"g": gravity.g, "gstate": gravity.state, "fire": gravity.fire(), "done": done}
+		"g": gravity.g, "gstate": gravity.state, "gt": gravity.t, "fire": gravity.fire(), "done": done,
+		"served": n_served, "lost": n_lost, "pulled": gravity.pulled, "slams": gravity.slams}
+
+# ---------- co-op: a player's level follows the host's ----------
+
+## (a player) the host's gravity is the one that fails and slams: this kitchen's only follows it
+func follow_host() -> void:
+	net = "player"
+	gravity.mean_gap = 0.0
+	gravity.slam_after = 1e9
+
+## (a player) between the host's snapshots: the clock runs on and the gravity carries on moving what floats, but
+## only the host ends the shift
+func step_mirror(dt: float) -> void:
+	if done: return
+	t = minf(t + dt, secs)
+	gravity.step(dt)
+
+## (a player) the host's snapshot: its clock, its score and its gravity
+func apply_net(s: Dictionary) -> void:
+	if s.is_empty() or done: return
+	t = float(s.get("t", t))
+	score = int(s.get("score", score))
+	n_served = int(s.get("served", n_served))
+	n_lost = int(s.get("lost", n_lost))
+	gravity.pulled = int(s.get("pulled", gravity.pulled))
+	gravity.slams = int(s.get("slams", gravity.slams))
+	var gs := String(s.get("gstate", gravity.state))
+	if gs != gravity.state:
+		gravity.state = gs
+		gravity.t = float(s.get("gt", 0.0))
+		gravity.g = float(s.get("g", gravity.g))
