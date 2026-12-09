@@ -347,6 +347,18 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     is kept hot; let the fire die and throw fresh logs on a dome that has cooled under 300 °C and it smokes grey again
     till it is back up. The fire's line in service says how the dome looks (black with soot, clearing, white: the
     by-eye reading without an infrared thermometer); in 3D the chamber's lining darkens with it (lean in to see it).
+  - **Wet firewood** (`oven.gd`, "wet wood"; `Stock.WOOD_W`, `dry_wood`). A log is part water: kiln-dried ash about 14%
+    of its weight, beech and olive 12, the cheap air-dried logs off a yard about 25. Burning, the water has to boil
+    off first, so a kilo of wood gives 18.5 MJ less the water's share and what boiling it takes (`lhv`: 15.6 MJ
+    kiln-dried, 13.3 air-dried), and the cooler flame radiates less again (`wet_heat`, to the power 1.5: about four
+    fifths of the heat at 25%). A damp log is slow to catch (nearly twice as long at 25%), burns longer and smokes:
+    from about 22% it holds even a hot dome grey ("grey with smoke" on the fire's line), soaking wet black. Lit with
+    damp logs the oven takes about a quarter longer to come up, and runs cooler fed with them; the first damp log
+    thrown on in a service hisses and says so. Each log keeps its water from the delivery (`"w"` on its lot, the
+    lighting record and the log on the fire); stacked in the dry store the logs drift a night at a time toward what
+    its air holds (the equilibrium moisture: about 9% at 50% humidity, 15% at 75, 25% saturated), slowly (a time
+    constant of 40 days): air-dried logs dry out in a well-aired store in a month or two, kiln-dried ones in a
+    store with its vents shut go damp. Buying at the value standard gets the air-dried logs.
   - **The wood oven keeps its heat overnight** (`oven.gd`, "the night"; `Game.s.oven_night`). At close the chamber's
     heat (`held()`: the dome's and the floor's, about 450 °C after a service) is written down and it cools from closing
     time by Newton's law: left open, the mouth and the flue draw the room's air through it (a time constant of 4 hours)

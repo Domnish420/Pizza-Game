@@ -305,12 +305,12 @@ func heat(at: Vector2, ang: float) -> float:
 	var fl := 0.6 if fault == "jets" else 1.0                   # (lazy yellow flames off choked jets)
 	return (def.ambient + def.fire * fl * k * (1.0 + cos(ang - facing)) / 2.0) * top_level()
 
-func add_log(grade: float) -> void:
+func add_log(grade: float, w: float = DRY_W) -> void:
 	wood_grade = grade
 	if not def.feeds:
 		fire = min(1.5, fire + 0.4)
 		return
-	logs.append({"age": 0.0, "m": 1.0, "g": grade})
+	logs.append({"age": 0.0, "m": 1.0, "g": grade, "w": w})
 	fire = power()
 	_ash_puff()
 
@@ -437,12 +437,13 @@ static func draught_of(kg: float) -> float:
 func draught() -> float:
 	return draught_of(ash)
 
-## the flames: each log catches (slowly on a cold hearth), burns, and fades to nothing as it burns down
+## the flames: each log catches (slowly on a cold hearth, slower still wet), burns, and fades to nothing as it burns down
 func flame() -> float:
 	var f := 0.0
 	for l in logs:
-		var catch: float = min(1.0, l.age / (12.0 if coals > 0.25 else 30.0))
-		f += catch * 0.5 * (0.85 + 0.075 * l.g) * (0.4 + 0.6 * min(1.0, l.m / 0.25))
+		var w: float = float(l.get("w", DRY_W))
+		var catch: float = min(1.0, l.age / ((12.0 if coals > 0.25 else 30.0) * wet_catch(w)))
+		f += catch * 0.5 * (0.85 + 0.075 * l.g) * wet_heat(w) * (0.4 + 0.6 * min(1.0, l.m / 0.25))
 	return f * draught()
 
 ## all the heat the fire gives: flames and coals
@@ -453,12 +454,12 @@ func power() -> float:
 ## throwing logs on while the last one takes
 func power_soon() -> float:
 	var f := 0.0
-	for l in logs: f += 0.5 * (0.85 + 0.075 * l.g) * (0.4 + 0.6 * min(1.0, l.m / 0.25))
+	for l in logs: f += 0.5 * (0.85 + 0.075 * l.g) * wet_heat(float(l.get("w", DRY_W))) * (0.4 + 0.6 * min(1.0, l.m / 0.25))
 	return f + 0.45 * coals
 
 ## logs that have not caught properly yet
 func catching() -> int:
-	return logs.filter(func(l): return l.age < (12.0 if coals > 0.25 else 30.0)).size()
+	return logs.filter(func(l): return l.age < (12.0 if coals > 0.25 else 30.0) * wet_catch(float(l.get("w", DRY_W)))).size()
 
 func dome_target() -> float:
 	var p := power()
@@ -487,8 +488,9 @@ func _burn(dt: float) -> void:
 	if deck.is_empty(): _fill_deck(dome)
 	for l in logs:
 		l.age += dt
-		var life: float = 70.0 * (1.0 + 0.15 * (l.g - 2.0))
-		var b: float = min(1.0, l.age / 12.0) * dt / life
+		var w: float = float(l.get("w", DRY_W))
+		var life: float = 70.0 * (1.0 + 0.15 * (l.g - 2.0)) * (1.0 + maxf(0.0, w - DRY_W) * 1.5)
+		var b: float = min(1.0, l.age / (12.0 * wet_catch(w))) * dt / life
 		l.m -= b
 		coals += b * 0.35
 		ash += b * ASH_LOG
@@ -508,7 +510,12 @@ func _burn(dt: float) -> void:
 	# the fire's smoke lays soot on a cool dome; a hot one burns it off
 	var smoke: float = clampf(flame(), 0.0, 1.0) * clampf((SOOT_DIRTY - dome) / 150.0, 0.0, 1.0)
 	var burn: float = clampf((dome - SOOT_CLEAN) / 60.0, 0.0, 1.0)
-	dome_soot = clampf(dome_soot + smoke * dt / (SOOT_LAY * MIN_S) - burn * dt / (SOOT_BURN * MIN_S), 0.0, 1.0)
+	var s: float = dome_soot + smoke * dt / (SOOT_LAY * MIN_S) - burn * dt / (SOOT_BURN * MIN_S)
+	# damp logs keep smoking: they hold even a hot dome grey (black, soaking wet), laying it back up as fast as it smokes
+	var lw := logs_w()
+	var keep: float = wet_black(lw) * clampf(flame() / 0.3, 0.0, 1.0)
+	s = maxf(s, minf(keep, dome_soot + wet_smoke(lw) * dt / (SOOT_LAY * MIN_S)))
+	dome_soot = clampf(s, 0.0, 1.0)
 
 func _fill_deck(d_dome: float) -> void:
 	deck.resize(GW * GH)
@@ -516,7 +523,7 @@ func _fill_deck(d_dome: float) -> void:
 
 ## the day starts: the oven was lit `minutes` (game minutes) before opening and kept going, or (-1) never lit. A wood
 ## oven starts from `t0`: what its masonry kept of last night's heat (residual()), when it was lit or, not lit, now
-func start_day(minutes: float, grade: float = 2.0, t0: float = ROOM) -> void:
+func start_day(minutes: float, grade: float = 2.0, t0: float = ROOM, w: float = DRY_W) -> void:
 	if not def.feeds:
 		deck_t = ROOM + (fault_to(kind, fault) - ROOM) * (1.0 - exp(-minutes / fault_tau(kind, fault))) if minutes >= 0.0 else ROOM
 		on = true                                  # (never switched on: it is, the moment you open)
@@ -534,14 +541,14 @@ func start_day(minutes: float, grade: float = 2.0, t0: float = ROOM) -> void:
 		lit = false
 		fire = 0.0
 		return
-	dome = warm_dome(minutes, ash, t0)
-	dome_soot = soot_at(minutes, ash, t0)
+	dome = warm_dome(minutes, ash, t0, w)
+	dome_soot = soot_at(minutes, ash, t0, w)
 	coals = min(1.0, minutes / 60.0)
 	deck.resize(GW * GH)
 	for i in GW * GH:
 		var full := deck_target(cell_at(i), DOME_HOT)
-		deck[i] = full - (full - minf(t0, full)) * exp(-minutes / 55.0)
-	for k in 2: logs.append({"age": 20.0, "m": 0.8, "g": grade})          # kept fed: two logs going at opening
+		deck[i] = full - (full - minf(t0, full)) * exp(-minutes * wet_heat(w) / 55.0)
+	for k in 2: logs.append({"age": 20.0 * wet_catch(w), "m": 0.8, "g": grade, "w": w})          # kept fed: two logs going at opening
 	lit = true
 	fire = power()
 
@@ -553,14 +560,52 @@ func relight() -> void:
 
 ## the dome's heat for a morning oven lit `minutes` ago (for the kitchen between services), over this much ash, lit
 ## at t0 °C (a cold oven at the room's)
-static func warm_dome(minutes: float, ash_kg: float = 0.0, t0: float = ROOM) -> float:
-	return DOME_HOT - (DOME_HOT - clampf(t0, ROOM, DOME_HOT)) * exp(-max(0.0, minutes) * draught_of(ash_kg) / 45.0)
+static func warm_dome(minutes: float, ash_kg: float = 0.0, t0: float = ROOM, w: float = DRY_W) -> float:
+	return DOME_HOT - (DOME_HOT - clampf(t0, ROOM, DOME_HOT)) * exp(-max(0.0, minutes) * draught_of(ash_kg) * wet_heat(w) / 45.0)
 
 ## minutes from lighting till the dome is at READY, lit at t0 °C over this much ash
 const READY := 430.0
-static func ready_minutes(t0: float = ROOM, ash_kg: float = 0.0) -> float:
+static func ready_minutes(t0: float = ROOM, ash_kg: float = 0.0, w: float = DRY_W) -> float:
 	if t0 >= READY: return 0.0
-	return 45.0 / draught_of(ash_kg) * log((DOME_HOT - maxf(t0, ROOM)) / (DOME_HOT - READY))
+	return 45.0 / draught_of(ash_kg) / wet_heat(w) * log((DOME_HOT - maxf(t0, ROOM)) / (DOME_HOT - READY))
+
+# ---------- wet wood ----------
+## A log is part water: kiln-dried about 14% of its weight, the best beech and olive 12, air-dried logs off a yard about
+## 25 (`Stock.WOOD_W`; stacked in the dry store they drift toward what its air holds). Burning, the water has to boil
+## off first: a wet log gives less heat (`lhv`: 18.5 MJ a kg of dry wood, less the water's share and what boiling it
+## takes) and its flame is cooler, so it radiates less again (`wet_heat`, to the power 1.5). It is slow to catch
+## (`wet_catch`) and burns longer, and it smokes: over about 20% it lays soot on the dome even when the dome is hot, and
+## from about 25% it keeps it grey or black all service (`wet_smoke`).
+const DRY_W := 0.14
+
+## the heat a kilo of wood at this moisture (a fraction of its weight) gives, MJ
+static func lhv(w: float) -> float:
+	return 18.5 * (1.0 - w) - 2.44 * w
+
+## its fire's heat against a kiln-dried log's
+static func wet_heat(w: float) -> float:
+	return pow(maxf(lhv(w), 1.0) / lhv(DRY_W), 1.5)
+
+## how much longer it takes to catch
+static func wet_catch(w: float) -> float:
+	return 1.0 + maxf(0.0, w - DRY_W) * 8.0
+
+## how fast a burning log of this moisture smokes a hot dome back up (0 dry .. 0.5 soaking; a cold fire's smoke is 1)
+static func wet_smoke(w: float) -> float:
+	return clampf((w - 0.2) / 0.1, 0.0, 1.0) * 0.5
+
+## how black wet logs keep a hot dome, steady (against the soot burning off: SOOT_LAY and SOOT_BURN)
+static func wet_black(w: float) -> float:
+	return clampf((w - 0.22) / 0.06, 0.0, 1.0)
+
+## the moisture of the wood burning now, by what is left of each log
+func logs_w() -> float:
+	var t := 0.0
+	var m := 0.0
+	for l in logs:
+		t += float(l.get("w", DRY_W)) * l.m
+		m += l.m
+	return t / m if m > 0.0 else DRY_W
 
 # ---------- the dome's soot ----------
 ## A fire burning in a cool chamber burns dirty: its smoke lays soot on the dome, and a few minutes after lighting a cold
@@ -576,16 +621,17 @@ var dome_soot := 0.0         # 0 clean (white), 1 black
 
 ## how black the dome is `minutes` after the oven was lit at t0 °C (over this much ash): blackening for its first few
 ## minutes (less the warmer it was lit), till the dome passes SOOT_CLEAN, then burning clean
-static func soot_at(minutes: float, ash_kg: float = 0.0, t0: float = ROOM) -> float:
+static func soot_at(minutes: float, ash_kg: float = 0.0, t0: float = ROOM, w: float = DRY_W) -> float:
 	if minutes < 0.0: return 0.0
 	var black: float = clampf((SOOT_DIRTY - t0) / 150.0, 0.0, 1.0) * clampf(minutes / SOOT_LAY, 0.0, 1.0)
-	var m_clean: float = 45.0 / draught_of(ash_kg) * log((DOME_HOT - minf(t0, SOOT_CLEAN)) / (DOME_HOT - SOOT_CLEAN))
-	return black * (1.0 - clampf((minutes - m_clean) / SOOT_BURN, 0.0, 1.0))
+	var m_clean: float = 45.0 / draught_of(ash_kg) / wet_heat(w) * log((DOME_HOT - minf(t0, SOOT_CLEAN)) / (DOME_HOT - SOOT_CLEAN))
+	var left: float = black * (1.0 - clampf((minutes - m_clean) / SOOT_BURN, 0.0, 1.0))
+	return maxf(left, clampf(minutes / SOOT_LAY, 0.0, 1.0) * wet_black(w))     # (wet logs keep smoking it)
 
 ## the dome by eye
 func dome_word() -> String:
 	if dome_soot > 0.6: return "black with soot"
-	if dome_soot > 0.15: return "clearing"
+	if dome_soot > 0.15: return "grey with smoke" if wet_black(logs_w()) > 0.15 else "clearing"
 	return "white"
 
 ## the dome's soot between services this morning
@@ -593,7 +639,7 @@ static func morning_soot() -> float:
 	var L: Dictionary = Game.s.get("oven_lit", {})
 	var ash_kg := float(Game.s.get("oven_ash", 0.0))
 	if Story.role() == "pizzaiolo": return soot_at(150.0, ash_kg)
-	if int(L.get("day", -1)) == Game.s.day: return soot_at(float(Game.s.clock) - float(L.at), ash_kg, lit_from(L))
+	if int(L.get("day", -1)) == Game.s.day: return soot_at(float(Game.s.clock) - float(L.at), ash_kg, lit_from(L), float(L.get("w", DRY_W)))
 	return 0.0
 
 # ---------- the night ----------
@@ -637,7 +683,7 @@ static func morning_dome() -> float:
 	var L: Dictionary = Game.s.get("oven_lit", {})
 	var ash_kg := float(Game.s.get("oven_ash", 0.0))
 	if Story.role() == "pizzaiolo": return warm_dome(150.0, ash_kg)
-	if int(L.get("day", -1)) == Game.s.day: return warm_dome(float(Game.s.clock) - float(L.at), ash_kg, lit_from(L))
+	if int(L.get("day", -1)) == Game.s.day: return warm_dome(float(Game.s.clock) - float(L.at), ash_kg, lit_from(L), float(L.get("w", DRY_W)))
 	return left_at()
 
 ## the door is shut tonight (the record of today's close)

@@ -125,8 +125,9 @@ func _ready() -> void:
 						Kit.main.toast("You need at least 3 logs to light it, and you have %d. Order firewood." % int(Stock.have("wood")), true)
 						return
 					var lg := Stock.take("wood", 3.0)
-					var mins := roundi(Oven.ready_minutes(Oven.left_at(), float(Game.s.get("oven_ash", 0.0))) / 5.0) * 5
-					_do(10, func(): Game.s.oven_lit = {"day": Game.s.day, "at": Game.s.clock, "g": lg.g},
+					var lw: float = float(lg.get("w", Oven.DRY_W))
+					var mins := roundi(Oven.ready_minutes(Oven.left_at(), float(Game.s.get("oven_ash", 0.0)), lw) / 5.0) * 5
+					_do(10, func(): Game.s.oven_lit = {"day": Game.s.day, "at": Game.s.clock, "g": lg.g, "w": lw},
 						"The oven is lit: about %d minutes to come up to 430 °C" % mins), "ghost", 15)
 				lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				lc[1].add_child(lb)

@@ -512,13 +512,13 @@ func _oven_job() -> void:
 			_spend(2, "", func():
 				Oven.shut_door()
 				Kit.main.toast("You push the last embers to the back and shut the iron door on them. It will be about %d °C when you are in tomorrow (left open, about %d °C): lit then, it is hot in about %d minutes." % [
-					roundi(Oven.by_morning()), roundi(open_t), roundi(Oven.ready_minutes(Oven.by_morning(), ash))]))
+					roundi(Oven.by_morning()), roundi(open_t), roundi(Oven.ready_minutes(Oven.by_morning(), ash, Stock.wood_w()))]))
 		else: Kit.main.toast("The fire is dying down for the night")
 		return
 	if int(L.get("day", -1)) == G.s.day:
 		var t0 := Oven.lit_from(L)
 		Kit.main.toast("The oven is at about %d °C (lit at %s%s). It is hot enough for pizza (430 °C) about %d minutes from lighting." % [Oven.morning_dome(), Data.hhmm(int(L.at)),
-			(", on last night's %d °C" % roundi(t0)) if t0 > 60.0 else "", roundi(Oven.ready_minutes(t0, ash) / 5.0) * 5])
+			(", on last night's %d °C" % roundi(t0)) if t0 > 60.0 else "", roundi(Oven.ready_minutes(t0, ash, float(L.get("w", Oven.DRY_W))) / 5.0) * 5])
 		return
 	var warm := Oven.left_at()
 	if ash >= Oven.ASH_OK:
@@ -530,10 +530,11 @@ func _oven_job() -> void:
 		Kit.main.toast("You need at least 3 logs to light it, and you have %d. Order firewood." % int(Stock.have("wood")), true)
 		return
 	var lg := Stock.take("wood", 3.0)
-	var mins := roundi(Oven.ready_minutes(warm, ash) / 5.0) * 5
+	var lw: float = float(lg.get("w", Oven.DRY_W))
+	var mins := roundi(Oven.ready_minutes(warm, ash, lw) / 5.0) * 5
 	_spend(10, ("You lay kindling and three logs in the oven and light them. It takes about %d minutes to come up to heat; it is kept fed until you open." % mins) if warm < 60.0
 		else ("You lay three logs on last night's warm hearth (%d °C) and they catch at once. It is hot in about %d minutes; it is kept fed until you open." % [roundi(warm), mins]), func():
-		G.s.oven_lit = {"day": G.s.day, "at": G.s.clock, "g": lg.g})
+		G.s.oven_lit = {"day": G.s.day, "at": G.s.clock, "g": lg.g, "w": lw})
 func _spend(minutes: float, done_text: String, fn: Callable) -> void:
 	if fn.is_valid(): fn.call()
 	var notes := Day.spend(minutes)

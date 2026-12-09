@@ -107,6 +107,7 @@ var busy_wrap: CenterContainer
 var busy_lbl: Label
 var busy_bar: ProgressBar
 var busy_stop: Button
+var wet_said := false             # (told once a service that the logs are damp)
 var ear_away := false             # (3D, in a headset) on a call with the handset away from your ear: the caller waits
 var pal_btns := []               # [[Button, ingredient id]]
 
@@ -1682,7 +1683,7 @@ func step(dt: float) -> void:
 	# the oven tender keeps the fire just right; without one, a pizzaiolo throws a log on when it gets low
 	if oven.def.feeds and (oven.power_soon() < 0.85 if c.fornaio else (oven.power_soon() < 0.55 and workers.size() > 0)):
 		var lg := Stock.take("wood", 1.0)
-		if lg.got >= 1.0: oven.add_log(lg.g)
+		if lg.got >= 1.0: oven.add_log(lg.g, float(lg.get("w", Oven.DRY_W)))
 	# end of day
 	var idle: bool = tickets.is_empty() and bench == null and board.is_empty() and oven.items.is_empty() and oven.shelf.is_empty()
 	var anyone := parties.any(func(p): return p.state != "leave")
@@ -2211,7 +2212,7 @@ func _light_for_service() -> void:
 	else:
 		oven.ash = float(G.s.get("oven_ash", 0.0))
 		t0 = Oven.left_at()
-	oven.start_day(minutes, float(L.get("g", 2.0)), t0)
+	oven.start_day(minutes, float(L.get("g", 2.0)), t0, float(L.get("w", Oven.DRY_W)))
 	if minutes < 0.0 and not training:
 		r.notes.append("The wood oven was never lit this morning, so you opened with %s oven." % ("a cold" if t0 < 100.0 else "only last night's heat in the"))
 		Kit.main.toast(("The oven is stone cold: nobody lit it this morning." if t0 < 100.0 else "Nobody lit the oven this morning: it has only last night's heat in it (%d °C), and no fire." % roundi(t0))
@@ -2262,8 +2263,12 @@ func temper_tray() -> void:
 func add_log() -> void:
 	var lg := Stock.take("wood", 1.0)
 	if lg.got >= 1.0:
-		oven.add_log(lg.g)
+		var w: float = float(lg.get("w", Oven.DRY_W))
+		oven.add_log(lg.g, w)
 		Art.sfx("log", true)
+		if w >= 0.22 and not wet_said:
+			wet_said = true
+			Kit.main.toast("The log hisses and steams: it is damp (%d%% water). It will smoke the dome and give less heat." % roundi(w * 100.0), true)
 	else: Kit.main.toast("No firewood left", true)
 
 func serve(by_marco: bool = false) -> void:
@@ -2659,7 +2664,9 @@ func _side_oven() -> void:
 			var word := oven.fire_word()
 			var good: bool = word == "just right" and oven.dome >= 420.0
 			var ct := oven.catching()
-			return ["Fire: %s · %d burning log%s%s · the dome %s" % [word, oven.logs.size(), "" if oven.logs.size() == 1 else "s", (" (%d catching)" % ct) if ct > 0 else "", oven.dome_word()],
+			var lw: float = oven.logs_w()
+			var damp: String = (" · %s logs, smoking" % Stock.wood_word(lw)) if lw >= 0.18 else ""
+			return ["Fire: %s · %d burning log%s%s · the dome %s%s" % [word, oven.logs.size(), "" if oven.logs.size() == 1 else "s", (" (%d catching)" % ct) if ct > 0 else "", oven.dome_word(), damp],
 				Kit.BASIL if good else Kit.CHEESE], 19)
 		_info(func():
 			if not Equip.has("ir_thermo"): return ["No infrared thermometer: you are judging the heat by eye (KitBox sells them)", Kit.MUTED]

@@ -123,6 +123,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       is barely warm by morning
 - [x] The dome goes black with soot while a fire comes up in a cool oven and burns white once it is hot through (the
       sign it is ready); fresh logs on a cooled dome smoke it grey again
+- [x] Wet firewood: the cheap air-dried logs (25% water) give less heat, catch slowly and keep the dome grey with
+      smoke; logs in the dry store dry out or take up water with its air, over weeks
 - [x] Deliveries cool on the road: a drive of 6-24 minutes, a hot bag or a bare box, the air outside with the weather;
       lukewarm or cold by how far it went (no more coin toss)
 - [x] The dough's temperature off the mixer: the water picked against the kitchen's heat and the mixer's friction

@@ -66,12 +66,16 @@ func add(id: String, q: float, grade: int, unit_cost: float, x: float = -1.0, fr
 	if x < 0: x = Game.s.day + (int(it.g[grade].life) if it.g.has(grade) else int(it.life))
 	if not Game.s.stock.has(id): Game.s.stock[id] = []
 	var ls: Array = Game.s.stock[id]
+	var w: float = float(WOOD_W.get(grade, Oven.DRY_W)) if id == "wood" else -1.0      # (firewood: how wet it comes)
 	for l in ls:
 		if l.has("th") or l.has("been"): continue
 		if abs(l.x - x) < 0.01 and int(l.g) == grade and abs(l.c - unit_cost) < 0.0000001 and l.get("f", false) == front:
+			if w >= 0.0: l.w = (float(l.get("w", w)) * l.q + w * q) / (l.q + q)
 			l.q += q
 			return
-	ls.append({"q": q, "x": x, "g": grade, "c": unit_cost, "f": front})
+	var lot := {"q": q, "x": x, "g": grade, "c": unit_cost, "f": front}
+	if w >= 0.0: lot.w = w
+	ls.append(lot)
 	_sort(ls)
 
 ## take up to q in shelf order. Returns {got, g (average quality), cost, x (earliest date taken)}
@@ -81,9 +85,14 @@ func take(id: String, q: float) -> Dictionary:
 func _take_from(ls: Array, q: float) -> Dictionary:
 	var out := {"got": 0.0, "g": 0.0, "cost": 0.0, "x": 99999.0, "been": 0.0}
 	var gw := 0.0
+	var ww := 0.0
+	var wq := 0.0
 	while q > 0.00001 and ls.size() > 0:
 		var u: float = min(ls[0].q, q)
 		out.been = maxf(out.been, float(ls[0].get("been", 0.0)))     # (food back from the counter: its time out so far)
+		if ls[0].has("w"):                                          # (firewood: how wet)
+			ww += u * float(ls[0].w)
+			wq += u
 		ls[0].q -= u
 		q -= u
 		out.got += u
@@ -92,6 +101,7 @@ func _take_from(ls: Array, q: float) -> Dictionary:
 		out.x = min(out.x, ls[0].x)
 		if ls[0].q <= 0.00001: ls.pop_front()
 	if out.got > 0: out.g = gw / out.got
+	if wq > 0.0: out.w = ww / wq
 	return out
 
 func avg_grade(id: String) -> float:
@@ -1054,6 +1064,44 @@ func water_for(target: float = DDT) -> float:
 static func mix_speed(t: float) -> int:
 	return 1 if t > MIX_HOT else (-1 if t < MIX_COLD else 0)
 
+# ---------- the firewood's moisture ----------
+## Logs come as wet as their grade (kiln-dried ash 14% of their weight, beech and olive 12, air-dried logs off a yard
+## 25) and, stacked in the dry store, drift toward what its air holds (the equilibrium moisture: about 9% at 50%
+## humidity, 15% at 75, 25% when it is saturated), slowly: split logs take weeks (`WOOD_TAU` days). What a wet log
+## does to the fire is in `Oven.wet_heat`.
+const WOOD_W := {1: 0.25, 2: 0.14, 3: 0.13, 4: 0.12, 5: 0.11}
+const WOOD_TAU := 40.0
+const EMC := [[30.0, 0.06], [50.0, 0.09], [65.0, 0.12], [75.0, 0.15], [85.0, 0.19], [95.0, 0.25]]
+
+## the moisture wood settles at in air this humid (%)
+static func emc(h: float) -> float:
+	if h <= EMC[0][0]: return EMC[0][1]
+	for i in range(1, EMC.size()):
+		if h <= EMC[i][0]:
+			var a: Array = EMC[i - 1]
+			var b: Array = EMC[i]
+			return lerpf(a[1], b[1], (h - a[0]) / (b[0] - a[0]))
+	return EMC[EMC.size() - 1][1]
+
+## a night in the dry store: the logs take up or give off water toward its air
+func dry_wood(hum: float, days: float = 1.0) -> void:
+	var e := emc(hum)
+	for l in lots("wood"):
+		var w: float = float(l.get("w", WOOD_W.get(int(l.g), Oven.DRY_W)))
+		l.w = w + (e - w) * (1.0 - exp(-days / WOOD_TAU))
+
+## the logs' moisture, all told (the next one taken is the first lot's)
+func wood_w() -> float:
+	var ls := lots("wood")
+	if ls.is_empty(): return Oven.DRY_W
+	return float(ls[0].get("w", WOOD_W.get(int(ls[0].g), Oven.DRY_W)))
+
+## how a log feels in the hand
+static func wood_word(w: float) -> String:
+	if w >= 0.22: return "damp"
+	if w >= 0.18: return "a little damp"
+	return "dry"
+
 ## the weight of every part for a given weight of flour: {ingredient id or "water": grams}
 func dough_parts(style: String, flour_g: float) -> Dictionary:
 	var o := {}
@@ -1072,6 +1120,7 @@ func night() -> Dictionary:
 	var out := {"binned": [], "notes": []}
 	var temp := fridge_temp()
 	var hum := dry_humidity()
+	dry_wood(hum)
 	# the fridge
 	if temp > 5.0:
 		var lost: float = (temp - 5.0) * 0.35
