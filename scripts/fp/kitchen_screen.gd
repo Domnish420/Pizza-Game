@@ -27,7 +27,7 @@ extends Control
 ## nothing flat on a screen: every page is paper you take out (VRView puts it in your hand); paper_page() says which
 ## part of the screens is the page.
 
-const PHONE_TABS := ["suppliers", "kit", "stores", "menu", "boh", "foh", "staff", "property"]
+const PHONE_TABS := ["suppliers", "kit", "stores", "menu", "boh", "foh", "staff", "property", "galaxy"]
 
 var fp: FPView
 var world: FPWorld

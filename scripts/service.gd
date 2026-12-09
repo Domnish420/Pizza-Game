@@ -72,6 +72,10 @@ var spiked := []                 # tickets that have just gone (walked out, coll
 var critic_at := -1.0            # when the food critic walks in today (-1: not today)
 var critic_in := false
 var envoy_at := -1.0               # when the visiting race's envoy comes in today (-1: no ship today)
+var lv_acc := 0.0                  # (a level) seconds since the last order came in over the comms
+var lv_gstate := "on"            # (a level) the gravity as the kitchen last saw it
+var floating: Array = []           # (a level) the pizzas the gravity is following while it is off: [Pizza]
+var float_said := 0                # (a level) when the toast last said things will not stay put (msec)
 
 # ui
 var front: FrontScene
@@ -124,15 +128,19 @@ func _ready() -> void:
 		"complaints": 0, "refunds": 0.0, "comps": 0.0, "allergy": 0, "missed": 0, "calls": 0, "change_err": 0.0, "regulars": [], "critic": -1.0, "mods": 0}
 	day_s = Day.trading_secs()
 	k = Day.slow()
+	if G.level != null:                   # Operation Pizza: a level's shift, on its own clock and at its own pace
+		day_s = G.level.secs
+		k = Level.slow(k)
+		lv_acc = INF
 	gm = (c.close - c.open) / day_s
 	# opened late: the start of the day has gone
 	t = clamp((float(G.s.clock) - c.open) / (c.close - c.open), 0.0, 0.9) * day_s
 	G.s.phase = "service"
 	training = Tutor.training_service()
-	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * day_s
-	if not Galaxy.visiting().is_empty() and not training: envoy_at = randf_range(0.15, 0.5) * day_s
+	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training and G.level == null: critic_at = randf_range(0.2, 0.7) * day_s
+	if not Galaxy.visiting().is_empty() and not training and G.level == null: envoy_at = randf_range(0.15, 0.5) * day_s
 	oven = Oven.new(G.tier("oven"))
-	oven.tempo = Day.oven_slow(oven.kind)
+	oven.tempo = Day.oven_slow(oven.kind) * k / Day.slow()          # (a level's pace may be quicker than the setting's)
 	oven.fault = Upkeep.oven_fault()
 	_light_for_service()
 	helps = Story.marco_does()
@@ -212,6 +220,9 @@ func _build_ui() -> void:
 	top_lbl.tablet = Kit.button("", accept_app, "danger", 19)
 	top_lbl.tablet.visible = false
 	top.add_child(top_lbl.tablet)
+	top_lbl.lever = Kit.button("", pull_lever, "danger", 19)         # (a level) the gravity has failed: pull the lever
+	top_lbl.lever.visible = false
+	top.add_child(top_lbl.lever)
 	if Game.s.app.on and not Story.employed():
 		top_lbl.app = Kit.button("", func():
 			Game.s.app.paused = not Game.s.app.paused
@@ -529,6 +540,9 @@ func set_view(v: String) -> void:
 ## the clock tapped (the one above the pass, or the 2D layout's): close up early?
 func _ask_close() -> void:
 	if done: return
+	if Game.level != null:
+		Kit.main.confirm("End the shift now?", "It is scored as it stands: %d points." % Game.level.score, "End the shift", func(): Game.level.finish())
+		return
 	Kit.main.confirm("Close early?", "Anyone still waiting leaves unserved, and anything half-made goes in the bin.", "Close up", func(): finish(false))
 
 func _speed() -> void:
@@ -548,7 +562,7 @@ func set_pat(p: Dictionary, secs: float) -> void:
 		p.pat = p.max
 		return
 	if p.max > 0: p.waits.append(clamp(p.pat / p.max, 0.0, 1.0))
-	p.max = secs * k * c.patience * randf_range(0.9, 1.1)
+	p.max = secs * k * c.patience * randf_range(0.9, 1.1) * (Game.level.patience_mult() if Game.level != null else 1.0)
 	p.pat = p.max
 
 func spawn_party() -> int:
@@ -558,9 +572,7 @@ func spawn_party() -> int:
 	var n: int = [1, 1, 1, 1, 2].pick_random()
 	if type == "dine": n = [1, 2, 2, 2, 3, 3, 4].pick_random()
 	elif type == "deliv": n = [1, 1, 2].pick_random()
-	pid += 1
-	var p := {"id": pid, "type": type, "n": n, "pos": L.spawn, "target": L.spawn, "state": "", "pat": 0.0, "max": 0.0, "tks": [], "got": 0, "items": [],
-		"waits": [], "table": -1, "timer": 0.0, "gone": false, "look": randi() % 6, "hue": randf(), "nobox": false, "want_x": 0, "got_x": 0, "xitems": [], "drinks": []}
+	var p := _new_party(type, n)
 	var reg = _pick_regular()
 	if reg != null:
 		p.reg = reg.name
@@ -604,6 +616,11 @@ func spawn_party() -> int:
 		set_pat(p, 55)
 	parties.append(p)
 	return n
+
+func _new_party(type: String, n: int) -> Dictionary:
+	pid += 1
+	return {"id": pid, "type": type, "n": n, "pos": L.spawn, "target": L.spawn, "state": "", "pat": 0.0, "max": 0.0, "tks": [], "got": 0, "items": [],
+		"waits": [], "table": -1, "timer": 0.0, "gone": false, "look": randi() % 6, "hue": randf(), "nobox": false, "want_x": 0, "got_x": 0, "xitems": [], "drinks": []}
 
 ## what the tickets nobody has started yet have already promised away
 func _pending() -> Dictionary:
@@ -781,7 +798,7 @@ func order(p: Dictionary) -> bool:
 		if avail.is_empty(): break
 		nid += 1
 		var rec: Dictionary = avail.pick_random()
-		var mods := Orders.roll(rec, line_items(), 0.16 + 0.03 * Game.s.venue)
+		var mods := Orders.roll(rec, line_items(), 0.16 + 0.03 * Game.s.venue) if Game.level == null else []
 		if p.get("race", "") != "":       # the envoy and aide came for their race's pizza (anything else if you cannot make it)
 			var want: Dictionary = Data.REC[Galaxy.race(p.race).pizza]
 			if can_promise(want, pend): rec = want
@@ -802,9 +819,9 @@ func order(p: Dictionary) -> bool:
 		leave(p)
 		return false
 	p.n = p.tks.size()
-	_order_extras(p, ["drink", "side"] if p.type == "dine" else ["drink", "side", "dessert"])     # at a table, dessert comes after the meal
+	if Game.level == null: _order_extras(p, ["drink", "side"] if p.type == "dine" else ["drink", "side", "dessert"])     # at a table, dessert comes after the meal
 	p.state = "wait"
-	set_pat(p, food_patience(p))
+	set_pat(p, food_patience(p) if Game.level == null else Game.level.order_wait())
 	if p.type == "take":
 		queue.erase(p)
 		waiters.append(p)
@@ -972,7 +989,7 @@ func settle(p: Dictionary, walked: bool, by_player: bool = false, force: bool = 
 		Kit.main.toast("A customer has had an allergic reaction!", true)
 		_apply(p, v)
 		return true
-	if not walked and not force and not p.get("handled", false) and (v.stars < 2.6 or v.bad) and p.type != "deliv":
+	if not walked and not force and not p.get("handled", false) and (v.stars < 2.6 or v.bad) and p.type != "deliv" and Game.level == null:
 		r.complaints += 1
 		p.handled = true
 		if Game.calc().manager:
@@ -1089,6 +1106,10 @@ func _apply(p: Dictionary, v: Dictionary) -> void:
 		G.s.buzz = {"until": G.s.day + 7, "mult": clamp(1.0 + (stars - 3.2) * 0.15, 0.75, 1.3)}
 		G.s.critic_next = G.s.day + randi_range(14, 24)
 	Galaxy.served(p, stars)
+	if G.level != null:                   # a level: each pizza scores, by how the customer rated it, and the tip
+		var pts := 0
+		for it in p.items: pts += G.level.served(it.rec, stars, v.tip / maxf(1.0, float(p.items.size())))
+		float_text(p.pos, "+%d" % pts, Kit.CHEESE)
 	G.s.rep = clamp(G.s.rep + (stars - G.s.rep) * weight, 1.0, 5.0)
 	var total: float = v.paid + v.tip + v.drinks + v.deliv
 	if p.get("app", false):          # the app keeps its commission, and its rating of you moves with the review
@@ -1358,6 +1379,8 @@ func expire(p: Dictionary, why: String = "Gave up waiting") -> void:
 		return
 	r.lost += p.n - p.got
 	r.gave_up += p.n - p.got
+	if G.level != null:
+		for i in p.n - p.got: G.level.lost()
 	G.s.rep += (1.5 - G.s.rep) * max(0.02, 1.0 / (G.s.ratings + 6)) * 0.35
 	for tk in p.tks:
 		if tk.state == "done": continue
@@ -1447,6 +1470,7 @@ func _process(delta: float) -> void:
 func step(dt: float) -> void:
 	var G := Game
 	t += dt
+	if G.level != null and not _level_step(dt): return
 	var now := minute()
 	Stock.live_min = abs_now()                                     # (the clock the stock sees while the service runs)
 	if not busy.is_empty() and not (ear_away and on_call()):         # (a caller talks only while you are listening)
@@ -1485,7 +1509,7 @@ func step(dt: float) -> void:
 		mouse.t -= dt
 		mouse.pos += mouse.vel * dt
 		if mouse.t <= 0: mouse = {}
-	if t < day_s * 0.94 and not training:
+	if t < day_s * 0.94 and not training and G.level == null:
 		acc += c.total / day_s * (0.55 + 0.9 * sin(PI * t / day_s)) / 1.123 / 0.94 * dt
 		while acc >= 1.0: acc -= spawn_party()
 	if t < day_s * 0.9 and c.app > 0 and not Game.s.app.paused and not training:
@@ -2004,6 +2028,9 @@ func apply_tool(p: Vector2, prev) -> void:
 	var on_board: bool = view == "board"
 	var pz: Pizza = (board[0] if board.size() > 0 else null) if on_board else bench
 	if pz == null or tool == "": return
+	if weightless():
+		_float_toast()
+		return
 	var it: Dictionary = Data.ING[tool]
 	if it.kind == "top":
 		if pz.add_top(tool, p, on_board) == "out": _ran_out()
@@ -2347,6 +2374,7 @@ func _refresh() -> void:
 		top_lbl.tablet.modulate.a = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 100.0)
 	top_lbl.rep.text = "Rating %.1f" % G.s.rep
 	top_lbl.count.text = "Served %d · Lost %d" % [r.served, r.lost + r.sold]
+	if G.level != null: _level_bar()
 	var dn := 0
 	var styles := {}
 	for rc in G.active_recipes(): styles[rc.base] = true
@@ -3014,6 +3042,9 @@ func finish(sold_out: bool) -> void:
 	done = true
 	Stock.live_min = -1.0
 	var G := Game
+	if G.level != null:
+		_level_end()
+		return
 	if oven.def.feeds and Story.role() != "pizzaiolo":                 # (the boss's oven is the boss's)
 		G.s.oven_ash = oven.ash
 		# it cools from closing time (sold out early, the fire was still burning till then)
@@ -3146,3 +3177,180 @@ func _summary() -> void:
 	v.add_child(Kit.label("It is evening. Make tomorrow's dough and place tomorrow's orders before you lock up.", 17, Kit.MUTED, true))
 	v.add_child(Kit.button("Evening jobs", Kit.main.close_modal))
 	Kit.main.modal(v, 900)
+
+# ---------- Operation Pizza: a level ----------
+## A Delphinos Intergalactic shift (`Game.level`). The kitchen runs as on any day, but the orders come in over the
+## comms at the level's pace (`_ship_order`), each pizza goes up to its ship the moment it is on the pass, the score and
+## the stars are the level's, and the shift ends on its own clock. The station's gravity fails now and then
+## (`Gravity`): while it is off the oven's flames starve (`Oven.gfire`), nothing you put on a pizza stays put, and a raw
+## pizza on the bench or waiting by the oven floats in the fans' draft. Pull the lever and it all comes down gently where
+## it drifted to; leave it and the backup slams it down. Once everything has landed the pizzas' fates are worked out:
+## the pieces that blew off are gone, and a pizza that drifted over the edge is on the floor.
+
+## is the kitchen weightless now (a level's gravity off)?
+func weightless() -> bool:
+	return Game.level != null and Game.level.gravity.weightless()
+
+## the lever on the wall (in 3D, or the top bar's button while the gravity is off)
+func pull_lever() -> void:
+	if Game.level == null or done: return
+	if Game.level.gravity.pull_lever():
+		Art.sfx("lever")
+		Art.buzz(60)
+		dirty = true
+	elif Game.level.gravity.state == "on": Kit.main.toast("The lever is up: the gravity is on")
+
+## the level's part of each step. Returns false once the shift has ended.
+func _level_step(dt: float) -> bool:
+	var lv: Level = Game.level
+	var gv: Gravity = lv.gravity
+	var was: String = lv_gstate                         # (what the kitchen last saw: a failure can start between steps)
+	lv.step(dt)
+	lv_gstate = gv.state
+	oven.gfire = gv.fire()
+	if was != "down" and was != "off" and (gv.state == "down" or gv.state == "off"): _gravity_fails()
+	if gv.state == "slam" and was != "slam":
+		Art.sfx("slam")
+		Art.buzz(320)
+		Kit.main.toast("Nobody pulled the lever: the backup generator slammed the gravity back on", true)
+	if not floating.is_empty() and gv.state == "on" and (gv.settled() or gv.t > 8.0): _gravity_settles()
+	# orders over the comms: one every so often, at once when there are none, never more than so many waiting
+	lv_acc += dt
+	var open := 0
+	for p in parties:
+		if p.get("ship", false) and p.state == "wait": open += 1
+	if lv.left() > 10.0 and open < lv.max_open() and lv_acc >= (lv.order_gap() * k if open > 0 else minf(3.0, lv.order_gap() * k)):
+		lv_acc = 0.0
+		_ship_order()
+	# a pizza on the pass goes straight up to its ship
+	for p in waiters.duplicate():
+		if p.state == "wait" and ready_tks(p).size() > 0: act_handover(p)
+	if lv.done:
+		finish(false)
+		return false
+	return true
+
+## an order from a ship in orbit, over the comms: its courier waits at the hatch for it
+func _ship_order() -> void:
+	var p := _new_party("take", 1)
+	p.ship = true
+	parties.append(p)
+	order(p)
+
+## the gravity has just failed: the alarm, and the raw pizzas out on the bench and by the oven start to float
+func _gravity_fails() -> void:
+	var gv: Gravity = Game.level.gravity
+	gv.things.clear()
+	floating.clear()
+	if bench != null:
+		gv.add_pizza(bench, 0.3)                         # (half the bench's depth to its edge)
+		floating.append(bench)
+	for pz in oven.shelf:                                # waiting on the peel by the oven
+		if not floating.has(pz):
+			gv.add_pizza(pz, 0.17)
+			floating.append(pz)
+	Art.sfx("alarm")
+	Art.buzz(250)
+	Kit.main.toast("GRAVITY FAILURE: pull the lever!", true)
+	dirty = true
+
+## everything has come down: what happened to each pizza that floated
+func _gravity_settles() -> void:
+	var gv: Gravity = Game.level.gravity
+	for pz in floating:
+		var where := "bench" if pz == bench else "peel"
+		var f := gv.pizza_fate(pz)
+		if f.floor:
+			r.notes.append("The gravity failed with a %s on the %s: it drifted over the edge and landed on the floor." % [pz.rec.name, where])
+			Kit.main.toast("The %s floated off the %s and landed on the floor" % [pz.rec.name, where], true)
+			_drop_pizza(pz)
+			continue
+		var lost: Array = f.lost.duplicate()
+		lost.sort()
+		lost.reverse()
+		var what := {}
+		for i in lost:
+			var tp: Dictionary = pz.tops[i]
+			if Data.ING.has(tp.t):
+				pz.grams[tp.t] = maxf(0.0, float(pz.grams.get(tp.t, 0.0)) - float(Data.ING[tp.t].piece))
+				what[Data.ING[tp.t].name.to_lower()] = true
+			pz.tops.remove_at(i)
+		if not lost.is_empty():
+			var line := "%d piece%s of %s blew off the %s in the draft" % [lost.size(), "" if lost.size() == 1 else "s", " and ".join(what.keys()), pz.rec.name]
+			r.notes.append("The gravity failed: %s." % line)
+			Kit.main.toast(line, true)
+		if f.hit > 1.0: Kit.main.toast("The %s landed hard" % pz.rec.name)
+	gv.things.clear()
+	floating.clear()
+	dirty = true
+
+## a pizza that landed on the floor: binned, and its ticket back on the rail
+func _drop_pizza(pz: Pizza) -> void:
+	_waste_pizza(pz)
+	oven.shelf.erase(pz)
+	if pz == bench:
+		bench = null
+		tool = ""
+	if pz == carried: carried = null
+	if not pz.tk.gone:
+		pz.tk.owner = ""
+		pz.tk.state = "new"
+	Art.sfx("bad")
+
+func _float_toast() -> void:
+	var now := Time.get_ticks_msec()
+	if now - float_said < 2500: return
+	float_said = now
+	Kit.main.toast("Weightless, nothing stays where you put it: pull the gravity lever", true)
+
+## the top bar in a level: the shift's clock, the score and the stars, and the lever's button while the gravity is off
+func _level_bar() -> void:
+	var lv: Level = Game.level
+	top_lbl.time.text = "%s  %s" % [lv.lv.name, lv.clock_text()]
+	clock.value = clampf(lv.t / maxf(1.0, lv.secs), 0.0, 1.0)
+	top_lbl.cash.text = "%d points" % lv.score
+	var n := lv.stars_now()
+	var nt := lv.next_target()
+	top_lbl.rep.text = "%d star%s%s" % [n, "" if n == 1 else "s", (" · next at %d" % nt) if nt > 0 else ""]
+	var gv := lv.gravity
+	var off: bool = gv.state == "down" or gv.state == "off"
+	top_lbl.lever.visible = off
+	if off:
+		var left := gv.slam_after - (gv.t if gv.state == "off" else 0.0)
+		top_lbl.lever.text = "GRAVITY OFF: pull the lever (%d s)" % ceili(maxf(0.0, left))
+		top_lbl.lever.modulate.a = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 90.0)
+
+## the shift is over: its stars recorded, the restaurant's own day back as it was, and the results
+func _level_end() -> void:
+	var lv: Level = Game.level
+	if not busy.is_empty(): stop_busy()
+	lv.finish()
+	Tutor.clear_tip()                                  # (a tip about the shift does not belong on its results)
+	Game.end_level()
+	Kit.main.show_hub("galaxy")
+	_level_results(lv)
+
+static func _level_results(lv: Level) -> void:
+	var v := Kit.vbox(10)
+	v.add_child(Kit.label(lv.lv.name, 28))
+	var stars := GalaxyPage.StarRow.new()
+	stars.n = lv.stars
+	v.add_child(stars)
+	v.add_child(Kit.label(lv.summary(), 19, Kit.INK, true))
+	var gv := lv.gravity
+	var fails := gv.pulled + gv.slams
+	if fails > 0:
+		var times := func(n: int) -> String: return ["never", "once", "twice"][n] if n < 3 else "%d times" % n
+		var how: String = "you pulled the lever every time" if gv.slams == 0 else ("the backup slammed it back on every time" if gv.pulled == 0
+			else "you pulled the lever %s and the backup slammed it back on %s" % [times.call(gv.pulled), times.call(gv.slams)])
+		v.add_child(Kit.label("The gravity failed %s: %s." % [times.call(fails), how], 17, Kit.MUTED, true))
+	var row := Kit.hbox(10)
+	var id: String = lv.lv.id
+	var players := lv.players
+	row.add_child(Kit.button("Play again", func():
+		Kit.main.close_modal()
+		Game.play_level(id, players)))
+	row.add_child(Kit.button("Back to the levels", Kit.main.close_modal, "ghost"))
+	v.add_child(row)
+	Kit.main.modal(v, 760)
+	Art.sfx("up" if lv.stars > 0 else "bad")

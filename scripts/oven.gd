@@ -64,6 +64,8 @@ var area := Rect2()        # the part of the chamber pizzas sit in
 var fire_pos := Vector2.ZERO
 var far := 300.0
 var fire := 1.0            # wood only: how hot the fire is. 1.0 is right, below 0.6 is dying, above 1.2 is fierce
+var gfire := 1.0           # Operation Pizza: the flames' share of their heat in the station's gravity (Gravity.fire):
+                           # weightless they starve, and flare when it comes back. An electric deck does not care
 var wood_grade := 2.0
 var items := []            # on the deck: {slot, at (where it sits on the deck), owner "me"/"staff", pz, tk, q, p, mult, auto}
 var shelf := []            # your pizzas waiting to go in
@@ -302,7 +304,7 @@ func heat(at: Vector2, ang: float) -> float:
 		var v: Vector2 = fire_pos - at
 		facing = v.angle()
 		k = lerp(1.25, 0.8, clamp(v.length() / far, 0.0, 1.0))
-	var fl := 0.6 if fault == "jets" else 1.0                   # (lazy yellow flames off choked jets)
+	var fl := (0.6 if fault == "jets" else 1.0) * gfire         # (lazy yellow flames off choked jets)
 	return (def.ambient + def.fire * fl * k * (1.0 + cos(ang - facing)) / 2.0) * top_level()
 
 func add_log(grade: float, w: float = DRY_W) -> void:
@@ -445,7 +447,7 @@ func flame() -> float:
 		var w: float = float(l.get("w", DRY_W))
 		var catch: float = min(1.0, l.age / ((12.0 if coals > 0.25 else 30.0) * wet_catch(w)))
 		f += catch * 0.5 * (0.85 + 0.075 * l.g) * wet_heat(w) * (0.4 + 0.6 * min(1.0, l.m / 0.25))
-	return f * draught()
+	return f * draught() * gfire
 
 ## all the heat the fire gives: flames and coals
 func power() -> float:

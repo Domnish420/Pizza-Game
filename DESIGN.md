@@ -881,18 +881,30 @@ lands at over a metre a second. The physics is the real thing:
   blue and starved (15% of its heat), while the hot logs keep giving off gas that does not burn. When gravity comes
   back the air rushes in and that gas goes up at once: a flare that scorches whatever is in the oven. Pull the lever
   quickly and there is little gas to flare.
-Next: the lever in the 3D kitchen (a big red-handled lever on the wall you grab and pull down in VR), things drifting
-in the room as the rules move them, the oven's fire reading `Gravity.fire()`, sauce that will not leave the ladle
-weightless, flour lifting off the bench in a cloud, and the mess to clean after a slam.
+In service (built): an alarm sounds and a red bar across the top says "GRAVITY OFF: pull the lever"; the lever is on the
+back wall above the chest freezer, behind you as you work (yellow and black hazard frame, a chrome handle with a red
+knob, an amber beacon that flashes while the kitchen floats). Tap it (in a headset, reach out and touch it), or tap the
+bar. Toppings and spoons cannot be put down weightless (they would float off). The pizza on the bench drifts in 3D as
+the rules move it; when things settle, the toppings that blew off are gone and their grams with them, and a base that
+went over the edge is in the bin and its order goes back to be started again. The wood oven's flame and the gas ovens'
+burners read `Gravity.fire()`.
+Next: sauce that will not leave the ladle weightless, flour lifting off the bench in a cloud, the mess to clean
+after a slam, and grabbing the lever by its handle in VR (now a tap on it).
 
-**Stars, like Overcooked** (`scripts/stars.gd`). Each Intergalactic level is a shift of fixed length with its own
-menu. Every pizza served scores points (20, and 4 a topping, scaled by the customer's stars) plus its tip; every order
-lost costs 10. The score against the level's targets earns one to three stars, and a fourth, much harder. The targets
-are for one player and go up with more (x1.5 for two, x1.9 for three, x2.3 for four: more hands, but one oven door and
-one lever). Stars open the next levels. Assist mode, on in Settings at any time: customers wait half as long again,
-the shift runs a quarter longer, each pizza scores a quarter more, and a level you are stuck on can be skipped; the
-targets stay the same. (These are Overcooked's rules as we understand them; its exact numbers are not published, so
-ours are first-pass and in `data/galaxy.json`.)
+**Stars, like Overcooked** (`scripts/stars.gd`). Each Intergalactic level is a shift of fixed length with its own menu.
+Every pizza served scores points (20, and 4 a topping, scaled by the customer's stars) plus its tip; every order lost
+costs 10. The score against the level's targets earns one to three stars, and a fourth, much harder. The targets are for
+one player and go up with more (x1.5 for two, x1.9 for three, x2.3 for four: more hands, but one oven door and one
+lever). Stars open the next levels. A level's shift is a service in the kitchen (your own until the station is built)
+with only the level's pizzas on the menu: orders come in over the comms (no queue at the door, no extras or changes, no
+critics), a finished pizza goes up to the ship by itself when it reaches the pass, and an order left too long is lost.
+The kitchen starts stocked, cleaned and lit, the shift's clock and score are across the top, and at the end a card shows
+the stars. A level is a sandbox: nothing it uses or earns (cash, stock, days) touches the restaurant; only its stars are
+kept. The Galaxy tab (in the hub and on the phone; in a headset, from a card in the diary) lists the levels. Assist
+mode, a switch on the Galaxy page you can flip at any time: customers wait half as long again, the shift runs a quarter
+longer, each pizza scores a quarter more, and a level you are stuck on can be skipped; the targets stay the same. (These
+are Overcooked's rules as we understand them; its exact numbers are not published, so ours are first-pass and in
+`data/galaxy.json`.)
 
 **Solo and co-op.** Solo you run the whole kitchen as now. Co-op is two to four players in one kitchen, each in their
 own headset, on the same Wi-Fi: one hosts, the others join (Godot's high-level multiplayer over ENet, found on the

@@ -70,6 +70,10 @@ var closed_lean := CLOSED_LEAN.duplicate()
 const SNAP := 18.0                     # let go of a free look within this many degrees of a station and you settle on it
 
 var svc: ServiceScreen                 # the day's trading, or null between services
+var lever: Node3D = null               # (a level) the artificial gravity lever on the wall
+var lever_handle: Node3D = null        # its lever, swung about X: up is gravity on
+var beacon: MeshInstance3D = null      # the beacon on top of it, lit while the gravity is off
+var beacon_light: OmniLight3D = null
 var kitchen = null                     # the KitchenScreen between services: it runs the jobs you tap
 var view_closed := "front"             # where you are looking between services
 var ctrls: Dictionary
@@ -82,6 +86,7 @@ const PH := {"cw": 0.115, "ch": 0.15, "d": 0.13, "t": 0.01, "cols": 2}     # its
 const CARD_AT := Vector3(0.46, 0.93, -0.44)         # (in a headset) the recipe card's holder, on the counter right of the bench
 const PHONE_AT := Vector3(1.62, 1.62, -0.45)        # the telephone on the right wall (phone orders), over the dough
 const TABLET_AT := Vector3(1.62, 1.52, -0.75)       # the delivery app's tablet beside it, over the pass
+const LEVER_AT := Vector3(1.36, 1.68, 1.28)        # (Operation Pizza, a level) the gravity lever on the back wall over the chest freezer (clear of its lid)
 ## the side counter, at real size (tools/models/common.py BOARD, LADLE_X; fixtures.pass_shelf; props.boxes, dough_tray):
 const BOARD_AT := Vector3(1.065, 0.935, -0.72)      # the cutting board's middle: 500 x 500 oak, its top at 0.95
 const PASS_AT := Vector3(1.47, 0.92, -0.885)        # the heated pass (400 x 300) along the right wall, behind the dough
@@ -1325,6 +1330,7 @@ func _back_of_house() -> void:
 	app_tablet = _prop("apptablet", TABLET_AT, _mk_apptablet)
 	app_tablet.rotation_degrees.y = -90.0
 	_tappable(app_tablet, Vector3(0.27, 0.2, 0.06), Vector3(0, 0, 0.02), {"kind": "tablet"})
+	if Game.level != null: _setup_lever()
 	tablet_text = _label("", Vector3(0, 0.0, 0.022), 30, Color("9ff0b0"), app_tablet, 0.0008)
 	tablet_text.width = 280
 	tablet_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2100,6 +2106,7 @@ func _process(dt: float) -> void:
 	_sync_hands(dt)
 	if XRRig.active: _xr(dt)
 	_handset(dt)
+	if lever != null: _sync_lever(dt)
 	if not staff.is_empty(): _animate_staff(dt)
 	job_t -= dt
 	if job_t <= 0.0:
@@ -3123,13 +3130,84 @@ func _ar_camera() -> void:
 	for n in shell:
 		if is_instance_valid(n): n.visible = want < 0
 
+## (Operation Pizza, a level) the gravity lever on the left wall: tap it, or grab it in a headset, to pull it
+func _setup_lever() -> void:
+	lever = _prop("gravlever", LEVER_AT, _mk_lever)
+	lever.rotation_degrees.y = 180.0
+	_tappable(lever, Vector3(0.22, 0.46, 0.18), Vector3(0, 0, 0.07), {"kind": "lever"})
+	lever_handle = lever.find_child("handle", true, false) as Node3D
+	beacon = lever.find_child("beacon_mesh", true, false) as MeshInstance3D
+	beacon_light = OmniLight3D.new()
+	beacon_light.light_color = Color(1.0, 0.45, 0.15)
+	beacon_light.omni_range = 3.0
+	beacon_light.light_energy = 0.0
+	beacon_light.position = Vector3(0, 0.26, 0.12)
+	lever.add_child(beacon_light)
+
+## (no model) a plate, a lever on a hub in its middle and a beacon on top
+func _mk_lever(root: Node3D) -> void:
+	_box(Vector3(0.18, 0.4, 0.03), Vector3(0, 0, 0.015), Color("5d676c"), root)
+	var hd := Node3D.new()
+	hd.name = "handle"
+	hd.position = Vector3(0, 0, 0.05)
+	root.add_child(hd)
+	_box(Vector3(0.02, 0.1, 0.02), Vector3(0, 0.05, 0.008), Color("cfd6da"), hd)
+	_box(Vector3(0.05, 0.05, 0.05), Vector3(0, 0.105, 0.008), Color("e0533a"), hd)
+	var b := _box(Vector3(0.045, 0.04, 0.045), Vector3(0, 0.24, 0.03), Color("f08a2a"), root)
+	b.name = "beacon_mesh"
+
+## the gravity the level's kitchen has, or null
+func _gravity() -> Gravity:
+	return Game.level.gravity if Game.level != null else null
+
+## the lever down: the gravity has tripped and nobody has pulled it back up yet
+func lever_down() -> bool:
+	var gv := _gravity()
+	return gv != null and (gv.state == "down" or gv.state == "off")
+
+## the lever swings down when the gravity trips (and up as you pull it), and the beacon flashes while it is off
+func _sync_lever(dt: float) -> void:
+	var gv := _gravity()
+	if gv == null: return
+	var down := lever_down()
+	if lever_handle != null:
+		lever_handle.rotation.x = lerpf(lever_handle.rotation.x, deg_to_rad(160.0) if down else 0.0, 1.0 - exp(-dt * (6.0 if down else 14.0)))
+	var flash: bool = gv.state != "on" and gv.state != "soft"
+	var on := flash and fmod(time, 0.6) < 0.36
+	beacon_light.light_energy = 2.5 if on else 0.0
+	if beacon != null:
+		if not beacon.has_meta("base"): beacon.set_meta("base", beacon.material_override)
+		if on:
+			if not beacon.has_meta("lit"):
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(1.0, 0.55, 0.2)
+				m.emission_enabled = true
+				m.emission = Color(1.0, 0.5, 0.15)
+				m.emission_energy_multiplier = 3.0
+				beacon.set_meta("lit", m)
+			beacon.material_override = beacon.get_meta("lit")
+		else: beacon.material_override = beacon.get_meta("base")
+
+## where a floating pizza has drifted to (its offset in the room, metres), as the gravity moves it: along the bench,
+## out from the wall, and up off it (or down to the floor)
+func _float_at(pz) -> Vector3:
+	var gv := _gravity()
+	if gv == null or pz == null: return Vector3.ZERO
+	var th: Dictionary = gv.thing("pz%d" % pz.id)
+	if th.is_empty(): return Vector3.ZERO
+	var q: Vector3 = th.p
+	return Vector3(q.x, q.z, -q.y)
+
 ## the dough off the bench: lifted on your knuckles, or up in the air spinning after a toss
 func _sync_dough() -> void:
 	if svc == null or not pizza3d.has("bench"): return
 	var p: Pizza3D = pizza3d.bench
 	var h: float = svc.bench.base.height() if svc.bench != null else 0.0
 	var y0 := float(p.get_meta("y0", p.position.y))
-	p.position.y = y0 + h
+	if not p.has_meta("xz0"): p.set_meta("xz0", Vector2(p.position.x, p.position.z))
+	var xz0: Vector2 = p.get_meta("xz0")
+	var fl := _float_at(svc.bench)
+	p.position = Vector3(xz0.x + fl.x, y0 + h + fl.y, xz0.y + fl.z)
 	# a soft shadow on the marble under it while it is up, smaller and fainter the higher it goes
 	# the flour on the marble round it: more dusting, a whiter patch (it is used up as you work the dough)
 	var showf: bool = svc.bench != null and svc.bench.stage == "shape" and svc.bench.base.method == "hand"
@@ -4189,6 +4267,8 @@ func _tap(act: Dictionary) -> void:
 			Art.sfx("tap")
 		"pilot":
 			svc.relight()
+		"lever":
+			svc.pull_lever()
 		"flour":
 			if svc.bench == null or (svc.bench.base.method != "hand" and svc.bench.sauce == ""):
 				Kit.main.toast("Bench flour: for opening a ball by hand, or under the edge of a pizza that is sticking")

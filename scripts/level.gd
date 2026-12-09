@@ -45,6 +45,24 @@ func recipes() -> Array:
 func patience_mult() -> float:
 	return Stars.patience_mult()
 
+## how many times longer the kitchen's work takes than at the test pace: a level plays at the Fast pace whatever the
+## setting (or the bots' quicker one)
+static func slow(setting: float) -> float:
+	return minf(setting, float(Stars.data().pace))
+
+## seconds between orders coming in over the comms, at the test pace (the service stretches it by the pace); more
+## players bring them sooner
+func order_gap() -> float:
+	return float(Stars.data().orders.gap) / Stars.scale(players)
+
+## how long an order waits, at the test pace, before its ship gives up on it
+func order_wait() -> float:
+	return float(Stars.data().orders.wait)
+
+## orders waiting at once, at most
+func max_open() -> int:
+	return int(Stars.data().orders.open) + players - 1
+
 func step(dt: float) -> void:
 	if done: return
 	t += dt
@@ -92,7 +110,7 @@ func finish() -> int:
 
 ## what the results card says
 func summary() -> String:
-	var line := "%s: %d points, %d pizzas served, %d orders lost. %s" % [lv.name, score, n_served, n_lost,
+	var line := "%s: %d points, %d pizza%s served, %d order%s lost. %s" % [lv.name, score, n_served, "" if n_served == 1 else "s", n_lost, "" if n_lost == 1 else "s",
 		"No stars." if stars == 0 else "%d star%s." % [stars, "" if stars == 1 else "s"]]
 	if stars > best_before and best_before > 0: line += " A new best."
 	var nt := next_target()

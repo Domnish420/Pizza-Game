@@ -7,7 +7,7 @@ extends Button
 const ICON := 78.0
 const COLS := {"home": Color("3a8fb7"), "jobs": Color("4f9a57"), "suppliers": Color("e08a2e"), "kit": Color("c94f3b"),
 	"stores": Color("8a6a40"), "dough": Color("b9743a"), "menu": Color("2f6b45"), "boh": Color("5b6770"),
-	"foh": Color("a8566f"), "staff": Color("7b5ea7"), "property": Color("4a8c6f")}
+	"foh": Color("a8566f"), "staff": Color("7b5ea7"), "property": Color("4a8c6f"), "galaxy": Color("27306a")}
 const WHITE := Color("fbf8ef")
 var key := ""
 var app_name := ""
@@ -110,5 +110,11 @@ func _glyph(c: Vector2, w: Color) -> void:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-26, -2), c + Vector2(0, -24), c + Vector2(26, -2)]), w)
 			draw_rect(Rect2(c + Vector2(-19, -2), Vector2(38, 24)), w)
 			draw_rect(Rect2(c + Vector2(-5, 6), Vector2(10, 16)), dark)
+		"galaxy":                                         # a ringed planet among stars (Operation Pizza)
+			var ring := PackedVector2Array()
+			for k in 41: ring.append(c + Vector2(cos(k * TAU / 40.0) * 27, sin(k * TAU / 40.0) * 8).rotated(-0.35))
+			draw_circle(c, 13, w)
+			draw_polyline(ring, Color("f4c64f"), 3.0, true)
+			for p in [Vector2(-24, -20), Vector2(22, -22), Vector2(-20, 22), Vector2(25, 18)]: draw_circle(c + p, 2, w)
 		_:
 			draw_circle(c, 18, w)

@@ -29,7 +29,7 @@ func run() -> void:
 	check(fails >= 1, "the gravity failed during it", fails)
 	check(lv.stars == 1 and load("res://scripts/stars.gd").best("dock2") == 1, "its star is recorded as your best on the level")
 	check(lv.served(D.REC.margherita, 5.0, 0.0) == 0 and lv.score == 135, "after the end nothing more counts", lv.score)
-	check(lv.summary().contains("Docking Bay 2: 135 points, 6 pizzas served, 3 orders lost. 1 star.") and lv.summary().contains("140 for the next"), "the results card", lv.summary())
+	check(lv.summary().contains("Docking Bay 2: 135 points, 6 pizzas served, 3 orders lost. 1 star.") and lv.summary().contains("140 points for the next star."), "the results card", lv.summary())
 	var two = Lv.new("dock2", 2, 5)
 	for i in 5: two.served(D.REC.swamp_royale, 4.5, 2.0)
 	check(two.stars_now() == 1 and two.next_target() == 210, "with two players the same score is still one star, the next at 210", [two.stars_now(), two.next_target()])

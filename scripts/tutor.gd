@@ -115,6 +115,12 @@ func tip(text: String, secs: float = 12.0) -> void:
 	panel.visible = true
 	tip_t = secs
 
+## put a tip away now (the screen it was about has gone)
+func clear_tip() -> void:
+	if kind != "": return
+	tip_t = 0.0
+	panel.visible = false
+
 func _process(dt: float) -> void:
 	if kind == "" and tip_t > 0.0:
 		tip_t -= dt

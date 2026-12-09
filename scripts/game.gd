@@ -6,6 +6,7 @@ extends Node
 
 const SAVE_PATH := "user://crust_empire_v8.json"
 var s := {}
+var level: Level = null          # Operation Pizza: the Delphinos Intergalactic shift being played, or null
 
 func _ready() -> void:
 	if not load_game():
@@ -52,6 +53,9 @@ func load_game() -> bool:
 	if typeof(d) != TYPE_DICTIONARY or not d.has("upg") or not d.has("equip"): return false
 	s = d
 	normalise()
+	if s.has("level_snap"):          # closed in the middle of a level: only the level is lost
+		s = s.level_snap
+		normalise()
 	return true
 
 ## a game read back from JSON has every number as a float: put back the ones the game counts with, and add fields
@@ -165,6 +169,7 @@ func cycle_left() -> int:
 
 ## the pizzas on sale on a given day
 func recipes_on(day: int = -1) -> Array:
+	if level != null: return level.recipes()
 	var d: int = s.day if day < 0 else day
 	var current: bool = d - s.cycle_start < Data.MENU_DAYS
 	var out := []
@@ -475,3 +480,74 @@ func hire_block(cd: Dictionary) -> String:
 
 func train_cost(x: Dictionary) -> int:
 	return int(round(120.0 * x.skill * Data.ROLES[x.role].wage / 40.0))
+
+# ---------- Operation Pizza: a level ----------
+## Play a Delphinos Intergalactic shift. The restaurant's own day is put aside (kept in the save until the shift ends,
+## so a game closed in the middle of one opens on the restaurant's day again) and the station's kitchen is made ready
+## for the level (`_stage_level`); the service runs it (ServiceScreen, with `level` set) and `end_level` puts it back.
+func play_level(id: String, players: int = 1) -> bool:
+	if level != null: return false
+	var lv := Level.new(id, players, randi() % 1000000 + 1)
+	if not lv.valid(): return false
+	var snap: Dictionary = s.duplicate(true)
+	level = lv
+	s.level_snap = snap
+	_stage_level()
+	save_game()
+	if Kit.main != null: Kit.main.start_service()
+	return true
+
+## The station's kitchen at the start of a shift: opening time, the oven hot, no staff, spotless, nothing arriving,
+## and plenty of everything the level's menu needs: the toppings prepped and on the rail, the dough tempered, boxes
+## and wood. None of it is the restaurant's: it all goes when the shift ends.
+func _stage_level() -> void:
+	s.phase = "morning"
+	s.clock = int(Day.open_time())
+	s.staff = []
+	s.dock = []
+	s.orders = []
+	s.app.on = false
+	s.clean = {"boh": 100.0, "foh": 100.0}
+	s.pests.level = 0.0
+	s.hygiene.at = -1.0
+	s.upkeep = Upkeep.fresh(int(s.day))
+	s.oven_lit = {"day": s.day, "at": s.clock - 150, "g": 3.0}
+	# the station's counter: at least a marble-top pizza counter with its rail full of pans, room for the whole menu
+	s.upg.prep = maxi(int(s.upg.prep), 3)
+	var pid := Equip.rail_pan_id()
+	var want: int = int(tier("prep").rail)
+	if pid != "" and Equip.count(pid) < want: Equip.add(pid, want - Equip.count(pid))
+	s.dough = []
+	var styles := []
+	for rec in level.recipes():
+		if not styles.has(rec.base): styles.append(rec.base)
+		for id in rec.spec:
+			var g: float = float(rec.spec[id]) * 60.0
+			var gr: int = Data.ING[id].grade_list[-1]                 # (the station gets the best)
+			if Data.needs_prep(id):
+				Stock.prepped_lots(id).append({"q": g, "x": s.day + 3, "g": gr, "c": 0.0, "size": 4, "made": s.day, "pq": 0.9, "lab": true, "at": Stock.now_min()})
+			else: Stock.add(id, g, gr, 0.0)
+	for st in styles:
+		var lot := {"style": st, "n": 60, "q": 80, "d": s.day, "speed": 0, "g": 3.0, "c": 0.0}
+		lot.d = s.day - int(Stock.dough_window(lot)[0])
+		s.dough.append(lot)
+		Stock.temper(st, 30, float(s.day) * 1440.0 + float(s.clock) - 120.0)
+	for e in [["box", 80], ["wood", 30]]: Stock.add(e[0], e[1], Data.ING[e[0]].grade_list[-1], 0.0)
+	Day.set_up_counter()
+
+## The shift is over (or abandoned): the restaurant's own day comes back as it was, keeping only the stars the shift
+## earned (and the assist setting, if it was changed on the way)
+func end_level() -> void:
+	var st := Stars.st()
+	var best: Dictionary = st.best.duplicate()
+	var skipped: Array = st.skipped.duplicate()
+	var assist: bool = Stars.assist()
+	if s.has("level_snap"):
+		s = s.level_snap
+		normalise()
+	st = Stars.st()
+	st.best = best
+	st.skipped = skipped
+	s.assist = assist
+	level = null
+	save_game()

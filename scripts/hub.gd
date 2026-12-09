@@ -7,9 +7,10 @@ extends VBoxContainer
 
 ## each page as paper in a headset (its name at the top: you take it out of the rack or off its hook)
 const PAPER_NAMES := {"home": "The diary", "jobs": "Checklist", "suppliers": "Order book", "kit": "KitBox catalogue", "stores": "Stock sheet",
-	"dough": "Dough plan", "menu": "Menu folder", "boh": "Kitchen manuals", "foh": "Front of house", "staff": "Staff rota", "property": "The premises"}
+	"dough": "Dough plan", "menu": "Menu folder", "boh": "Kitchen manuals", "foh": "Front of house", "staff": "Staff rota", "property": "The premises",
+	"galaxy": "Star chart"}
 const TABS := [["home", "Today"], ["jobs", "Jobs"], ["suppliers", "Suppliers"], ["kit", "KitBox"], ["stores", "Stores"], ["dough", "Dough"], ["menu", "Menu"],
-	["boh", "Kitchen"], ["foh", "Front"], ["staff", "Staff"], ["property", "Property"]]
+	["boh", "Kitchen"], ["foh", "Front"], ["staff", "Staff"], ["property", "Property"], ["galaxy", "Galaxy"]]
 var tab := "home"
 var phone := false                 # on the in-game phone (KitchenScreen): a home screen of apps ("apps") instead of the tabs
 var apps := {}                     # (the home screen) tab -> its PhoneApp
@@ -101,6 +102,7 @@ func render() -> void:
 	var allowed := allowed_tabs()
 	for t in TABS:
 		if allowed.size() > 0 and not allowed.has(t[0]): continue
+		if t[0] == "galaxy" and not (Galaxy.started() or Galaxy.swarmed()): continue          # (Operation Pizza: once the galaxy has heard)
 		var b := Kit.button(t[1], go.bind(t[0]), "tab_on" if tab == t[0] else "tab", 20)
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		rail.add_child(b)
@@ -131,6 +133,7 @@ func _page_apps() -> void:
 	var morning: bool = Game.s.phase == "morning"
 	var left: int = Checks.items("open" if morning else "close").filter(func(x): return not x.done).size()
 	for t in TABS:
+		if t[0] == "galaxy" and not (Galaxy.started() or Galaxy.swarmed()): continue
 		var locked: bool = allowed.size() > 0 and not allowed.has(t[0])
 		var a := PhoneApp.new(t[0], t[1], left if t[0] == "jobs" else 0, locked)
 		a.pressed.connect(_open_app.bind(t[0], locked))
@@ -168,6 +171,9 @@ func _page_suppliers() -> void:
 
 func _page_kit() -> void:
 	page.add_child(ShopPage.new(self))
+
+func _page_galaxy() -> void:
+	page.add_child(GalaxyPage.new(self))
 
 func _page_stores() -> void:
 	page.add_child(StoresPage.new(self))
@@ -213,6 +219,11 @@ func _page_home() -> void:
 	if Story.stage() != "free": _story_card()
 	if Kit.on_paper and Tutor.kind == "senior":          # (a headset has no Skip button on a screen: it is in the diary)
 		page.add_child(Kit.button("Skip the training day", func(): Tutor.skip_b.pressed.emit(), "ghost", 16))
+	if Galaxy.swarmed() and G.s.phase == "morning":   # (the way to the levels from the diary: a headset has no phone)
+		var gx = Kit.card("Delphinos Intergalactic")
+		gx[1].add_child(Kit.label("The station's shifts are waiting: %d of %d stars so far." % [Stars.total(), Stars.levels().size() * 4], 16, Kit.MUTED, true))
+		gx[1].add_child(Kit.button("The star chart", go.bind("galaxy"), "primary", 18))
+		page.add_child(gx[0])
 	var g := Kit.grid(2)
 	page.add_child(g)
 	var hero = Kit.card(G.date_text())

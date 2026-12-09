@@ -57,10 +57,14 @@ gravity lever; solo and multiplayer; Overcooked's difficulty scale. See `DESIGN.
       sauce holding toppings, falling off the bench, landing speeds, the oven's fire starving and flaring
 - [x] Stars: Overcooked-style targets per level, scaled by players, a fourth star, Assist mode and skipping
 - [x] The envoy in service (a party like the critic's) and the trading posts on the suppliers page
-- [ ] The Intergalactic kitchen: model (bigger, the lever, alien cookware), the levels' shifts with a timer and the
-      score, the results screen with stars
-- [ ] Gravity in 3D: things floating as the rules move them, the lever you pull in VR, the oven reading the fire,
-      sauce that will not leave the ladle, flour clouds, the mess after a slam
+- [x] The levels' shifts: a service in a sandbox with the level's menu, orders over the comms, a timer and the score
+      across the top, the results card with stars; the Galaxy tab in the hub and on the phone
+- [x] Gravity in service: the alarm and the lever (on the wall, in the top bar), toppings that blow off, a base that
+      drifts off the bench, the pizza floating in 3D, the oven's fire reading the gravity
+- [ ] The Intergalactic kitchen: its own model (bigger, alien cookware); a level runs in your own kitchen for now
+- [ ] Gravity, the rest: grabbing the lever's handle in VR, sauce that will not leave the ladle, flour clouds, the
+      mess after a slam, things other than the bench's pizza floating
+- [x] The way to the levels without a phone (a headset): a card in the diary opens the star chart
 - [ ] Co-op over Wi-Fi: host and join, up to four headsets, the host running the rules and the others' hands
       sending their calls; everyone's hands seen in the room
 - [ ] Alien customers to look at (models for the five races) and their cookware

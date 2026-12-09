@@ -5,6 +5,9 @@
   "scale": [1.0, 1.5, 1.9, 2.3],
   "assist": {"patience": 1.5, "score": 1.25, "time": 1.25},
   "points": {"pizza": 20, "per_top": 4, "lost": -10, "tip": 1.0},
+  "_orders": "A level plays at the Fast pace whatever the setting (slow, as Day.PACES: a wood-fired pizza bakes in about 40 seconds), slower only at the bots' test pace. Orders come in over the comms every gap seconds (at the test pace; slow stretches them, more players bring them sooner: gap / scale), at most open + players - 1 waiting at once; each waits wait seconds (at the test pace, stretched the same way) before its ship gives up on it.",
+  "pace": 3.75,
+  "orders": {"gap": 8, "wait": 30, "open": 3},
   "races": [
     {"id": "glorbak", "name": "Glorbak", "one": "a Glorbak", "world": "Moss-Prime", "pizza": "swamp_royale", "supplier": "bogpost",
      "gift": {"bogtruffle": 600, "lumenmoss": 150},
