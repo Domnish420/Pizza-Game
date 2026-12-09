@@ -826,7 +826,35 @@ func dough_in_fridge() -> int:
 	return t
 
 func dough_age(l: Dictionary, day: int = -1) -> int:
-	return (Game.s.day if day < 0 else day) - int(l.d)
+	return (Game.s.day if day < 0 else day) - int(l.d) + int(floor(float(l.get("fx", 0.0)) + 0.000001))
+
+# ---------- dough in a warm fridge ----------
+## Dough proves in the fridge at about 3 °C (FRIDGE_C), slowly, and its days are counted at that. A fridge running
+## warm (over 5 °C: vents shut, packed too full, a clogged coil, a split seal, the compressor gone) warms the dough in
+## it, and the yeast works about twice as fast for every 10 °C (as in `dough_over`): each day it gains `fx`, the days'
+## worth it has proved beyond its age, and when that passes a whole day it is a day further on (a day's proof gone,
+## or over-proved and binned). A ball out of a warm fridge also starts warmer and tempers sooner.
+const FRIDGE_OK := 5.0         # the dough is at FRIDGE_C while the fridge reads at most this
+
+## the dough's temperature in the fridge (°C)
+func fridge_dough_c() -> float:
+	return FRIDGE_C + maxf(0.0, fridge_temp() - FRIDGE_OK)
+
+## how fast the dough in the fridge proves against a fridge running as it should
+func fridge_proof() -> float:
+	return pow(2.0, (fridge_dough_c() - FRIDGE_C) / 10.0)
+
+## a day in the fridge: the dough proves its extra. Returns how many balls went a day further on.
+func fridge_dough_day() -> int:
+	var k := fridge_proof() - 1.0
+	if k <= 0.0: return 0
+	var n := 0
+	for l in Game.s.dough:
+		if l.has("out") or l.n <= 0: continue
+		var was := floorf(float(l.get("fx", 0.0)) + 0.000001)
+		l.fx = snappedf(float(l.get("fx", 0.0)) + k, 0.0001)
+		if floorf(float(l.fx) + 0.000001) > was: n += int(l.n)
+	return n
 
 ## [first usable age, last usable age] in days
 func dough_window(l: Dictionary) -> Array:
@@ -898,15 +926,18 @@ static func temper_tau(style: String) -> float:
 ## minutes a ball of this style out of the fridge takes to come up to WORKS_C in today's kitchen
 func temper_minutes(style: String) -> float:
 	var room := kitchen_c()
+	var fc := fridge_dough_c()
+	if fc >= WORKS_C: return 0.0
 	if room <= WORKS_C + 0.5: return 600.0
-	return -temper_tau(style) * log((room - WORKS_C) / (room - FRIDGE_C))
+	return -temper_tau(style) * log((room - WORKS_C) / (room - fc))
 
 ## a lot's dough temperature at a minute (°C): fridge-cold in the fridge, warming toward the kitchen once out
 func dough_temp(l: Dictionary, at: float = -1.0) -> float:
-	if not l.has("out"): return FRIDGE_C
+	if not l.has("out"): return fridge_dough_c()
 	var now := abs_min() if at < 0.0 else at
 	var room := kitchen_c(int(floor(float(l.out) / 1440.0)))
-	return room - (room - FRIDGE_C) * exp(-maxf(0.0, now - float(l.out)) / temper_tau(l.style))
+	var fc := float(l.get("fc", FRIDGE_C))
+	return room - (room - fc) * exp(-maxf(0.0, now - float(l.out)) / temper_tau(l.style))
 
 ## how over-proved a lot out of the fridge is at a minute: 0 fine, 1 well over (slack, weak, flat in the oven). The
 ## yeast works twice as fast for every 10 °C, at the dough's own temperature as it warms.
@@ -916,12 +947,13 @@ func dough_over(l: Dictionary, at: float = -1.0) -> float:
 	var mins := maxf(0.0, now - float(l.out))
 	if mins <= 0.0: return 0.0
 	var room := kitchen_c(int(floor(float(l.out) / 1440.0)))
+	var fc := float(l.get("fc", FRIDGE_C))
 	var tau := temper_tau(l.style)
 	var n := clampi(int(ceil(mins / 10.0)), 4, 144)
 	var dt := mins / n
 	var eff := 0.0
 	for i in n:
-		var t := room - (room - FRIDGE_C) * exp(-(i + 0.5) * dt / tau)
+		var t := room - (room - fc) * exp(-(i + 0.5) * dt / tau)
 		eff += dt * pow(2.0, (t - 21.0) / 10.0)
 	return maxf(0.0, (eff - PROVE_MIN) / OVER_MIN)
 
@@ -939,6 +971,8 @@ func temper(style: String, n: int, at: float = -1.0) -> int:
 		var out: Dictionary = l.duplicate()
 		out.n = k
 		out.out = now
+		var fc := fridge_dough_c()
+		if fc > FRIDGE_C: out.fc = snappedf(fc, 0.1)       # (out of a warm fridge: it starts warmer)
 		Game.s.dough.append(out)
 	Game.s.dough = Game.s.dough.filter(func(l): return l.n > 0)
 	return got
@@ -1133,6 +1167,9 @@ func night() -> Dictionary:
 		if rail_chilled():
 			for pan in rail(): pan.x -= lost * 0.5
 		out.notes.append("The fridge ran at %.1f °C overnight: chilled food lost %.1f days of life. %s" % [temp, lost, "Get the engineer in." if Upkeep.broken("fridge") else "Open the vents or take stock out."])
+		var ahead := fridge_dough_day()
+		if ahead > 0: out.notes.append("The dough in it was at %d °C and proved faster: %d ball%s %s a day further on than %s age. Check the Dough tab." % [
+			roundi(fridge_dough_c()), ahead, "" if ahead == 1 else "s", "is" if ahead == 1 else "are", "its" if ahead == 1 else "their"])
 	elif temp < 0.5:
 		var hit := []
 		for id in Game.s.stock:

@@ -534,6 +534,14 @@ under 19 it is slow (two nights). Too much yeast and too cold water cancel out. 
 iced water and a winter morning kneading by hand wants it hand-warm. The lot keeps the temperature it came off at
 (`mt`). Cooks making the dough for you get it right.
 
+**Dough in a warm fridge** (`Stock.fridge_dough_c`, `fridge_proof`, `fridge_dough_day`; a dough lot's `fx` and `fc`).
+The dough's days are counted at about 3 °C. A fridge reading over 5 °C (its vents shut, packed too full, a clogged
+coil, a split seal, the compressor gone) warms the dough in it by as much, and the yeast works about twice as fast for
+every 10 °C: each night it gains the days' worth it has proved beyond its age (`fx`), and once that passes a whole day
+the lot is a day further on, ready sooner, over-proved and binned sooner; it keeps that when the fridge is mended. The
+morning's notes say how many balls went a day further on. A tray taken out of a warm fridge starts at its temperature
+(`fc`) and comes up to working heat sooner.
+
 **Tempering the dough** (`Stock`: a dough lot's `out`; `PizzaBase.temp`, `over`, `give()`). Dough is cold-proved in
 the fridge, and a ball straight out of it (3 °C) is tight: it springs back. A tray comes out onto the side to temper a
 couple of hours before its balls are opened. A ball warms toward the kitchen's temperature by Newton's cooling

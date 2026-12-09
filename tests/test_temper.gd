@@ -171,7 +171,7 @@ func run() -> void:
 	svc.dough_told = {}
 	svc.training_order("margherita")
 	svc.claim(svc.tickets[-1])
-	check(svc.bench != null and svc.bench.base.temp == S.FRIDGE_C and svc.cold_balls == 1 and String(m.toast_label.text).contains("fridge-cold"),
+	check(svc.bench != null and absf(svc.bench.base.temp - S.fridge_dough_c()) < 0.01 and svc.cold_balls == 1 and String(m.toast_label.text).contains("fridge-cold"),
 		"with none out, the ball is fridge-cold: you are told", m.toast_label.text)
 	svc.bin()
 	svc.set_view("bench")
