@@ -112,6 +112,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] Sticking to the peel: the sauce soaks into a raw base left sitting (on the bench or the shelf by the oven) and it
       sticks; the flour under it buys time, flour thrown under the edge saves it; launched stuck it drags out long, the
       toppings slide and stuck fast it tears; the review says so
+- [x] A slow bake dries the pizza out: past three minutes or so in a cool oven a Neapolitan's crust goes hard and its
+      cheese oily (longer for New York, Roman and pan)
 - [x] The heated pass: a pizza left standing dries under the lamp after three minutes (the bell goes again), a boxed
       takeaway steams itself soft; in 3D the first one waiting stands on the shelf, steaming while it is fresh
 - [x] Draining the fresh mozzarella: fior di latte and buffalo torn too recently weep whey into the pizza (a soupy

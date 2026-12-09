@@ -49,6 +49,7 @@ var wet := 0.0             # how long the sauce has sat on the raw base (real se
 var stuck := 0.0           # how badly it stuck to the peel going in (0 slid off .. 1 stuck fast)
 var whey := 0.0            # grams of free whey on it, from fresh mozzarella torn too recently to have drained
 var deck_black := 0.0      # grams of charred flour and ash off the oven floor stuck to its bottom (Oven.land)
+var oven_min := 0.0        # minutes it has spent in the oven (Oven.step): a slow bake dries it out
 const BLACK_OK := 0.4      # a few specks nobody minds; more and the bottom is black and bitter
 
 const SOAK := 60.0         # real seconds sauced before a base with no flour under it starts to stick; flour buys more
@@ -82,6 +83,14 @@ func _init(ticket: Dictionary, dough: Dictionary) -> void:
 			if Vector2(x, y).length() < lim: cells.append(Vector2(x, y))
 			x += CELL
 		y += CELL
+
+## Water leaves a pizza the whole time it bakes, but it colours only as fast as the heat lets it: the same colour got
+## slowly, in a cool oven, costs it more of its water. A Neapolitan over about three minutes in the oven (a dying fire,
+## a deck oven not up to heat) comes out dry: a hard, crackery crust and the cheese oily and rubbery. Thinner and
+## oilier styles are made to bake longer (`slow` in doughs.json, minutes). 0 not dried .. 1 badly, at twice its time.
+func dried() -> float:
+	var slow := float(d.get("slow", 3.2))
+	return clampf((oven_min - slow) / slow, 0.0, 1.0)
 
 # ---------- putting things on ----------
 ## can something be put here: on the dough and off the crust
@@ -419,6 +428,8 @@ func assess(c: Dictionary) -> Dictionary:
 	elif lp.avg > 0.45 and lp.even > 0.6: a.notes.append("Leopard spots all round the crust")
 	elif avg < 0.9: a.notes.append("A bit pale")
 	elif avg > 1.15: a.notes.append("Overdone")
+	var dry := dried()
+	if dry > 0.1 and not raw: a.notes.append("Dried out: %s minutes in a cool oven, the crust hard and the cheese oily" % _mins(oven_min))
 	a.cut = cut_score()
 	if a.cut < 0.5: a.notes.append("Messy slicing" if cuts.size() > 0 else "Not sliced")
 
@@ -459,6 +470,7 @@ func assess(c: Dictionary) -> Dictionary:
 		a.taste -= 10.0 * clampf((base.flour - PizzaBase.BURNS) / 0.6 + 0.5, 0.5, 1.5)     # floury: it burns on the floor
 		a.notes.append("Burnt flour underneath: bitter")
 	if whey > SOUPY: a.taste -= clampf((whey - SOUPY) * 1.5, 0.0, 15.0)                   # whey pooled in the middle
+	if dry > 0.1 and not raw: a.taste -= dry * 14.0                                         # baked slowly: dried out
 	if deck_black > BLACK_OK:                                                                # the oven floor not brushed
 		a.taste -= clampf((deck_black - BLACK_OK) * 6.0 + 2.0, 0.0, 12.0)
 		a.look -= clampf((deck_black - BLACK_OK) * 4.0 + 1.0, 0.0, 8.0)
@@ -484,6 +496,11 @@ func _portion_note(notes: Array, ing: String) -> void:
 	var ratio := portion(ing)
 	if ratio < 0.7: notes.append("Stingy with the %s" % Data.ING[ing].name.to_lower())
 	elif ratio > 1.4: notes.append("Drowning in %s" % Data.ING[ing].name.to_lower())
+
+## minutes as you would say them: "4", "4½"
+static func _mins(m: float) -> String:
+	var h := roundi(m * 2.0)
+	return ("%d" % floori(h / 2.0)) + ("½" if h % 2 == 1 else "")
 
 func _avg(arr: Array, empty: float) -> float:
 	if arr.is_empty(): return empty

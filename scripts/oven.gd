@@ -336,6 +336,7 @@ func step(dt: float, speed: float) -> Array:
 				done.append(o)
 			continue
 		var pz: Pizza = o.pz
+		pz.oven_min += dt / MIN_S
 		if spin() > 0.0: pz.turn += spin() * dt
 		elif o.auto and def.fire > 0.0: pz.turn += 1.3 * dt
 		if def.feeds:

@@ -573,6 +573,14 @@ and narrows across, the toppings slide back toward you, and stuck fast it tears 
 review: "Stuck to the peel going in"). Not on a training day (Marco talks you through it), and not when somebody else
 launches it (Marco on the first days, a fornaio).
 
+**A slow bake dries it out** (`Pizza.oven_min`, `dried()`; `slow` in doughs.json). Water leaves a pizza the whole
+time it bakes, but it colours only as fast as the heat lets it, so the same colour got slowly costs it more of its
+water. Each pizza counts its minutes in the oven; past its style's `slow` (a Neapolitan 3.2 minutes, wholemeal 3.5, New
+York 4.5, gluten-free 5, Roman thin and deep pan 6) it comes out dry, fully at twice that: a hard, crackery crust and
+oily cheese ("Dried out: 5 minutes in a cool oven", up to 14 off its taste). A deck oven up to heat bakes a Neapolitan
+in under three minutes and a hot wood oven in under two; one switched on too late, or a wood fire let die or fed damp
+logs, takes it past.
+
 **The heated pass** (`Service.on_pass`, `pass_secs`, `_held`, `_pass_step`). A pizza sent out stands on the pass until
 it is run to the table or collected; in 3D the first one waiting sits on the shelf under the strip warmer, steaming. The
 hot shelf and the infrared lamp keep it hot, but they dry it: after three minutes (`DRY_S`, in real seconds) the cheese
