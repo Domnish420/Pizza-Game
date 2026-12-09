@@ -121,6 +121,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
 - [x] The wood oven keeps its heat overnight: the door shut on the embers at close (a tap, the Jobs page, the closing
       checklist, or the fornaio) and it is still at 200-270 °C in the morning, hot again in about an hour; left open it
       is barely warm by morning
+- [x] The dome goes black with soot while a fire comes up in a cool oven and burns white once it is hot through (the
+      sign it is ready); fresh logs on a cooled dome smoke it grey again
 - [ ] Driving the van to its pitch and setting up
 
 ## 4. Running a business

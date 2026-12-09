@@ -607,6 +607,11 @@ func _oven() -> void:
 		oven_display.rotation_degrees.y = -90.0            # (facing the room, -X)
 		dp.add_child(oven_display)
 	oven_needle = om.find_child("temp_needle", true, false) as Node3D
+	# a wood oven's lining: black with soot while it comes up, white once the dome is hot (Oven.dome_soot)
+	var ch := om.find_child("chamber", true, false) as MeshInstance3D
+	if ch != null and Data.OVENS[kind].feeds and ch.get_active_material(0) is BaseMaterial3D:
+		chamber_mat = (ch.get_active_material(0) as BaseMaterial3D).duplicate()
+		ch.material_override = chamber_mat
 	# a deck oven's two lamps on its column (power green, heat amber while the elements are on), its elements (they
 	# glow while heating) and a gas deck's flames (only while it is lit); a wood oven's heap of ash on the fire bed
 	for k in ["lamp_power", "lamp_heat"]:
@@ -675,6 +680,8 @@ var grip_at = null                     # where your right hand holds the peel's 
 var oven_door: Node3D
 var oven_display: Label3D                 # an electric deck's temperature display
 var oven_needle: Node3D                   # the oven's dial thermometer's needle (0-500 °C, turned about +X)
+var chamber_mat: BaseMaterial3D           # a wood oven's lining (the model's `chamber`), darkened by the dome's soot
+const SOOT_TINT := Color(0.14, 0.12, 0.11)
 var prep_screen: Label3D                 # the prep list on the tablet between services
 var fire_oven: Oven                    # between services: the wood oven's fire as it is this morning
 
@@ -972,6 +979,7 @@ func _sync_fire(ov: Oven) -> void:
 		f.node.visible = h > 0.004
 		f.node.scale = Vector3(wd, max(h, 0.001), wd)
 		f.node.position = f.base + Vector3(0.006 * sin(time * 7.0 + f.ph), ov_y + 0.03 + h * 0.7 - f.base.y, 0)
+	if chamber_mat != null: chamber_mat.albedo_color = Color.WHITE.lerp(SOOT_TINT, ov.dome_soot if ov.def.feeds else 0.0)
 	if oven_light != null:
 		var flick: float = 1.0 + (0.12 * sin(time * 11.0) + 0.08 * sin(time * 27.0) if not flames.is_empty() else 0.0)
 		var heat: float = clamp((ov.dome - 100.0) / 380.0, 0.0, 1.3) if ov.def.feeds else 1.0
@@ -995,6 +1003,7 @@ func _sync_closed_oven() -> void:
 		fire_oven.logs = []
 		fire_oven.coals = clampf(exp(-(Stock.abs_min() - float(night.at)) / 90.0), 0.0, 1.0)
 		fire_oven.dome = Oven.left_at()
+		fire_oven.dome_soot = 0.0
 		_sync_fire(fire_oven)
 		return
 	oven_door.visible = not lit and not left_open
@@ -1005,10 +1014,12 @@ func _sync_closed_oven() -> void:
 	if not lit:
 		fire_oven.logs = []                        # (no fire: nothing to hear through an open mouth)
 		fire_oven.coals = 0.0
+		if chamber_mat != null: chamber_mat.albedo_color = Color.WHITE
 		return
 	if fire_oven.logs.size() < 2: fire_oven.add_log(2.0)
 	fire_oven.step(get_process_delta_time(), 1.0)
 	fire_oven.dome = Oven.morning_dome()
+	fire_oven.dome_soot = Oven.morning_soot()
 	_sync_fire(fire_oven)
 
 func _mk_oven(r: Node3D, kind: String) -> void:

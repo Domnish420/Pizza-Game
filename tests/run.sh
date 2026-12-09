@@ -6,7 +6,7 @@
 # GODOT=<path> picks the Godot 4.7 binary (default: godot on the PATH); T=<seconds> is the time limit per bot (default 20 minutes, first_week 40).
 cd "$(dirname "$0")/.." || exit 2
 GODOT=${GODOT:-godot}
-ORDER="stores kitbox pace wood_oven deck_ovens oven_heat ash upkeep defrost wear temper stick pass drain deck night indicators side_counter back_of_house mop peel dough crust skills traps boxes people look_stick phone_look pad vr ar quest grab kitchen controls clock telephone smartphone sound weather senior_training day day_2d day_wood first_week"
+ORDER="stores kitbox pace wood_oven deck_ovens oven_heat ash upkeep defrost wear temper stick pass drain deck night soot indicators side_counter back_of_house mop peel dough crust skills traps boxes people look_stick phone_look pad vr ar quest grab kitchen controls clock telephone smartphone sound weather senior_training day day_2d day_wood first_week"
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
 	names=($ORDER)

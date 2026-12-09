@@ -339,6 +339,14 @@ Service runs in `scripts/fp/`. `FPWorld` builds the room, `FPView` puts it on sc
     five minutes), or the Jobs
     page; it is on the opening checklist when there is enough to matter. Working for the boss, the boss's oven is not
     yours to keep.
+  - **The dome goes black, then white** (`oven.gd`, "the dome's soot"; `dome_soot`). A fire burning in a cool chamber
+    burns dirty: its smoke lays soot on the dome, black within a couple of minutes of lighting a cold oven. Once the
+    dome's face passes about 370 °C the soot burns off over some eight minutes and the dome turns white: the
+    pizzaiolo's sign that the oven is hot through, about an hour and ten minutes after lighting it cold, sooner lit on
+    last night's heat (which barely blackens it), later over a deep ash bed (`soot_at`). It stays white while the oven
+    is kept hot; let the fire die and throw fresh logs on a dome that has cooled under 300 °C and it smokes grey again
+    till it is back up. The fire's line in service says how the dome looks (black with soot, clearing, white: the
+    by-eye reading without an infrared thermometer); in 3D the chamber's lining darkens with it (lean in to see it).
   - **The wood oven keeps its heat overnight** (`oven.gd`, "the night"; `Game.s.oven_night`). At close the chamber's
     heat (`held()`: the dome's and the floor's, about 450 °C after a service) is written down and it cools from closing
     time by Newton's law: left open, the mouth and the flue draw the room's air through it (a time constant of 4 hours)

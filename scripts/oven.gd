@@ -505,6 +505,10 @@ func _burn(dt: float) -> void:
 		deck[i] = tv
 	fire = power()
 	lit = power() > 0.02 or dome > 150.0
+	# the fire's smoke lays soot on a cool dome; a hot one burns it off
+	var smoke: float = clampf(flame(), 0.0, 1.0) * clampf((SOOT_DIRTY - dome) / 150.0, 0.0, 1.0)
+	var burn: float = clampf((dome - SOOT_CLEAN) / 60.0, 0.0, 1.0)
+	dome_soot = clampf(dome_soot + smoke * dt / (SOOT_LAY * MIN_S) - burn * dt / (SOOT_BURN * MIN_S), 0.0, 1.0)
 
 func _fill_deck(d_dome: float) -> void:
 	deck.resize(GW * GH)
@@ -522,6 +526,7 @@ func start_day(minutes: float, grade: float = 2.0, t0: float = ROOM) -> void:
 	logs = []
 	t0 = clampf(t0, ROOM, DOME_HOT)
 	if minutes < 0.0:
+		dome_soot = 0.0                            # (last night's fire left it clean)
 		dome = t0
 		coals = 0.0
 		deck.resize(GW * GH)
@@ -530,6 +535,7 @@ func start_day(minutes: float, grade: float = 2.0, t0: float = ROOM) -> void:
 		fire = 0.0
 		return
 	dome = warm_dome(minutes, ash, t0)
+	dome_soot = soot_at(minutes, ash, t0)
 	coals = min(1.0, minutes / 60.0)
 	deck.resize(GW * GH)
 	for i in GW * GH:
@@ -555,6 +561,40 @@ const READY := 430.0
 static func ready_minutes(t0: float = ROOM, ash_kg: float = 0.0) -> float:
 	if t0 >= READY: return 0.0
 	return 45.0 / draught_of(ash_kg) * log((DOME_HOT - maxf(t0, ROOM)) / (DOME_HOT - READY))
+
+# ---------- the dome's soot ----------
+## A fire burning in a cool chamber burns dirty: its smoke lays soot on the dome, and a few minutes after lighting a cold
+## oven the dome is black. Once the dome's face passes about 370 °C the soot burns off and the dome turns white, from
+## the crown over the fire outward: the pizzaiolo's sign that the oven is hot through (about an hour after lighting it
+## cold). It stays clean while the oven is kept hot; let it fall under 300 °C and the fire smokes black again until
+## the dome is back up. (In 3D the chamber's lining darkens with it.)
+const SOOT_DIRTY := 300.0    # a fire smokes on a dome cooler than this (fully at 150 °C)
+const SOOT_CLEAN := 370.0    # the soot burns off over this (fully from 430 °C)
+const SOOT_LAY := 2.0        # minutes a fire in a cold chamber takes to blacken the dome
+const SOOT_BURN := 8.0       # minutes a hot dome takes to burn clean
+var dome_soot := 0.0         # 0 clean (white), 1 black
+
+## how black the dome is `minutes` after the oven was lit at t0 °C (over this much ash): blackening for its first few
+## minutes (less the warmer it was lit), till the dome passes SOOT_CLEAN, then burning clean
+static func soot_at(minutes: float, ash_kg: float = 0.0, t0: float = ROOM) -> float:
+	if minutes < 0.0: return 0.0
+	var black: float = clampf((SOOT_DIRTY - t0) / 150.0, 0.0, 1.0) * clampf(minutes / SOOT_LAY, 0.0, 1.0)
+	var m_clean: float = 45.0 / draught_of(ash_kg) * log((DOME_HOT - minf(t0, SOOT_CLEAN)) / (DOME_HOT - SOOT_CLEAN))
+	return black * (1.0 - clampf((minutes - m_clean) / SOOT_BURN, 0.0, 1.0))
+
+## the dome by eye
+func dome_word() -> String:
+	if dome_soot > 0.6: return "black with soot"
+	if dome_soot > 0.15: return "clearing"
+	return "white"
+
+## the dome's soot between services this morning
+static func morning_soot() -> float:
+	var L: Dictionary = Game.s.get("oven_lit", {})
+	var ash_kg := float(Game.s.get("oven_ash", 0.0))
+	if Story.role() == "pizzaiolo": return soot_at(150.0, ash_kg)
+	if int(L.get("day", -1)) == Game.s.day: return soot_at(float(Game.s.clock) - float(L.at), ash_kg, lit_from(L))
+	return 0.0
 
 # ---------- the night ----------
 ## A wood oven's masonry holds its heat: some 20 cm of refractory, then insulation, round the chamber. Left open at

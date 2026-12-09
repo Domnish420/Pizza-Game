@@ -2624,7 +2624,8 @@ func _side_oven() -> void:
 			var word := oven.fire_word()
 			var good: bool = word == "just right" and oven.dome >= 420.0
 			var ct := oven.catching()
-			return ["Fire: %s · %d burning log%s%s" % [word, oven.logs.size(), "" if oven.logs.size() == 1 else "s", (" (%d catching)" % ct) if ct > 0 else ""], Kit.BASIL if good else Kit.CHEESE], 19)
+			return ["Fire: %s · %d burning log%s%s · the dome %s" % [word, oven.logs.size(), "" if oven.logs.size() == 1 else "s", (" (%d catching)" % ct) if ct > 0 else "", oven.dome_word()],
+				Kit.BASIL if good else Kit.CHEESE], 19)
 		_info(func():
 			if not Equip.has("ir_thermo"): return ["No infrared thermometer: you are judging the heat by eye (KitBox sells them)", Kit.MUTED]
 			var rg: Array = oven.deck_range()
