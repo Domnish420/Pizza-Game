@@ -131,6 +131,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       smoke; logs in the dry store dry out or take up water with its air, over weeks
 - [x] Deliveries cool on the road: a drive of 6-24 minutes, a hot bag or a bare box, the air outside with the weather;
       lukewarm or cold by how far it went (no more coin toss)
+- [x] The kitchen warms through service from the oven (a wood oven about 6 °C): the dough on the side and the pans on an
+      open counter warm with it
 - [x] Dough in a warm fridge proves faster (twice as fast every 10 °C): a broken or overfull fridge puts it a day ahead,
       and its balls come out warmer
 - [x] The dough's temperature off the mixer: the water picked against the kitchen's heat and the mixer's friction

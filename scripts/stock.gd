@@ -487,11 +487,10 @@ func out_need(id: String) -> float:
 ## the food's temperature in a pan (°C): cold from the fridge, warming toward the kitchen's on the counter
 func pan_temp(pan: Dictionary) -> float:
 	if rail_chilled(): return FRIDGE_C + 1.0
-	var k := kitchen_c()
-	if pan.ing == "" or pan.q <= 0.5 or keeps_out(pan.ing): return k
+	if pan.ing == "" or pan.q <= 0.5 or keeps_out(pan.ing): return kitchen_at(now_min())
 	var o: float = float(pan.get("out", -1.0))
 	if o < 0.0: return FRIDGE_C + 2.0
-	return k - (k - FRIDGE_C) * exp(-maxf(0.0, now_min() - o) / PAN_TAU)
+	return warm_to(FRIDGE_C, o, now_min(), PAN_TAU)
 
 ## pans that have had their four hours: what is left goes in the bin. Returns a line for each.
 func rail_expire() -> Array:
@@ -915,9 +914,47 @@ func take_dough(style: String, at: float = -1.0) -> Dictionary:
 	if best.n <= 0 and best.has("out"): Game.s.dough.erase(best)
 	return o
 
-## the kitchen's temperature on a day (°C): the season and the weather
+## the kitchen's temperature on a day (°C): the season and the weather (in the morning, before the oven is working)
 func kitchen_c(day: int = -1) -> float:
 	return float(KITCHEN_C[Game.season(day)]) + float(KITCHEN_WX.get(Weather.kind(day), 0.0))
+
+# ---------- the kitchen warms through service ----------
+## A working oven heats the kitchen. From opening the room climbs from its morning temperature toward that plus the
+## oven's share (`kitchen_heat` in upgrades.json's ovens: a wood oven or a rotating hearth about 6 °C, a gas deck 4, an
+## electric deck 3), 63% of the way in 45 minutes, and after close it falls back (an hour). The dough out on the side
+## and the food in pans on an unchilled counter warm toward the kitchen as it is (`warm_to`), so on a summer evening by
+## a wood oven a tray tempers sooner and over-proves sooner.
+const KITCHEN_TAU := 45.0
+const KITCHEN_COOL := 60.0
+
+## how much warmer this oven makes the kitchen through a service (°C)
+func oven_warms() -> float:
+	return float(Data.OVENS.get(String(Game.tier("oven").type), {}).get("kitchen_heat", 3.0))
+
+## the kitchen's temperature at an absolute minute (°C)
+func kitchen_at(m: float) -> float:
+	var day := int(floor(m / 1440.0))
+	var base := kitchen_c(day)
+	var t := m - float(day) * 1440.0
+	var o := Day.open_time()
+	var c := Day.close_time()
+	if t <= o: return base
+	var up := oven_warms() * (1.0 - exp(-(minf(t, c) - o) / KITCHEN_TAU))
+	if t > c: up *= exp(-(t - c) / KITCHEN_COOL)
+	return base + up
+
+## something at t0 °C at minute `from`, warming (or cooling) toward the kitchen as it changes, at minute `to`: Newton's
+## law with a time constant of `tau` minutes, stepped (exact while the kitchen holds steady)
+func warm_to(t0: float, from: float, to: float, tau: float) -> float:
+	var span := maxf(0.0, to - from)
+	if span <= 0.0: return t0
+	var n := clampi(int(ceil(span / 5.0)), 1, 288)
+	var dt := span / n
+	var t := t0
+	for i in n:
+		var room := kitchen_at(from + (i + 0.5) * dt)
+		t = room - (room - t) * exp(-dt / tau)
+	return t
 
 ## how long a ball of this style takes to warm (minutes): a bigger ball, longer (by its surface against its weight)
 static func temper_tau(style: String) -> float:
@@ -925,7 +962,7 @@ static func temper_tau(style: String) -> float:
 
 ## minutes a ball of this style out of the fridge takes to come up to WORKS_C in today's kitchen
 func temper_minutes(style: String) -> float:
-	var room := kitchen_c()
+	var room := kitchen_at(now_min())
 	var fc := fridge_dough_c()
 	if fc >= WORKS_C: return 0.0
 	if room <= WORKS_C + 0.5: return 600.0
@@ -935,9 +972,7 @@ func temper_minutes(style: String) -> float:
 func dough_temp(l: Dictionary, at: float = -1.0) -> float:
 	if not l.has("out"): return fridge_dough_c()
 	var now := abs_min() if at < 0.0 else at
-	var room := kitchen_c(int(floor(float(l.out) / 1440.0)))
-	var fc := float(l.get("fc", FRIDGE_C))
-	return room - (room - fc) * exp(-maxf(0.0, now - float(l.out)) / temper_tau(l.style))
+	return warm_to(float(l.get("fc", FRIDGE_C)), float(l.out), now, temper_tau(l.style))
 
 ## how over-proved a lot out of the fridge is at a minute: 0 fine, 1 well over (slack, weak, flat in the oven). The
 ## yeast works twice as fast for every 10 °C, at the dough's own temperature as it warms.
@@ -946,15 +981,16 @@ func dough_over(l: Dictionary, at: float = -1.0) -> float:
 	var now := abs_min() if at < 0.0 else at
 	var mins := maxf(0.0, now - float(l.out))
 	if mins <= 0.0: return 0.0
-	var room := kitchen_c(int(floor(float(l.out) / 1440.0)))
-	var fc := float(l.get("fc", FRIDGE_C))
 	var tau := temper_tau(l.style)
 	var n := clampi(int(ceil(mins / 10.0)), 4, 144)
 	var dt := mins / n
 	var eff := 0.0
+	var t := float(l.get("fc", FRIDGE_C))         # (its temperature at the start of each step)
 	for i in n:
-		var t := room - (room - fc) * exp(-(i + 0.5) * dt / tau)
-		eff += dt * pow(2.0, (t - 21.0) / 10.0)
+		var room := kitchen_at(float(l.out) + (i + 0.5) * dt)
+		var mid := room - (room - t) * exp(-0.5 * dt / tau)
+		eff += dt * pow(2.0, (mid - 21.0) / 10.0)
+		t = room - (room - t) * exp(-dt / tau)
 	return maxf(0.0, (eff - PROVE_MIN) / OVER_MIN)
 
 ## take n balls of a style out of the fridge to temper, from the oldest usable dough, at a minute. Returns how many.

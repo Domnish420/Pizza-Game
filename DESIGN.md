@@ -534,6 +534,13 @@ under 19 it is slow (two nights). Too much yeast and too cold water cancel out. 
 iced water and a winter morning kneading by hand wants it hand-warm. The lot keeps the temperature it came off at
 (`mt`). Cooks making the dough for you get it right.
 
+**The kitchen warms through service** (`Stock.kitchen_at`, `oven_warms`, `warm_to`; `kitchen_heat` in upgrades.json's
+ovens). The kitchen's morning temperature is the season's and the weather's (`kitchen_c`). A working oven heats it: from
+opening it climbs toward that plus the oven's share (a wood oven or a rotating hearth about 6 °C, a gas deck 4, an
+electric deck 3), 63% of the way in 45 minutes, and after close it falls back over an hour. The dough out on the side
+and the food in pans on an unchilled counter warm toward the kitchen as it is (Newton's law, stepped through the
+changing room), so by a wood oven on a summer evening a tray tempers sooner and over-proves sooner.
+
 **Dough in a warm fridge** (`Stock.fridge_dough_c`, `fridge_proof`, `fridge_dough_day`; a dough lot's `fx` and `fc`).
 The dough's days are counted at about 3 °C. A fridge reading over 5 °C (its vents shut, packed too full, a clogged
 coil, a split seal, the compressor gone) warms the dough in it by as much, and the yeast works about twice as fast for
