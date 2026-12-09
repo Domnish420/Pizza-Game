@@ -114,6 +114,8 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       toppings slide and stuck fast it tears; the review says so
 - [x] A slow bake dries the pizza out: past three minutes or so in a cool oven a Neapolitan's crust goes hard and its
       cheese oily (longer for New York, Roman and pan)
+- [x] The underside: a floor far hotter than the dome burns the base before the top is done (lift it to let the top
+      catch up), a cool floor leaves it pale and soft; the review says so
 - [x] The heated pass: a pizza left standing dries under the lamp after three minutes (the bell goes again), a boxed
       takeaway steams itself soft; in 3D the first one waiting stands on the shelf, steaming while it is fresh
 - [x] Draining the fresh mozzarella: fior di latte and buffalo torn too recently weep whey into the pizza (a soupy

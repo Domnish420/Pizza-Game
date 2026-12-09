@@ -581,6 +581,13 @@ oily cheese ("Dried out: 5 minutes in a cool oven", up to 14 off its taste). A d
 in under three minutes and a hot wood oven in under two; one switched on too late, or a wood fire let die or fed damp
 logs, takes it past.
 
+**The underside** (`Pizza.floor`, `UNDER_PALE`, `UNDER_DARK`, `UNDER_BURNT`). The base bakes from the floor under it
+and the top from the dome and the flames; in a balanced oven they are done together. A floor far hotter than the dome
+(the fire raked over it, a deck soaking up heat while the dome has dropped) chars the base before the top is done: the
+review says "Burnt underneath" and it is bitter (up to 20 off its taste; "Dark underneath" a little over). Lifting the
+pizza off the floor on the peel, or doming it, lets the top catch up. A floor too cool for the dome (a fire lit late,
+the deck not yet soaked through) leaves it "Pale and soft underneath" (up to 10 off).
+
 **The heated pass** (`Service.on_pass`, `pass_secs`, `_held`, `_pass_step`). A pizza sent out stands on the pass until
 it is run to the table or collected; in 3D the first one waiting sits on the shelf under the strip warmer, steaming. The
 hot shelf and the infrared lamp keep it hot, but they dry it: after three minutes (`DRY_S`, in real seconds) the cheese

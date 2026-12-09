@@ -55,6 +55,11 @@ const BLACK_OK := 0.4      # a few specks nobody minds; more and the bottom is b
 const SOAK := 60.0         # real seconds sauced before a base with no flour under it starts to stick; flour buys more
 const WHEY_K := 0.12       # torn fresh, a fior di latte weeps about an eighth of its weight in whey as it bakes
 const SOUPY := 4.0         # grams of whey a pizza takes before the middle goes soupy
+## the underside against done (1): a floor far hotter than the dome chars the base before the top is done (lift it off
+## the floor or dome it to finish the top); a cool floor leaves it pale and soft
+const UNDER_PALE := 0.7
+const UNDER_DARK := 1.2
+const UNDER_BURNT := 1.45
 
 func _init(ticket: Dictionary, dough: Dictionary) -> void:
 	id = _next_id
@@ -430,6 +435,12 @@ func assess(c: Dictionary) -> Dictionary:
 	elif avg > 1.15: a.notes.append("Overdone")
 	var dry := dried()
 	if dry > 0.1 and not raw: a.notes.append("Dried out: %s minutes in a cool oven, the crust hard and the cheese oily" % _mins(oven_min))
+	var under := floor / bake_target
+	a.under = under
+	if not raw:
+		if under > UNDER_BURNT: a.notes.push_front("Burnt underneath: the floor was far hotter than the top")
+		elif under > UNDER_DARK: a.notes.append("Dark underneath")
+		elif under < UNDER_PALE: a.notes.append("Pale and soft underneath: the floor was not hot enough")
 	a.cut = cut_score()
 	if a.cut < 0.5: a.notes.append("Messy slicing" if cuts.size() > 0 else "Not sliced")
 
@@ -471,6 +482,8 @@ func assess(c: Dictionary) -> Dictionary:
 		a.notes.append("Burnt flour underneath: bitter")
 	if whey > SOUPY: a.taste -= clampf((whey - SOUPY) * 1.5, 0.0, 15.0)                   # whey pooled in the middle
 	if dry > 0.1 and not raw: a.taste -= dry * 14.0                                         # baked slowly: dried out
+	if not raw and under > UNDER_DARK: a.taste -= clampf((under - UNDER_DARK) * 40.0, 0.0, 20.0)   # charred underneath: bitter
+	elif not raw and under < UNDER_PALE: a.taste -= clampf((UNDER_PALE - under) * 30.0, 0.0, 10.0)  # pale, doughy underneath
 	if deck_black > BLACK_OK:                                                                # the oven floor not brushed
 		a.taste -= clampf((deck_black - BLACK_OK) * 6.0 + 2.0, 0.0, 12.0)
 		a.look -= clampf((deck_black - BLACK_OK) * 4.0 + 1.0, 0.0, 8.0)
