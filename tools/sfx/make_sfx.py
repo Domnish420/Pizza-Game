@@ -380,8 +380,43 @@ def rain():
     return norm(np.roll(x, -k), -9)
 
 
+def alarm():
+    """the orbital kitchen's gravity alarm (Operation Pizza): a soft two-tone warble, three times over, round and
+    hollow (odd partials, like a toy klaxon), not a shriek"""
+    x = silence(1.3)
+    for k in range(3):
+        for j, f in enumerate((587, 784)):
+            t = tone(f, 0.2, 0.5, attack=0.012, partials=((1, 1), (3, 0.22), (5, 0.07)))
+            place(x, fade(t, 6, 30), k * 0.42 + j * 0.2, 0.8)
+    return norm(fade(x, ms_out=60), -7)
+
+
+def slam():
+    """the backup generator catching the gravity hard: a deep thump through the floor, and everything that was floating
+    landing at once in a clatter of pans, dough and toppings"""
+    x = silence(0.9)
+    place(x, mix(tone(55, 0.5, 0.16, attack=0.004, partials=((1, 1), (2, 0.4)), f_end=38), burst(0.12, 60, 700, 0.05)), 0.0, 1.0)
+    for k in range(9):
+        at = 0.04 + rng.uniform(0.0, 0.35)
+        place(x, burst(0.05, 900, 5200, rng.uniform(0.008, 0.025)), at, rng.uniform(0.15, 0.4))
+    place(x, tone(1180, 0.5, 0.2, partials=((1, 1), (2.76, 0.4))), 0.09, 0.18)        # a steel pan ringing
+    return norm(fade(x, ms_out=80), -5)
+
+
+def lever():
+    """the gravity lever pulled up: a heavy ratchet, clack-clack-clunk, and the generator spinning back up (a hum that
+    rises and settles)"""
+    x = silence(1.4)
+    for k, g in enumerate((0.5, 0.6, 1.0)):
+        place(x, mix(burst(0.04, 300, 3000, 0.012), 0.6 * tone(140 + 30 * k, 0.06, 0.03)), k * 0.07, g)
+    hum = tone(70, 1.15, 2.0, attack=0.25, partials=((1, 1), (2, 0.5), (3, 0.25), (4, 0.12)), f_end=120)
+    place(x, fade(hum, 30, 260), 0.2, 0.45)
+    return norm(fade(x, ms_out=150), -7)
+
+
 SOUNDS = {f.__name__: f for f in (tap, ding, bell, cash, bad, up, punch, plop, scoop, sprinkle, slap, peel, sweep, cut, log, ring,
-                                  knock, app, ticket, pickup, hangup, fire, murmur, room, rain, voice, dialtone)}
+                                  knock, app, ticket, pickup, hangup, fire, murmur, room, rain, voice, dialtone, alarm, slam,
+                                  lever)}
 LOOPS = ("fire", "murmur", "room", "rain", "voice", "dialtone")
 
 

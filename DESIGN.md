@@ -835,6 +835,75 @@ soundtrack. On a phone the game vibrates: a tick as you press the dough, a buzz 
 music and vibration each have a switch in Settings. A composer's real score would be the natural upgrade: drop a
 `music.ogg` over the generated one.
 
+### 8. Operation Pizza (the post-game) and Delphinos Intergalactic
+
+The owner (December 2026): "Operation Pizza, the galaxy has heard of your pizza and they are hungry. Given new
+ingredients by each planet's race that visits and opens a new tab to buy the ones you've been given. After a while,
+the earth is swarmed with ships and you need to set up a new shop so earth isn't so crowded. Delphinos Intergalactic.
+I want there to be an artificial gravity lever in the kitchen, this kitchen is larger as we need alien cookware, but
+I imagine the gravity going as you're making pizzas and you have to flip the lever quickly otherwise the physics will
+fuck it all up when it comes back down. Multiplayer and solo is needed and we will use the difficulty scale that
+Overcooked uses."
+
+**The visits** (`scripts/galaxy.gd`, `data/galaxy.json`). A week after the Flagship Trattoria opens, the Evening Post
+reports lights over the trattoria. Every five days a ship comes down and one race's envoy eats with you. The night
+before, their crate of ingredients goes into the kitchen (grade 3, free), so you can make the pizza they came for. On
+the day, the envoy and an aide come in with the customers (`Galaxy.envoy_party`, like the critic) and order it. Served,
+they thank you and their trading post opens: a supplier with `race`, a tab of its own on the suppliers page, selling
+only what they gave you. Not served, they try again two days later. The five races, all ours:
+- the Glorbak of Moss-Prime (slow, polite, ancient): bog truffle, lumen moss; the Swamp Royale
+- the Krett of Cinder (volcanic, hot-tempered): magma pepper, ember salt; the Eruption
+- the Vessari of the ice moon Hyrr: rimecheese (melts only in a properly hot oven), glacier kelp; the Frostbite
+- the Pollin of the gas giant Aerion: floatfruit (foam-light, the first thing to fly off when gravity goes), nectar;
+  the Skyline
+- the Mek of the Foundry Ring (machines who measure everything): ion olives, chrome pepper; the Circuit
+
+The alien ingredients are ordinary catalogue items with `cat: "alien"` and a `race`; `tools/galaxy_data.py` writes
+them, the five pizzas and the five trading posts into the data files (run it again after changing them).
+
+**The swarm.** When all five races have been, Earth's sky is full of ships and the Planetary Council asks you to take
+the trade off-world: Delphinos Intergalactic, a kitchen on an orbital station. It is bigger than the flagship's (room
+for two to four cooks and the alien cookware), and its shifts are levels (below). The earthly restaurants carry on.
+
+**The gravity lever** (`scripts/gravity.gd`). The station's gravity generator fails now and then in service. It runs
+down in a second and the kitchen floats. Pull the lever on the wall and it comes back over three seconds on a smooth
+ramp, so what floated comes down gently where it drifted to. Leave it, and after about ten seconds the backup
+generator catches it hard: back in a tenth of a second, overshooting to one and a half g, and everything in the air
+lands at over a metre a second. The physics is the real thing:
+- Weightless, nothing is pushed off its surface; the station's fans move it (a draft of about a tenth of a metre a
+  second toward the hood: no gravity, so no hot air rising). Drag brings each loose thing up to the air's speed, light
+  flat things in a second or two (a basil leaf), a dough base in about a minute.
+- Friction needs weight, so dry things slide and lift. A piece sat in wet sauce is held by the sauce's surface tension,
+  far more than any draft pulls on it: sauce first and your toppings ride out a failure on the base. A base near the
+  bench's edge drifts past it and comes down on the floor.
+- Coming down: the lever's ramp lands things at a third of a metre a second from 5 cm up, the slam at over a metre.
+- Fire needs gravity: a flame draws its air by its hot gases rising. Weightless, the wood oven's fire goes round,
+  blue and starved (15% of its heat), while the hot logs keep giving off gas that does not burn. When gravity comes
+  back the air rushes in and that gas goes up at once: a flare that scorches whatever is in the oven. Pull the lever
+  quickly and there is little gas to flare.
+Next: the lever in the 3D kitchen (a big red-handled lever on the wall you grab and pull down in VR), things drifting
+in the room as the rules move them, the oven's fire reading `Gravity.fire()`, sauce that will not leave the ladle
+weightless, flour lifting off the bench in a cloud, and the mess to clean after a slam.
+
+**Stars, like Overcooked** (`scripts/stars.gd`). Each Intergalactic level is a shift of fixed length with its own
+menu. Every pizza served scores points (20, and 4 a topping, scaled by the customer's stars) plus its tip; every order
+lost costs 10. The score against the level's targets earns one to three stars, and a fourth, much harder. The targets
+are for one player and go up with more (x1.5 for two, x1.9 for three, x2.3 for four: more hands, but one oven door and
+one lever). Stars open the next levels. Assist mode, on in Settings at any time: customers wait half as long again,
+the shift runs a quarter longer, each pizza scores a quarter more, and a level you are stuck on can be skipped; the
+targets stay the same. (These are Overcooked's rules as we understand them; its exact numbers are not published, so
+ours are first-pass and in `data/galaxy.json`.)
+
+**Solo and co-op.** Solo you run the whole kitchen as now. Co-op is two to four players in one kitchen, each in their
+own headset, on the same Wi-Fi: one hosts, the others join (Godot's high-level multiplayer over ENet, found on the
+local network, no server to pay for). The host runs the rules (the service, the ovens, the gravity) and the others'
+hands send the same calls the 3D world already makes (`rail_tap`, `claim`, `do_action`); everyone sees the same
+tickets, pizzas and floating things. Online play (over the internet, needing a relay server) can come after.
+
+Decisions taken without asking (the owner can change any of them): co-op on the same Wi-Fi first; up to four
+players; Overcooked's stars with player scaling and Assist mode rather than an Easy/Normal/Hard switch; Operation
+Pizza starts a week after the flagship opens.
+
 ## Test on a real phone
 
 - Two-finger stretching has only been tested with simulated touch events. Check it on Android and iOS devices.

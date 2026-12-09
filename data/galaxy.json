@@ -1,0 +1,43 @@
+{
+  "_about": "Operation Pizza, the post-game. Once the Flagship Trattoria has been open `unlock.days` days, the galaxy hears of your pizza: a race visits every `every` days, its envoy eats with you, and it gives you a crate of its ingredients (gift: grams, at grade 3) and opens its trading post (a supplier with race = its id, a tab of its own). When every race has visited, Earth is crowded with ships and you open Delphinos Intergalactic, the orbital kitchen. Its shifts are levels scored in stars like Overcooked: stars = the score for 1, 2, 3 and 4 stars with one player; with more players they are multiplied by scale[players - 1] (more hands do more, but the ovens are shared). Assist mode (any time): patience and shift length multiplied, each pizza's score multiplied, and a level may be skipped. need = stars earned in all before the level opens. gravity = how often the generator fails (seconds between, on average; 0 never) and how long until the backup slams it back.",
+  "unlock": {"venue": 5, "days": 7},
+  "every": 5,
+  "scale": [1.0, 1.5, 1.9, 2.3],
+  "assist": {"patience": 1.5, "score": 1.25, "time": 1.25},
+  "points": {"pizza": 20, "per_top": 4, "lost": -10, "tip": 1.0},
+  "races": [
+    {"id": "glorbak", "name": "Glorbak", "one": "a Glorbak", "world": "Moss-Prime", "pizza": "swamp_royale", "supplier": "bogpost",
+     "gift": {"bogtruffle": 600, "lumenmoss": 150},
+     "desc": "Slow, polite and very old. They live in the warm swamps of Moss-Prime and eat with all four hands.",
+     "hello": "We have come a long way for the round bread with the red. They say on Moss-Prime it is better than sleep.",
+     "thanks": "Small human, this was worth the crossing. Take our truffles and our moss, and trade with us when you like."},
+    {"id": "krett", "name": "Krett", "one": "a Krett", "world": "Cinder", "pizza": "eruption", "supplier": "cinderforge",
+     "gift": {"magmapepper": 200, "embersalt": 300},
+     "desc": "Short-tempered and proud, from the volcano belt of Cinder. Nothing is ever too hot for a Krett.",
+     "hello": "HOT. Make it HOT. If it is not hot we leave.",
+     "thanks": "Acceptable. More than acceptable. Our peppers are yours. Do not touch your eyes."},
+    {"id": "vessari", "name": "Vessari", "one": "a Vessari", "world": "Hyrr", "pizza": "frostbite", "supplier": "hyrrcold",
+     "gift": {"rimecheese": 1500, "glacierkelp": 400},
+     "desc": "Tall and quiet, from the ice moon Hyrr. Their cheese only melts in a properly hot oven.",
+     "hello": "On Hyrr nothing melts. We would like to see something melt.",
+     "thanks": "It melted. We will tell everyone on Hyrr. Here is our cheese: it will need all of your oven's heat."},
+    {"id": "pollin", "name": "Pollin", "one": "a Pollin", "world": "Aerion", "pizza": "skyline", "supplier": "aerionair",
+     "gift": {"floatfruit": 500, "aerionnectar": 300},
+     "desc": "Drifting, jelly-soft folk from the cloud decks of the gas giant Aerion. Their fruit is lighter than air.",
+     "hello": "Hello hello! We have never eaten anything that stayed on the plate.",
+     "thanks": "Wonderful! Keep the floatfruit under the cheese or it will go up to your ceiling."},
+    {"id": "mek", "name": "Mek", "one": "a Mek", "world": "the Foundry Ring", "pizza": "circuit", "supplier": "ringworks",
+     "gift": {"ionolives": 500, "chromepepper": 500},
+     "desc": "A machine people who live on the Foundry Ring. They measure everything, and they have measured your pizza.",
+     "hello": "Your pizza is reported at four point eight stars. We will verify.",
+     "thanks": "Verified. Our olives and peppers are yours, to the milligram. Earth is now the most visited planet in the sector."}
+  ],
+  "levels": [
+    {"id": "dock1", "name": "Docking Bay 1", "world": "Earth orbit", "secs": 240, "need": 0, "gravity": {"gap": 0, "slam": 10}, "stars": [60, 120, 180, 240], "menu": ["margherita", "pepperoni", "swamp_royale"]},
+    {"id": "dock2", "name": "Docking Bay 2", "world": "Earth orbit", "secs": 240, "need": 1, "gravity": {"gap": 120, "slam": 12}, "stars": [70, 140, 200, 270], "menu": ["margherita", "eruption", "swamp_royale"]},
+    {"id": "hyrr", "name": "The Hyrr Run", "world": "Hyrr", "secs": 270, "need": 4, "gravity": {"gap": 90, "slam": 10}, "stars": [80, 160, 230, 300], "menu": ["frostbite", "margherita", "eruption"]},
+    {"id": "aerion", "name": "Cloud Deck", "world": "Aerion", "secs": 270, "need": 7, "gravity": {"gap": 70, "slam": 9}, "stars": [90, 170, 250, 330], "menu": ["skyline", "frostbite", "swamp_royale"]},
+    {"id": "ring", "name": "The Foundry Ring", "world": "the Foundry Ring", "secs": 300, "need": 10, "gravity": {"gap": 55, "slam": 8}, "stars": [100, 190, 280, 370], "menu": ["circuit", "eruption", "skyline", "frostbite"]},
+    {"id": "rush", "name": "Galactic Rush Hour", "world": "Earth orbit", "secs": 330, "need": 13, "gravity": {"gap": 40, "slam": 7}, "stars": [120, 230, 330, 440], "menu": ["swamp_royale", "eruption", "frostbite", "skyline", "circuit"]}
+  ]
+}

@@ -14,7 +14,7 @@ var _offer_cache := {}
 
 # ---------- catalogues ----------
 func open_suppliers() -> Array:
-	return Data.SUPPLIERS.filter(func(sp): return sp.lvl <= Game.s.level)
+	return Data.SUPPLIERS.filter(func(sp): return sp.lvl <= Game.s.level and Galaxy.supplier_open(sp))
 
 func carries(sup: Dictionary, id: String) -> bool:
 	if sup.get("skip", []).has(id): return false

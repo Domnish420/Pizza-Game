@@ -40,7 +40,7 @@ SIZE = 512
 ROOMS = ("room.van", "room.kitchen", "dining")
 # hung on a wall, a door, a rail or the ceiling of another model: may float in its own sheet
 MOUNTED = {"counter": "ticket rail on the wall", "counter.side": "ladle rail and peel on the wall",
-           "prep": "tablet, shelf and jars on the wall", "thermometer": "on the fridge door", "clipboard": "on the wall", "timeclock": "on the wall above the pass",
+           "prep": "tablet, shelf and jars on the wall", "thermometer": "on the fridge door", "clipboard": "on the wall", "timeclock": "on the wall above the pass", "gravlever": "on the orbital kitchen's wall",
            "sign": "hangs in the hatch", "boxes": "wall shelf", "ticket": "clipped to the ticket rail",
            "ladle.*": "hangs on the ladle rail", "hand.*": "held by the camera", "oven_door.*": "shuts the oven's mouth",
            "wall.*": "fills the right wall behind a deck oven"}

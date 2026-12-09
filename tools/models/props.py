@@ -625,6 +625,49 @@ def timeclock():
 timeclock.keep = ("hand_h_mesh", "hand_m_mesh")
 
 
+@model("gravlever")
+def gravlever():
+    """Operation Pizza: the artificial gravity lever on the orbital kitchen's wall. A steel panel in a yellow and black
+    hazard frame, a slot from ON at the top to OFF at the bottom, and a big lever on a hub in the middle of the slot
+    with a red ball on its end; an amber beacon on top. Facing +Z, its back on the wall at z 0, the origin at the
+    middle of its back. The lever is its own part (handle_mesh, round its pivot "handle" at the hub, pointing up at ON
+    at rest: gravity on); the game swings it about X, out from the wall and down to OFF, when the gravity trips, and
+    you pull it back up. The beacon's glass is its own part (beacon_mesh) for the game to light when the gravity
+    fails"""
+    yellow = mat("hazard_yellow", CHEESE, rough=0.5)
+    black = mat("hazard_black", CHARCOAL, rough=0.55)
+    box((0.21, 0.44, 0.014), (0, 0, 0.007), yellow, bevel=0.006, name="frame")
+    for y in (-0.197, 0.197):                                    # black chevrons across the top and bottom of the frame
+        for k in range(5):                                       # (their inner ends go under the plate)
+            box((0.012, 0.04, 0.002), (-0.08 + k * 0.04, y, 0.0145), black, bevel=0, rot=(0, 0, 40), name="stripe")
+    plate = mat("lever_plate", "#5d676c", rough=0.38, metal=0.6)
+    box((0.17, 0.37, 0.02), (0, 0, 0.022), plate, bevel=0.008, name="plate")
+    box((0.032, 0.25, 0.004), (0, 0.0, 0.0335), mat("lever_slot", "#15191b", rough=0.7), bevel=0, name="slot")
+    ink = mat("lever_ink", "#f7eed9", rough=0.6)
+    text("GRAVITY", (0, 0.152, 0.033), ink, size=0.022, depth=0.0015, name="word")
+    text("ON", (0.055, 0.1, 0.033), mat("lever_on", BASIL, rough=0.6), size=0.018, depth=0.0015, name="on")
+    text("OFF", (0.055, -0.1, 0.033), mat("lever_off", TOMATO, rough=0.6), size=0.018, depth=0.0015, name="off")
+    for x in (-0.07, 0.07):                                      # the bolts
+        for y in (-0.168, 0.168):
+            cyl(0.006, 0.004, (x, y, 0.034), chrome(), axis="z", seg=10, name="bolt")
+    # the hub in the middle of the slot, and the lever on it
+    piv = (0, 0.0, 0.05)
+    cyl(0.03, 0.04, piv, chrome(), axis="x", seg=24, bevel=0.004, name="hub")
+    root = empty("handle", piv)
+    arm = box((0.018, 0.1, 0.016), (piv[0], piv[1] + 0.05, piv[2] + 0.008), chrome(), bevel=0.005, name="arm")
+    knob = sphere(0.027, (piv[0], piv[1] + 0.105, piv[2] + 0.008), mat("lever_knob", TOMATO, rough=0.3), seg=20, rings=12, name="knob")
+    j = join([arm, knob], "handle_mesh")
+    j.data.transform(Matrix.Translation(-root.location))
+    j.parent = root
+    # the beacon on top: a dark base and an amber glass dome
+    cyl(0.03, 0.018, (0, 0.229, 0.03), black, axis="y", seg=20, bevel=0.003, name="beacon_base")
+    lathe([(0.0, 0.0), (0.024, 0.0), (0.024, 0.02), (0.018, 0.036), (0.0, 0.042)], (0, 0.238, 0.03),
+          mat("beacon_glass", "#f08a2a", rough=0.25), seg=20, name="beacon_mesh")
+
+
+gravlever.keep = ("handle_mesh", "beacon_mesh")
+
+
 @model("crates")
 def crates():
     """today's delivery by the back door: a taped box, a crate of tomatoes and a sack of flour"""

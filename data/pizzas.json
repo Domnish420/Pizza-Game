@@ -48,6 +48,11 @@
   {"id": "verde", "name": "Verde", "base": "wholemeal", "price": 14, "sauce": "pesto", "cheese": "mozz", "tops": ["courgette", "spinach", "rocket"], "spec": {"pesto": 30, "mozz": 95, "courgette": 45, "spinach": 30, "rocket": 14}},
   {"id": "contadina", "name": "Contadina", "base": "wholemeal", "price": 15, "sauce": "tomato", "cheese": "mozz", "tops": ["goatcheese", "aubergine", "sundried"], "spec": {"tomato": 60, "mozz": 95, "goatcheese": 45, "aubergine": 50, "sundried": 30}},
   {"id": "gfmargherita", "name": "Gluten-free Margherita", "base": "glutenfree", "price": 12, "sauce": "tomato", "cheese": "mozz", "tops": ["basil"], "spec": {"tomato": 60, "mozz": 80, "basil": 4}},
-  {"id": "gfpepperoni", "name": "Gluten-free Pepperoni", "base": "glutenfree", "price": 14, "sauce": "tomato", "cheese": "mozz", "tops": ["pepperoni"], "spec": {"tomato": 60, "mozz": 80, "pepperoni": 30}}
+  {"id": "gfpepperoni", "name": "Gluten-free Pepperoni", "base": "glutenfree", "price": 14, "sauce": "tomato", "cheese": "mozz", "tops": ["pepperoni"], "spec": {"tomato": 60, "mozz": 80, "pepperoni": 30}},
+  {"id": "swamp_royale", "name": "Swamp Royale", "base": "neapolitan", "price": 18, "sauce": "tomato", "cheese": "mozz", "tops": ["bogtruffle", "lumenmoss"], "spec": {"tomato": 60, "mozz": 90, "bogtruffle": 20, "lumenmoss": 4}, "race": "glorbak"},
+  {"id": "eruption", "name": "Eruption", "base": "neapolitan", "price": 16, "sauce": "tomato", "cheese": "mozz", "tops": ["pepperoni", "magmapepper", "embersalt"], "spec": {"tomato": 60, "mozz": 100, "pepperoni": 40, "magmapepper": 3, "embersalt": 2}, "race": "krett"},
+  {"id": "frostbite", "name": "Frostbite", "base": "neapolitan", "price": 19, "sauce": "", "cheese": "rimecheese", "tops": ["glacierkelp"], "spec": {"rimecheese": 110, "glacierkelp": 25}, "race": "vessari"},
+  {"id": "skyline", "name": "Skyline", "base": "neapolitan", "price": 17, "sauce": "", "cheese": "mozz", "tops": ["floatfruit", "aerionnectar"], "spec": {"mozz": 80, "floatfruit": 40, "aerionnectar": 15}, "race": "pollin"},
+  {"id": "circuit", "name": "Circuit", "base": "neapolitan", "price": 17, "sauce": "tomato", "cheese": "mozz", "tops": ["ionolives", "chromepepper"], "spec": {"tomato": 60, "mozz": 90, "ionolives": 30, "chromepepper": 30}, "race": "mek"}
  ]
 }

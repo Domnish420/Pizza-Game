@@ -44,6 +44,27 @@ Each stage has goals to pass before promotion and a boss who checks your work. T
       then the evening close (cleaning, washing up, dough, the order, the prep sheet, the evening temperature)
 - [ ] Cut scenes and character art for the boss and crew; more story beats between promotions
 
+## Operation Pizza (the post-game) and co-op
+
+The owner's next big direction (December 2026): after your restaurant succeeds the galaxy hears of your pizza, aliens
+visit and bring ingredients, Earth gets crowded and you open Delphinos Intergalactic in orbit, with an artificial
+gravity lever; solo and multiplayer; Overcooked's difficulty scale. See `DESIGN.md` (section 8).
+
+- [x] The visits: a week after the flagship opens a race comes every five days; its crate the night before, its envoy
+      orders its pizza, served its trading post opens as a supplier tab; five races, ten alien ingredients, five pizzas
+- [x] The swarm: all five visited, Delphinos Intergalactic opens
+- [x] Gravity rules: the generator failing, the lever's gentle ramp, the backup's slam, drift in the fans' draft,
+      sauce holding toppings, falling off the bench, landing speeds, the oven's fire starving and flaring
+- [x] Stars: Overcooked-style targets per level, scaled by players, a fourth star, Assist mode and skipping
+- [x] The envoy in service (a party like the critic's) and the trading posts on the suppliers page
+- [ ] The Intergalactic kitchen: model (bigger, the lever, alien cookware), the levels' shifts with a timer and the
+      score, the results screen with stars
+- [ ] Gravity in 3D: things floating as the rules move them, the lever you pull in VR, the oven reading the fire,
+      sauce that will not leave the ladle, flour clouds, the mess after a slam
+- [ ] Co-op over Wi-Fi: host and join, up to four headsets, the host running the rules and the others' hands
+      sending their calls; everyone's hands seen in the room
+- [ ] Alien customers to look at (models for the five races) and their cookware
+
 ## 1. Hands-on jobs
 
 - [x] Prep into 2 L and 4 L tubs with day-dot labels and use-by dates

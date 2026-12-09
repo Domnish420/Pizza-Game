@@ -41,7 +41,7 @@ func _ready() -> void:
 			hub.render(), "tab_on" if sp.id == sel else "ghost", 15)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		lv.add_child(b)
-	var locked := Data.SUPPLIERS.filter(func(sp): return sp.lvl > Game.s.level)
+	var locked := Data.SUPPLIERS.filter(func(sp): return sp.lvl > Game.s.level and not sp.has("race"))     # (a race's post is a surprise)
 	if locked.size() > 0:
 		lv.add_child(Kit.label("Opens at level %d: %s" % [locked[0].lvl, locked[0].name], 14, Kit.MUTED, true))
 

@@ -71,6 +71,7 @@ var carried: Pizza = null        # the pizza you took from the bench to the oven
 var spiked := []                 # tickets that have just gone (walked out, collected): {tk, why, until (msec)} - they stay on the rail a moment
 var critic_at := -1.0            # when the food critic walks in today (-1: not today)
 var critic_in := false
+var envoy_at := -1.0               # when the visiting race's envoy comes in today (-1: no ship today)
 
 # ui
 var front: FrontScene
@@ -129,6 +130,7 @@ func _ready() -> void:
 	G.s.phase = "service"
 	training = Tutor.training_service()
 	if G.s.day >= int(G.s.critic_next) and G.s.level >= 3 and not training: critic_at = randf_range(0.2, 0.7) * day_s
+	if not Galaxy.visiting().is_empty() and not training: envoy_at = randf_range(0.15, 0.5) * day_s
 	oven = Oven.new(G.tier("oven"))
 	oven.tempo = Day.oven_slow(oven.kind)
 	oven.fault = Upkeep.oven_fault()
@@ -571,6 +573,9 @@ func spawn_party() -> int:
 	elif critic_at >= 0 and not critic_in and t >= critic_at and type != "deliv":
 		p.critic = true
 		critic_in = true
+	elif envoy_at >= 0.0 and t >= envoy_at and type != "deliv" and not training and Galaxy.envoy_party(p):
+		n = p.n                               # Operation Pizza: today's visiting race's envoy and an aide
+		envoy_at = -1.0
 	elif type == "take" and randf() < 0.15:
 		phones.append({"n": n, "until": t + ring_secs()})
 		r.calls += 1
@@ -777,6 +782,10 @@ func order(p: Dictionary) -> bool:
 		nid += 1
 		var rec: Dictionary = avail.pick_random()
 		var mods := Orders.roll(rec, line_items(), 0.16 + 0.03 * Game.s.venue)
+		if p.get("race", "") != "":       # the envoy and aide came for their race's pizza (anything else if you cannot make it)
+			var want: Dictionary = Data.REC[Galaxy.race(p.race).pizza]
+			if can_promise(want, pend): rec = want
+			mods = []
 		var reg = _regular(p.get("reg", ""))
 		if reg != null:
 			for rc in avail:
@@ -1079,6 +1088,7 @@ func _apply(p: Dictionary, v: Dictionary) -> void:
 		r.critic = stars
 		G.s.buzz = {"until": G.s.day + 7, "mult": clamp(1.0 + (stars - 3.2) * 0.15, 0.75, 1.3)}
 		G.s.critic_next = G.s.day + randi_range(14, 24)
+	Galaxy.served(p, stars)
 	G.s.rep = clamp(G.s.rep + (stars - G.s.rep) * weight, 1.0, 5.0)
 	var total: float = v.paid + v.tip + v.drinks + v.deliv
 	if p.get("app", false):          # the app keeps its commission, and its rating of you moves with the review

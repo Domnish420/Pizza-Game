@@ -437,6 +437,10 @@ and invoices are paid when they fall due.
 | `scripts/weather.gd` | Each day's weather and what is on in town, from the game's seed: how many walk in, order in and buy drinks; the forecast (`Weather`) |
 | `scripts/equip.gd` | Utensils and small equipment: what you own, what each one does, what you need, KitBox orders and parcels (autoload `Equip`) |
 | `scripts/shop_page.gd` | The KitBox catering-supplies website |
+| `scripts/galaxy.gd`, `data/galaxy.json`, `tools/galaxy_data.py` | Operation Pizza: the alien races' visits, their gifts and trading posts, the swarm that opens Delphinos Intergalactic |
+| `scripts/gravity.gd` | The orbital kitchen's artificial gravity: failures, the lever, things drifting and landing, the fire starving and flaring |
+| `scripts/stars.gd` | Overcooked-style stars for the Intergalactic levels: targets by player count, Assist mode, unlocking |
+| `scripts/coop.gd` | Co-op over the Wi-Fi: hosting, joining, finding a host, players' hands acting on the host's rules, the kitchen's state |
 | `scripts/trap_task.gd`, `fold_task.gd` | Laying traps on the floor plan, folding boxes by hand |
 | `scripts/kit.gd`, `main.gd`, `meter.gd` | UI helpers, screen switching, gauges |
 

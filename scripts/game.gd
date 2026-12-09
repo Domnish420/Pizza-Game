@@ -415,6 +415,7 @@ func nightfall() -> Dictionary:
 	st.notes = broke + st.notes
 	var out := {"binned": st.binned, "notes": st.notes, "dough_lost": Stock.dough_night(), "rotated": false, "pitch_reset": false}
 	out.notes.append_array(Hygiene.night())
+	out.notes.append_array(Galaxy.night())     # Operation Pizza: the ships, once the flagship is open
 	Day.sleep()
 	close_book()
 	s.day += 1

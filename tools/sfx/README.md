@@ -38,6 +38,9 @@ The style is a toy kitchen: soft, warm, short, never harsh, nothing louder than 
 | `app` | An order from the delivery app |
 | `fire` (loop) | A lit wood oven: louder at the oven, and softly on the title screen |
 | `murmur` (loop) | The customers in the dining room or at the hatch: louder when you face them |
+| `alarm` | Operation Pizza: the orbital kitchen's gravity has failed (a soft two-tone warble) |
+| `lever` | The gravity lever pulled: a ratchet and the generator humming back up |
+| `slam` | Nobody pulled it: the backup catches the gravity hard and everything floating lands at once |
 | `room` (loop) | The kitchen's extractor hum, always there in the kitchen |
 | `voice` (loop) | The caller on the line, in the handset: a voice you cannot quite make out, down a telephone line |
 | `dialtone` (loop) | The dial tone: the handset lifted with nobody on the line, or after the caller has rung off |

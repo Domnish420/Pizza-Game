@@ -332,6 +332,9 @@ func line_ids(day: int = -1) -> Array:
 	var use := {}
 	for r in Game.recipes_on(Game.s.day if day < 0 else day):
 		for id in r.spec: use[id] = use.get(id, 0.0) + 1.0
+	var v := Galaxy.visiting() if day < 0 or day == Game.s.day else {}
+	if not v.is_empty():      # a ship is down: the envoy's pizza gets its pans first
+		for id in Data.REC[v.pizza].spec: use[id] = use.get(id, 0.0) + 100.0
 	for x in Game.extras_on():      # garlic butter, salad leaves... (desserts and drinks come from the fridge)
 		if x.make != "oven" and x.make != "cold": continue
 		for id in x.spec:
