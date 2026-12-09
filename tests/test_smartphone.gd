@@ -65,8 +65,8 @@ func run() -> void:
 	check(A.buzzes > b0, "you feel it come out", [b0, A.buzzes])
 	check(not k.hub.rail.visible, "no tabs down the side: apps", k.hub.rail.visible)
 	var apps: Dictionary = k.hub.apps
-	check(apps.size() == k.hub.TABS.size() and apps.values().all(func(a): return is_a(a, "PhoneApp") and a.is_visible_in_tree() and not a.locked),
-		"an app for each page on the home screen", apps.keys())
+	check(apps.size() == k.hub.TABS.size() - 1 and not apps.has("galaxy") and apps.values().all(func(a): return is_a(a, "PhoneApp") and a.is_visible_in_tree() and not a.locked),
+		"an app for each page on the home screen (the star chart comes once the galaxy has heard of you)", apps.keys())
 	var left: int = root.get_node("Checks").items("open").filter(func(x): return not x.done).size()
 	check(left > 0 and apps.jobs.badge == left, "the checklist app has a badge with the jobs left", [apps.jobs.badge, left])
 	var st: Array = k.phone.find_children("*", "Control", true, false).filter(func(c): return is_a(c, "PhoneStatus"))
